@@ -2,6 +2,7 @@
 
 import { callNumber } from "@/components/call-number";
 import { ResultMenu, type ResultPick } from "@/components/result-menu";
+import { outcomeOf } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { announceDone, flushTouches, pendingTouches, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
 import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
@@ -27,13 +28,14 @@ import { guessSegment, type ScriptDoc, type ScriptGoal } from "@/config/scripts"
 import { LeadLinks } from "@/components/lead-links";
 import { LeadInfoPanel } from "@/components/lead-info-panel";
 import { TagChip } from "@/components/tag-chip";
-import { DestPicker, FinalActions, FlashTag, SellerQueue, TagDeck, VisitFields } from "@/components/attend-final";
+import { ChatLinkInput, DISCARD_REASONS, DiscardReasons, ReviewPicker, ResultPicker, type FinalResult, DestPicker, FinalActions, FlashTag, SellerQueue, TagDeck, VisitFields } from "@/components/attend-final";
 import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { chatproUrl, cleanRole, fmtCnpj, fmtDate, fmtDateTime, fmtMoney, fmtPhone } from "@/lib/format";
 import { finishSalesShuffleAction, saveSalesShuffleAction, startSalesShuffleAction } from "@/modules/sales/actions";
-import { addChannelAction, discardAction, heartbeatAction, markCheckAction, markWrongAction, releaseAction, removeChannelAction, resetLeadAction, saveAction, skipAction, startAction, startedAction } from "@/modules/leads/actions";
+import { isAccountingEmail } from "@/config/accounting";
+import { addChannelAction, discardAction, editChannelAction, setChatLinkAction, heartbeatAction, markCheckAction, markWrongAction, releaseAction, removeChannelAction, resetLeadAction, saveAction, skipAction, startAction, startedAction } from "@/modules/leads/actions";
 import { htmlToText, mailtoLink, renderHtml, renderTemplate } from "@/modules/email/render";
 import type { LeadView, TagCatalog } from "@/modules/leads/view";
 import type { Goals } from "@/modules/settings/goals";
@@ -99,6 +101,10 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [visitDate, setVisitDate] = useState("");
   const [visitLink, setVisitLink] = useState("");
   const [visitAlready, setVisitAlready] = useState(false);
+  /** Como o atendimento termina: qualificado (agenda), salvo (revisão) ou descartado (com motivo). */
+  const [result, setResult] = useState<FinalResult>("salvo");
+  const [discardWhy, setDiscardWhy] = useState("");
+  const [reviewDays, setReviewDays] = useState<number | null>(null);
   const [visitPublic, setVisitPublic] = useState(false);
   const dir = useRef<"fwd" | "back">("fwd");
   /** Para onde o lead vai ao final: ninguém, vendedores (negociação imediata) ou representante (visita). */
@@ -119,11 +125,12 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   };
   const skipThis = () => (sales ? finishSalesShuffleAction(sales.shuffleId, "skipped", "") : skipAction(lead.id));
   const releaseThis = () => (sales ? finishSalesShuffleAction(sales.shuffleId, "released", "").then(async (r) => { if (r.ok) { router.replace("/shuffler-vendas"); router.refresh(); } return r; }) : releaseAction(lead.id));
-  const discardThis = () => (sales ? finishSalesShuffleAction(sales.shuffleId, "no_interest", "Descartado no atendimento") : discardAction(lead.id, "Descartado no atendimento"));
+  const discardLabel = () => { const r = DISCARD_REASONS.find((x) => x.key === discardWhy); return r ? `Descartado (${r.kind.toLowerCase()}): ${r.label}` : "Descartado no atendimento"; };
+  const discardThis = () => (sales ? finishSalesShuffleAction(sales.shuffleId, "no_interest", discardLabel()) : discardAction(lead.id, discardLabel()));
   const saveThis = (p: ReturnType<typeof payload>) => (sales ? saveSalesShuffleAction(sales.shuffleId, p as never, (dest === "visit" || dest === "sdr" ? dest : "none")) : saveAction(p as never)).then((r) => { if (r.ok) clearSaved(); return r; });
   const [newValue, setNewValue] = useState("");
   const [tplId, setTplId] = useState(templates[0]?.id ?? 0);
-  const [emailTo, setEmailTo] = useState("");
+  const [emailSel, setEmailSel] = useState<string[]>([]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const router = useRouter();
@@ -150,7 +157,10 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [contactSignal, setContactSignal] = useState(0);
   const [renamed, setRenamed] = useState<Record<number, string>>({});
   const allPeople = [...lead.people, ...extraPeople.filter((p) => !lead.people.some((x) => x.id === p.id))].map((p) => (renamed[p.id] ? { ...p, name: renamed[p.id] } : p));
-  const allChannels = [...lead.channels, ...extraChannels.filter((c) => !lead.channels.some((x) => x.kind === c.kind && x.value === c.value))];
+  /** Números que já se soube não ter WhatsApp (do cadastro ou marcados agora). */
+  const [editPhone, setEditPhone] = useState<{ id: number; v: string } | null>(null);
+  const [noWpp, setNoWpp] = useState<Set<string>>(new Set());
+  const allChannels = [...lead.channels, ...extraChannels.filter((c) => !lead.channels.some((x) => x.kind === c.kind && x.value === c.value))].filter((c) => !(c.kind === "email" && isAccountingEmail(c.value))).map((c) => (noWpp.has(c.value) ? { ...c, noWhatsapp: true } : c));
   const phones = allChannels.filter((c) => c.kind === "phone");
   const emails = allChannels.filter((c) => c.kind === "email");
   const goodPhones = phones.filter((p) => !p.wrong);
@@ -227,6 +237,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     const res = await resolveTouchAction({ id, outcome: r.outcome, personId: r.personId ?? personId, note: null, durationSec: open?.hint?.durationSec ?? null, retryDays: r.retryDays });
     if (res.ok) {
       markSent(ch, value);
+      if (ch === "whatsapp" && r.outcome === "sem_whatsapp") setNoWpp((cur) => new Set(cur).add(value));
       announceDone({ id, leadId: lead.id, channel: ch, target: value, outcome: r.outcome }); settleTouch(id, false);
       setOutcomes((cur) => { const n = { ...cur, [outKey(ch, value)]: r.outcome }; try { localStorage.setItem(outStore, JSON.stringify(n)); } catch { /* ok */ } return n; });
     }
@@ -234,7 +245,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   }, r.outcome === "numero_errado" || r.outcome === "voltou" ? "Marcado como inválido." : "Resultado registrado.");
   const keyOf = (ch: string, v: string) => (ch === "email" ? v.trim().toLowerCase() : v.replace(/\D/g, "").slice(-8));
   const CH_OF: Record<string, "email" | "whatsapp" | "call"> = { email: "email", whatsapp: "whatsapp", ligacao: "call" };
-  const targetsOf = (k: string): string[] => (k === "email" ? goodEmails.map((e) => e.value) : k === "whatsapp" ? (goodPhones.filter((p) => p.value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").length === 11).length ? goodPhones.filter((p) => p.value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").length === 11) : goodPhones).map((p) => p.value) : goodPhones.map((p) => p.value));
+  const targetsOf = (k: string): string[] => (k === "email" ? goodEmails.map((e) => e.value) : k === "whatsapp" ? (goodPhones.filter((p) => !p.noWhatsapp).filter((p) => p.value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").length === 11).length ? goodPhones.filter((p) => p.value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").length === 11) : goodPhones).map((p) => p.value) : goodPhones.map((p) => p.value));
   const missingOf = (k: string, d = done) => targetsOf(k).filter((v) => !d[k]?.has(keyOf(k, v)));
   /** Quantos contatos do lead já tiveram este meio (e-mail, WhatsApp, ligação) e quantos existem. */
   const countOf = (k: string) => { const ts = targetsOf(k); const ch = CH_OF[k]; return { n: ts.filter((v) => isSent(ch, v) || done[k]?.has(keyOf(k, v))).length, total: ts.length }; };
@@ -350,23 +361,41 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     }
   };
   const addNote = (t: string) => setNote((c) => (c.includes(t) ? c : `${c ? `${c.replace(/\s+$/, "")}\n` : ""}• ${t}`));
-  const mail = tpl && (emailTo || goodEmails[0]?.value) ? mailtoLink(emailTo || goodEmails[0].value, renderTemplate(tpl.subject, vars), renderTemplate(tpl.body, vars)) : null;
+  /** Destinatários marcados (sem marcação, o primeiro e-mail válido). Vários vão no mesmo e-mail. */
+  const emailTargets = (() => { const sel = emailSel.filter((v) => goodEmails.some((e) => e.value === v)); return sel.length ? sel : goodEmails[0] ? [goodEmails[0].value] : []; })();
+  const mail = tpl && emailTargets.length ? mailtoLink(emailTargets.join(","), renderTemplate(tpl.subject, vars), renderTemplate(tpl.body, vars)) : null;
 
   /** Copia o corpo formatado e abre o e-mail já com destinatário e assunto; só falta colar (Ctrl+V). */
   const copyAndOpen = async () => {
     await copyFormatted();
-    const to = emailTo || goodEmails[0]?.value;
-    if (to) { markSent("email", to); void trackTouch({ leadId: lead.id, channel: "email", target: to, label: lead.tradeName ?? lead.company, defer: true }); }
-    if (tpl && to) window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(renderTemplate(tpl.subject, vars))}`;
+    for (const to of emailTargets) { markSent("email", to); void trackTouch({ leadId: lead.id, channel: "email", target: to, label: lead.tradeName ?? lead.company, defer: true }); }
+    if (tpl && emailTargets.length) window.location.href = `mailto:${emailTargets.map(encodeURIComponent).join(",")}?subject=${encodeURIComponent(renderTemplate(tpl.subject, vars))}`;
   };
 
   /** Antes de salvar: encaminhar exige visita preenchida (o servidor confere de novo). */
   const linkOk = /^https:\/\/\S+$/i.test(visitLink.trim());
   const visitMissing = showVisit && !visitAlready && (!visit.trim() || !visitDate || !linkOk);
-  const payload = () => ({ leadId: lead.id, channels: [...used], temperature, qualification, situations: [...situations], note, visitCode: showVisit && !visitAlready ? visit : null, visitAlready: showVisit && visitAlready, newAttendance, visitDate: showVisit ? visitDate : null, visitLink: showVisit ? visitLink || null : null, visitPublic: showVisit ? visitPublic : false, handoff: { to: dest, sellerId: dest === "sellers" ? sellerId : null, note: null } });
+  const payload = () => ({ leadId: lead.id, channels: [...used], temperature, qualification, situations: [...situations], note, visitCode: showVisit && !visitAlready ? visit : null, visitAlready: showVisit && visitAlready, newAttendance, reviewDays: result === "salvo" ? reviewDays : null, visitDate: showVisit ? visitDate : null, visitLink: showVisit ? visitLink || null : null, visitPublic: showVisit ? visitPublic : false, handoff: { to: dest, sellerId: dest === "sellers" ? sellerId : null, note: null } });
   /** Salva e sorteia o próximo lead. */
   const askAlready = (go: () => void) => { ask({ title: "Visita já agendada?", body: "Você está encaminhando o lead SEM registrar código, data e link da visita. Confirme só se a visita realmente já foi marcada fora do sistema.", label: "Sim, já está agendada", tone: "warn", icon: CalendarCheck, onConfirm: go }); return true; };
-  const blocked = () => { if (!visitMissing) return false; toast("warn", "Para encaminhar o lead, preencha o código, a data e o link da visita no Salesforce (começando com https://)."); return true; };
+  const blocked = () => {
+    if (result === "qualificado" && dest === "none") { toast("warn", "Qualificado precisa de um destino: escolha para quem o lead vai."); return true; }
+    if (!visitMissing) return false; toast("warn", "Para encaminhar o lead, preencha o código, a data e o link da visita no Salesforce (começando com https://)."); return true; };
+  const reachedAny = Object.entries(outcomes).some(([k, o]) => { const ch = k.split(":")[0] as "call" | "whatsapp" | "email"; return !!outcomeOf(ch, o)?.reached; });
+  const anyAttempt = Object.keys(outcomes).length > 0 || used.size > 0;
+  /** Ninguém foi alcançado (ou não há contato válido): "Sem contato" e nova tentativa, nunca descarte automático. */
+  const autoNoContact = !reachedAny && (anyAttempt || (goodPhones.length === 0 && goodEmails.length === 0));
+  const chooseResult = (v: FinalResult) => {
+    setResult(v);
+    if (v === "qualificado") { setDest((d) => (d === "none" ? (sales ? "visit" : "sellers") : d)); setQualification("qualificado"); }
+    else { setDest("none"); if (qualification === "qualificado") setQualification(null); }
+  };
+  const noContactSet = useRef(false);
+  useEffect(() => {
+    if (step !== 4 || noContactSet.current || !groups.situacao?.tags.some((t) => t.key === "sem_contato")) return;
+    noContactSet.current = true;
+    if (autoNoContact && result !== "qualificado") setSituations((cur) => (cur.has("sem_contato") ? cur : new Set(cur).add("sem_contato")));
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const save = () => blocked() || (showVisit && visitAlready && askAlready(() => void doSave())) || doSave();
   const doSave = () => run(async () => {
     saving.current = true;
@@ -390,7 +419,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     try {
       if (html && typeof ClipboardItem !== "undefined") await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([htmlToText(html)], { type: "text/plain" }) })]);
       else await navigator.clipboard.writeText(html ? htmlToText(html) : renderTemplate(tpl.body, vars));
-      { const to = emailTo || goodEmails[0]?.value; if (to) markSent("email", to); }
+      for (const to of emailTargets) markSent("email", to);
       toast("ok", html ? "E-mail formatado copiado. Cole no corpo da mensagem (Ctrl+V)." : "Texto copiado.");
     } catch { toast("warn", "Não consegui copiar. Tente de novo."); }
   };
@@ -541,15 +570,15 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
             {goodEmails.length === 0 ? <p className="text-sm text-muted">Este lead não tem e-mail válido. Adicione em “Anotar contato” na etapa Ligação ou pule.</p> : (
               <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted">Para quem enviar <span className="font-normal normal-case tracking-normal">· escolha um</span></p>
-                  <ul className="grid gap-2" role="radiogroup" aria-label="Destinatário">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">Para quem enviar <span className="font-normal normal-case tracking-normal">· marque um ou mais; vão no mesmo e-mail</span></p>
+                  <ul className="grid gap-2" aria-label="Destinatários">
                     {goodEmails.map((e) => {
-                      const on = (emailTo || goodEmails[0].value) === e.value;
+                      const on = emailTargets.includes(e.value);
                       return (
                         <li key={e.id} className={`lift relative rounded-2xl border-2 px-3 py-3 transition ${on ? "border-accent bg-accent/10" : "border-line bg-sunk/60"}`}>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                             <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl ${on ? "bg-accent text-on-accent" : "bg-accent/15 text-accent"}`}><Mail size={18} /></span>
-                            <button type="button" role="radio" aria-checked={on} className="min-w-[10rem] flex-1 basis-0 text-left" onClick={() => setEmailTo(e.value)}>
+                            <button type="button" role="checkbox" aria-checked={on} className="min-w-[10rem] flex-1 basis-0 text-left" onClick={() => setEmailSel(on ? emailTargets.filter((v) => v !== e.value) : [...emailTargets, e.value])}>
                               <span className="block break-all text-base font-semibold leading-tight">{e.value}</span>
                               <span className="block text-xs text-muted">{e.personId ? allPeople.find((x) => x.id === e.personId)?.name ?? "Contato" : e.origin === "import" ? "Cadastro" : e.origin}</span>
                             </button>
@@ -577,12 +606,16 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
           <section className="space-y-3">
             <StepTitle i={2} />
             <ul className="space-y-1.5">
-              {goodPhones.map((p) => (
+              {goodPhones.filter((p) => p.noWhatsapp).map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-2.5 opacity-70"><MessageCircle size={16} aria-hidden className="text-muted" /><span className="figure flex-1 line-through">{fmtPhone(p.value)}</span><span className="text-xs font-semibold text-muted">Sem WhatsApp (já registrado) · segue válido para ligar</span></li>
+              ))}
+              {goodPhones.filter((p) => !p.noWhatsapp).map((p) => (
                 <li key={p.id} className="lift relative flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-sunk/60 px-4 py-3"><span aria-hidden className="grid size-10 place-items-center rounded-xl bg-ok/15 text-ok"><MessageCircle size={18} /></span>
                   <span className="flex-1"><CopyVal text={p.value}><span className="figure text-lg">{fmtPhone(p.value)}</span></CopyVal>{done.whatsapp?.has(keyOf("whatsapp", p.value)) && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-bold text-ok"><Check size={12} aria-hidden /> registrado</span>}</span>
                   {(acted("whatsapp", p.value) || outcomes[outKey("whatsapp", p.value)]) && <ResultMenu channel="whatsapp" onInvalid={() => run(() => markWrongAction(lead.id, p.id, true), "Número marcado como inválido.")} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("whatsapp", p.value)]} pulse={acted("whatsapp", p.value) && !outcomes[outKey("whatsapp", p.value)]} onPick={(r) => pickResult("whatsapp", p.value, p.personId ?? null, r)} />}
-                  <a href={chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => { markSent("whatsapp", p.value); void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }} className={btnPrimary}><MessageCircle size={16} aria-hidden /> Abrir no ChatPro</a>
+                  <a href={p.chatLink || chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => { markSent("whatsapp", p.value); void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }} className={btnPrimary}><MessageCircle size={16} aria-hidden /> Abrir no ChatPro</a>
                   {sentBy("whatsapp", p.value) && <SentTag>Enviado por {sentBy("whatsapp", p.value)}</SentTag>}
+                  {outcomes[outKey("whatsapp", p.value)] !== "sem_whatsapp" && <ChatLinkInput key={`${p.id}:${p.chatLink ?? ""}`} initial={p.chatLink ?? ""} onSave={(v) => run(() => setChatLinkAction(lead.id, p.id, v), v ? "Link do ChatPro salvo." : "Link apagado.")} />}
                 </li>
               ))}
               {goodPhones.length === 0 && <li className="text-sm text-muted">Sem telefone válido.</li>}
@@ -614,6 +647,18 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                       {(acted("call", p.value) || outcomes[outKey("call", p.value)]) && <ResultMenu channel="call" onCheck={() => run(() => markCheckAction(lead.id, p.id, !p.check), p.check ? "Marca de conferir removida." : "Número marcado para conferir.")} checked={!!p.check} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("call", p.value)]} pulse={acted("call", p.value) && !outcomes[outKey("call", p.value)]} suggest={touchHint("call", p.value)} onPick={(r) => pickResult("call", p.value, p.personId ?? null, r)} />}
                       <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); }}><Phone size={15} aria-hidden /> Ligar</button>
                       <button type="button" className={`${btnGhost} !px-3`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      {editPhone?.id === p.id ? (
+                        <form className="flex flex-1 gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = editPhone.v; setEditPhone(null); run(() => editChannelAction(lead.id, p.id, v), "Número corrigido."); }}>
+                          <input className={`${inputCls} !py-1`} value={editPhone.v} autoFocus onChange={(e) => setEditPhone({ id: p.id, v: e.target.value })} aria-label="Corrigir número" />
+                          <button type="submit" className={`${btnPrimary} !px-3 !py-1`}>Salvar</button>
+                          <button type="button" className={`${btnGhost} !px-3 !py-1`} onClick={() => setEditPhone(null)}>Cancelar</button>
+                        </form>
+                      ) : (<>
+                        <button type="button" className="rounded-lg px-2 py-1 text-muted hover:bg-sunk hover:text-ink" onClick={() => setEditPhone({ id: p.id, v: fmtPhone(p.value) })}>Editar</button>
+                        <button type="button" className="rounded-lg px-2 py-1 text-muted hover:bg-sunk hover:text-danger" onClick={() => ask({ title: "Remover este contato?", body: `${fmtPhone(p.value)} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, p.id), "Contato removido.") })}>Remover</button>
+                      </>)}
                     </div>
                     {p.check && <SentTag><SearchCheck size={12} aria-hidden className="mr-1 inline text-warn" />Conferir número: pode haver algo errado com ele</SentTag>}
                     {sentBy("call", p.value) && <SentTag>Ligação feita por {sentBy("call", p.value)}</SentTag>}
@@ -654,17 +699,23 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
         {step === 4 && (
           <section className="space-y-6">
             <StepTitle i={4} />
+            <div className="space-y-3">
+              <p className="text-sm font-semibold">Como termina este atendimento?</p>
+              <ResultPicker sales={!!sales} value={result} onChange={chooseResult} />
+              {autoNoContact && result !== "qualificado" && <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">Ninguém foi alcançado nos contatos: o lead fica como <b className="text-ink">Sem contato</b> e volta ao sorteio para uma nova tentativa em outro dia. Descartar só vale quando há motivo.{lead.timesWorked >= 3 && result !== "descartado" ? <> Já foram <b className="text-ink">{lead.timesWorked}</b> passagens por ele; se nunca respondeu, “Descartado → nunca respondeu” é o caminho.</> : null}</p>}
+            </div>
             {([
               ["meio", "Meios de contato usados", "marque todos que usou", used.size, Phone, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const c = t.key in CH_OF ? countOf(t.key) : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={used.has(t.key) || (c?.n ?? 0) > 0} progress={c ?? undefined} onClick={() => { if ((c?.n ?? 0) > 0) return; toggleUsed(t.key); }} />; })],
               ["temperatura", "Temperatura do lead", "escolha 1", temperature ? 1 : 0, Flag, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={temperature === t.key} onClick={() => setTemperature(temperature === t.key ? null : t.key)} />)],
               ["qualificacao", "Qualificação", "escolha 1", qualification ? 1 : 0, Check, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={qualification === t.key} onClick={() => setQualification(qualification === t.key ? null : (t.key as "qualificado"))} />)],
-              ["situacao", "Situação", "marque o que se aplica", situations.size, TriangleAlert, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={situations.has(t.key)} onClick={() => toggle(situations, t.key, setSituations)} />)],
+              ["situacao", "Situação", "marque o que se aplica", situations.size, TriangleAlert, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const inv = t.key === "telefone_errado" ? { n: phones.filter((c) => c.wrong).length, total: phones.length } : t.key === "email_errado" ? { n: emails.filter((c) => c.wrong).length, total: emails.length } : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={situations.has(t.key) || (inv?.n ?? 0) > 0} progress={inv && inv.total > 0 ? inv : undefined} onClick={() => { if ((inv?.n ?? 0) > 0) return; toggle(situations, t.key, setSituations); }} />; })],
             ] as const).map(([k, title, hint, n, GI, render]) => {
               const g = groups[k];
               if (!g) return null;
               const cards = render(g);
               return <TagDeck key={k} title={g.name ?? title} hint={hint} icon={GI} count={n} total={cards.length}>{cards}</TagDeck>;
             })}
+            {result === "qualificado" && (
             <div className="space-y-3">
               <p className="flex items-center gap-2 text-sm font-semibold"><Send size={16} aria-hidden className="text-accent" /> {sales ? "O que fazer com este lead?" : "Encaminhar este lead"}</p>
               <DestPicker value={dest} onChange={setDest} options={sales
@@ -674,8 +725,13 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
               {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} already={visitAlready} setAlready={setVisitAlready} />}
               {showVisit && !sales && <p className="text-xs text-muted">{dest === "sellers" ? "Obrigatório: o lead só vai para os vendedores com a visita registrada (código, data e link do Salesforce)." : "Obrigatório: o lead só vai para o representante com a visita registrada (código, data e link). Agendar qualifica o lead e guarda o representante mais próximo e a distância."}</p>}
             </div>
+            )}
+            {result === "descartado" && <DiscardReasons value={discardWhy} onChange={setDiscardWhy} />}
+            {result === "salvo" && <ReviewPicker value={reviewDays} onChange={setReviewDays} />}
             <label className="block text-sm font-medium">Observação<textarea className={`${inputCls} mt-1 min-h-24 font-normal`} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-            <FinalActions pending={pending} onSave={save} onStop={saveAndStop} onDiscard={() => ask({ title: "Descartar este lead?", body: "Ele sai do sorteio e você recebe o próximo.", label: "Sim, descartar", icon: X, onConfirm: discardNow })} />
+            {result === "descartado"
+              ? <button type="button" disabled={pending || !discardWhy} onClick={() => ask({ title: "Descartar este lead?", body: `${discardLabel()}. Ele sai do sorteio e você recebe o próximo.`, label: "Sim, descartar", icon: X, onConfirm: discardNow })} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-5 py-3.5 text-base font-extrabold uppercase tracking-wide text-danger transition hover:bg-danger/15 disabled:opacity-50"><Trash2 size={22} aria-hidden /> {discardWhy ? "Descartar lead" : "Escolha o motivo para descartar"}</button>
+              : <FinalActions pending={pending} onSave={save} onStop={saveAndStop} onDiscard={() => setResult("descartado")} />}
           </section>
         )}
       </div>

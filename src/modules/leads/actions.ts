@@ -126,6 +126,38 @@ export async function markCheckAction(leadId: number, channelId: number, check: 
   });
 }
 
+/** Corrige o valor de um telefone/e-mail já salvo (ex.: digitou errado). */
+export async function editChannelAction(leadId: number, channelId: number, raw: string): Promise<ActionResult> {
+  const me = await requireUser();
+  return guard(async () => {
+    const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
+    if (!c) throw new UserError("Contato não encontrado.");
+    const value = c.kind === "phone" ? raw.replace(/\D/g, "") : raw.trim().toLowerCase();
+    if (c.kind === "phone" && (value.length < 10 || value.length > 13)) throw new UserError("Telefone inválido: use DDD + número.");
+    if (c.kind === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) throw new UserError("E-mail inválido.");
+    if (value === c.value) return;
+    const [dup] = await db.select({ id: leadChannels.id }).from(leadChannels).where(and(eq(leadChannels.leadId, leadId), eq(leadChannels.kind, c.kind), eq(leadChannels.value, value)));
+    if (dup) throw new UserError("Este contato já existe neste lead.");
+    await db.update(leadChannels).set({ value, wrong: false, noWhatsapp: false, check: false }).where(eq(leadChannels.id, channelId));
+    await logAudit(db, { userId: me.id, leadId, entity: "lead", action: "corrigiu contato", field: c.kind === "phone" ? "Telefones" : "E-mails", oldValue: c.value, newValue: value });
+    revalidatePath("/atender");
+  });
+}
+
+/** Link da conversa no ChatPro para um número (vazio apaga). */
+export async function setChatLinkAction(leadId: number, channelId: number, link: string): Promise<ActionResult> {
+  const me = await requireUser();
+  return guard(async () => {
+    const v = link.trim();
+    if (v && !/^https:\/\/app\.chatpro\.com\.br\/chat\/[0-9a-f-]{8,}$/i.test(v)) throw new UserError("Link do ChatPro inválido. Ex.: https://app.chatpro.com.br/chat/df4b86a6-459e-48ff-9388-728cdfc846cf");
+    const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
+    if (!c) throw new UserError("Contato não encontrado.");
+    if ((c.chatLink ?? "") === v) return;
+    await db.update(leadChannels).set({ chatLink: v || null }).where(eq(leadChannels.id, channelId));
+    await logAudit(db, { userId: me.id, leadId, entity: "lead", action: v ? "salvou link do ChatPro" : "apagou link do ChatPro", field: "WhatsApp", oldValue: c.chatLink, newValue: v || null });
+  });
+}
+
 export async function removeChannelAction(leadId: number, channelId: number): Promise<ActionResult> {
   const me = await requireUser();
   return guard(async () => {

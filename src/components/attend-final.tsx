@@ -155,3 +155,70 @@ export function FinalActions({ pending, onSave, onStop, onDiscard }: { pending: 
 }
 
 export { Ban };
+
+/** Campo do link da conversa no ChatPro (salva ao sair do campo). */
+export function ChatLinkInput({ initial, onSave }: { initial: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(initial);
+  const bad = !!v.trim() && !/^https:\/\/app\.chatpro\.com\.br\/chat\/[0-9a-f-]{8,}$/i.test(v.trim());
+  return (
+    <label className="block w-full text-xs text-muted"><span className="mb-1 flex items-center gap-1"><Link2 size={12} aria-hidden /> Link da conversa no ChatPro</span>
+      <input className={`${inputCls} ${bad ? "!border-danger" : ""}`} placeholder="https://app.chatpro.com.br/chat/…" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { if (!bad && v.trim() !== initial) onSave(v.trim()); }} aria-invalid={bad} />
+      {bad && <span className="mt-1 block text-danger">Cole o link completo do chat (app.chatpro.com.br/chat/…).</span>}
+    </label>
+  );
+}
+
+export type FinalResult = "qualificado" | "salvo" | "descartado";
+export const DISCARD_REASONS = [
+  { key: "baixou", kind: "Direto", label: "Fechou / baixou" },
+  { key: "segmento_mudou", kind: "Direto", label: "Mudou de segmento" },
+  { key: "fora_segmento", kind: "Direto", label: "Fora do segmento da Fey" },
+  { key: "nao_quer", kind: "Direto", label: "Não quer ser atendido pela Fey" },
+  { key: "sem_resposta", kind: "Indireto", label: "Muitas tentativas, nunca respondeu" },
+] as const;
+export const REVIEW_CHOICES = [1, 3, 7, 15, 30] as const;
+
+/** Os três jeitos de terminar um atendimento: cada um abre só o que ele precisa. */
+export function ResultPicker({ value, onChange, sales }: { value: FinalResult; onChange: (v: FinalResult) => void; sales?: boolean }) {
+  const items: { key: FinalResult; title: string; text: string; color: string; Icon: typeof Check }[] = [
+    { key: "qualificado", title: "Qualificado", text: sales ? "Abre negociação com visita ou devolve à fila" : "Agenda para vendedor ou representante", color: "#16a34a", Icon: CalendarCheck },
+    { key: "salvo", title: "Salvo", text: "Só registra; o lead volta para revisão", color: "#2563eb", Icon: Check },
+    { key: "descartado", title: "Descartado", text: "Sai do sorteio, com o motivo", color: "#dc2626", Icon: Trash2 },
+  ];
+  return (
+    <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Resultado do atendimento">
+      {items.map(({ key, title, text, color, Icon }) => (
+        <button key={key} type="button" role="radio" aria-checked={value === key} onClick={() => onChange(key)} className="lift flex items-center gap-3 rounded-2xl border-2 px-4 py-4 text-left transition" style={value === key ? { borderColor: color, background: `color-mix(in srgb, ${color} 12%, transparent)` } : undefined}>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: color }}><Icon size={22} aria-hidden /></span>
+          <span><span className="block text-base font-extrabold uppercase tracking-wide">{title}</span><span className="block text-xs text-muted">{text}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function DiscardReasons({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-danger/30 bg-danger/5 p-4">
+      <p className="text-sm font-semibold">Por que descartar?</p>
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Motivo do descarte">
+        {DISCARD_REASONS.map((r) => (
+          <button key={r.key} type="button" role="radio" aria-checked={value === r.key} onClick={() => onChange(r.key)} className={`rounded-xl border-2 px-3 py-2.5 text-left text-sm transition ${value === r.key ? "border-danger bg-danger/10 font-semibold" : "border-line bg-panel"}`}>
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-muted">{r.kind}</span>{r.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ReviewPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-line p-4">
+      <p className="text-sm font-semibold">Rever este lead em… <span className="font-normal text-muted">(cria uma tarefa para você; vazio = prazo padrão do sistema)</span></p>
+      <div className="flex flex-wrap gap-2">
+        {REVIEW_CHOICES.map((d) => <button key={d} type="button" aria-pressed={value === d} onClick={() => onChange(value === d ? null : d)} className={`rounded-xl border-2 px-3.5 py-2 text-sm font-semibold transition ${value === d ? "border-accent bg-accent/10" : "border-line bg-panel"}`}>{d === 1 ? "amanhã" : `${d} dias`}</button>)}
+      </div>
+    </div>
+  );
+}

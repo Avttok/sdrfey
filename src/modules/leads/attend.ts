@@ -1,6 +1,6 @@
 import { nearestRep } from "@/modules/reps/nearest";
-import { and, eq, sql } from "drizzle-orm";
-import { attendanceSessions, db, interactions, leadChannels, leads, leadTags, tags, visits } from "@/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { attendanceSessions, db, interactions, leadChannels, leads, leadTags, tags, tasks, visits } from "@/db";
 import { TAG } from "@/config/tags";
 import { diffToAudit, logAudit } from "@/modules/audit/log";
 import { getSettings } from "@/modules/settings/get";
@@ -25,6 +25,8 @@ export type SaveInput = {
   visitLink?: string | null;
   /** A visita já foi agendada fora do sistema: encaminha sem registrar código/data/link (a pessoa confirmou na tela). */
   visitAlready?: boolean;
+  /** "Salvo para revisão": em quantos dias o lead volta (cria uma tarefa de retomar). */
+  reviewDays?: number | null;
   /** Marcado em "Novo atendimento": no mesmo dia conta como outro atendimento (senão se funde com o anterior). */
   newAttendance?: boolean;
   /** Visita pública: todos os usuários enxergam na janela de Visitas. */
@@ -110,7 +112,13 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
     const days = finalTags.some((t) => t.key === TAG.semContato)
       ? s.sem_contato_days
       : Math.max(s.rework_days, ...finalTags.map((t) => t.cooldownDays ?? 0));
-    const next = new Date(Date.now() + days * 86400_000);
+    const review = input.reviewDays && input.reviewDays > 0 && input.reviewDays <= 365 ? Math.round(input.reviewDays) : null;
+    const next = new Date(Date.now() + (review ?? days) * 86400_000);
+    if (review) {
+      const [open] = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.leadId, lead.id), eq(tasks.kind, "ligar"), isNull(tasks.doneAt))).limit(1);
+      if (!open) await tx.insert(tasks).values({ area: "sdr", userId, leadId: lead.id, kind: "ligar", title: `Retomar: ${lead.tradeName || lead.company}`, note: input.note?.trim() || null, dueAt: next });
+      await logAudit(tx, { userId, leadId: lead.id, entity: "lead", action: "salvou para revisão", field: "Revisão", oldValue: null, newValue: `${review} dia(s)` });
+    }
 
     await tx
       .update(leads)

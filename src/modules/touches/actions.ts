@@ -41,6 +41,10 @@ export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boo
       const r = await tx.update(leadChannels).set({ wrong: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, kind), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });
       if (r.length) await logAudit(tx, { userId: me.id, leadId: ev.leadId, entity: "lead", action: "marcou como inválido", field: kind === "email" ? "E-mail" : "Telefone", oldValue: ev.target, newValue: o.label });
     }
+    if (channel === "whatsapp" && input.outcome === "sem_whatsapp") {
+      const r = await tx.update(leadChannels).set({ noWhatsapp: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, "phone"), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });
+      if (r.length) await logAudit(tx, { userId: me.id, leadId: ev.leadId, entity: "lead", action: "marcou sem WhatsApp", field: "Telefone", oldValue: ev.target, newValue: "Sem WhatsApp" });
+    }
     if (o.reached && personId) await tx.update(leadPeople).set({ confirmedAt: new Date(), status: "ativo" }).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, ev.leadId)));
     if (channel === "call" && o.reached) {
       // falou com o cliente: as tarefas "ligar" deste lead que eram suas estão cumpridas

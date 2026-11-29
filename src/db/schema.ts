@@ -394,6 +394,10 @@ export const leadChannels = pgTable(
     wrong: boolean("wrong").notNull().default(false),
     /** "Conferir número": não completou nem caiu na caixa postal; vale revisar, sem invalidar. */
     check: boolean("check_number").notNull().default(false),
+    /** Link da conversa deste número no ChatPro (https://app.chatpro.com.br/chat/…). */
+    chatLink: text("chat_link"),
+    /** Já se soube que o número não tem WhatsApp: some da etapa de WhatsApp, continua valendo para ligar. */
+    noWhatsapp: boolean("no_whatsapp").notNull().default(false),
     createdAt: now(),
   },
   (t) => [uniqueIndex("lead_channels_uq").on(t.leadId, t.kind, t.value), index("lead_channels_person_idx").on(t.personId), index("lead_channels_value_idx").on(t.value), index("lead_channels_value_trgm").using("gin", sql`${t.value} gin_trgm_ops`)],
