@@ -15,6 +15,7 @@ import { CHOOSABLE_ACCENTS, resolveAccent, swatchBg } from "@/config/theme";
 import { earnedKeysOf } from "@/modules/achievements/stats";
 import { requireUser } from "@/modules/auth/guard";
 import { MyDialerForm } from "@/components/my-dialer-form";
+import { MyEoxForm } from "@/components/my-eox-form";
 import { db, shopPurchases, users } from "@/db";
 import { eq } from "drizzle-orm";
 import { setAccentAction } from "@/modules/users/actions";
@@ -27,7 +28,7 @@ export default async function AccountPage() {
   const earned = await earnedKeysOf(user.id, user.roles);
   const ownedShop = (await db.select({ k: shopPurchases.itemKey }).from(shopPurchases).where(eq(shopPurchases.userId, user.id))).map((r) => r.k);
   const canDial = user.isAdmin || !!user.permissions["fn.dialer"];
-  const [vp] = canDial ? await db.select({ a: users.vocallAgentId, r: users.vocallRamal }).from(users).where(eq(users.id, user.id)) : [];
+  const [vp] = canDial ? await db.select({ a: users.vocallAgentId, r: users.vocallRamal, eu: users.eoxUsername, ek: users.eoxKeyEnc }).from(users).where(eq(users.id, user.id)) : [];
 
   return (
     <div className="space-y-6">
@@ -39,7 +40,7 @@ export default async function AccountPage() {
         <section className={`${panelCls} p-6`}>
           <h2 className="display mb-5 text-xl">Meus dados</h2>
           <DisplayNameForm name={user.name} username={user.username} />
-          {canDial && <><h2 className="display mb-5 mt-8 text-xl">Discador (VocallPhone)</h2><MyDialerForm agentId={vp?.a ?? ""} ramal={vp?.r ?? ""} /></>}
+          {canDial && <><h2 className="display mb-5 mt-8 text-xl">Discador (VocallPhone)</h2><MyDialerForm agentId={vp?.a ?? ""} ramal={vp?.r ?? ""} /><h2 className="display mb-5 mt-8 text-xl">Acesso à EOX</h2><MyEoxForm username={vp?.eu ?? ""} hasKey={!!vp?.ek} /></>}
           <h2 className="display mb-5 mt-8 text-xl">Trocar senha</h2>
           <PasswordForm />
         </section>

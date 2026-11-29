@@ -41,6 +41,9 @@ export const users = pgTable("users", {
   navLayout: text("nav_layout").notNull().default("top"),
   /** Ligação pelo VocallAgent (EOX): código do agente e ramal desta pessoa. */
   vocallAgentId: text("vocall_agent_id"),
+  /** Login da EOX da própria pessoa (webservice) e a chave de acesso dela, guardada criptografada. */
+  eoxUsername: text("eox_username"),
+  eoxKeyEnc: text("eox_key_enc"),
   vocallRamal: text("vocall_ramal"),
   /** Ordem preferida dos itens do menu (hrefs). Vazio = ordem padrão. */
   navOrder: text("nav_order").array().notNull().default(sql`ARRAY[]::text[]`),

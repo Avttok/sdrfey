@@ -102,9 +102,15 @@ export async function eoxFindByCode(s: EoxSession, code: string): Promise<string
   return ids.length ? String(Math.max(...ids)) : null;
 }
 
-export type EoxFieldInfo = { name: string; label: string; type: string; refersTo: string[] };
+export type EoxFieldInfo = { name: string; label: string; type: string; refersTo: string[]; mandatory?: boolean };
 /** Campos de um módulo com o tipo e, nos campos de ligação, para qual módulo apontam. */
 export async function eoxDescribe(s: EoxSession, module: string): Promise<EoxFieldInfo[]> {
-  const r = (await call(s.f, `${s.cfg.baseUrl}/webservice.php?operation=describe&sessionName=${encodeURIComponent(s.session)}&elementType=${encodeURIComponent(module)}`)) as { fields?: { name: string; label: string; type?: { name?: string; refersTo?: string[] } }[] };
-  return (r.fields ?? []).map((x) => ({ name: x.name, label: x.label, type: x.type?.name ?? "", refersTo: x.type?.refersTo ?? [] }));
+  const r = (await call(s.f, `${s.cfg.baseUrl}/webservice.php?operation=describe&sessionName=${encodeURIComponent(s.session)}&elementType=${encodeURIComponent(module)}`)) as { fields?: { name: string; label: string; type?: { name?: string; refersTo?: string[] }; mandatory?: boolean }[] };
+  return (r.fields ?? []).map((x) => ({ name: x.name, label: x.label, type: x.type?.name ?? "", refersTo: x.type?.refersTo ?? [], mandatory: x.mandatory === true }));
+}
+
+/** Módulos que a conta enxerga pela API (operação listtypes). */
+export async function eoxListTypes(s: EoxSession): Promise<string[]> {
+  const r = (await call(s.f, `${s.cfg.baseUrl}/webservice.php?operation=listtypes&sessionName=${encodeURIComponent(s.session)}`)) as { types?: string[] };
+  return r.types ?? [];
 }

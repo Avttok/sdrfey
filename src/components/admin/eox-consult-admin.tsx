@@ -8,6 +8,7 @@ import type { EoxPreview } from "@/modules/eox/consult";
 import type { EoxDock } from "@/modules/eox/consult-daemon";
 import { CONSULT_DEFAULT, type ConsultOptions } from "@/modules/eox/consult-options";
 import { saveConsultOptionsAction } from "@/modules/eox/consult-actions";
+import { checkAtendimentosAction, type AtendimentosCheck } from "@/modules/eox/user-actions";
 import { btnPrimary, inputCls } from "../ui";
 import { useToast } from "../toast";
 import { EOX_STATE, askEox, eoxPreviewApi, eoxStartApi, eoxStopApi, setEox } from "../eox-api";
@@ -38,6 +39,8 @@ export function EoxConsultAdmin({ initial, ready, options: optionsIn }: { initia
   const [saving, startSave] = useTransition();
   const [q, setQ] = useState("");
   const [pv, setPv] = useState<EoxPreview | null>(null);
+  const [at, setAt] = useState<AtendimentosCheck | null>(null);
+  const [atBusy, startAt] = useTransition();
   const [testing, setTesting] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -134,6 +137,21 @@ export function EoxConsultAdmin({ initial, ready, options: optionsIn }: { initia
                   {Object.entries(f.info).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
                 </dl>
               </div>
+            )}
+          </div>
+        )}
+      </Panel>
+
+      <Panel icon={Plug} title="Salvar Atendimento pela API?" hint="Confere se a conta da API enxerga o módulo Atendimentos e quais campos ele pede. É a pergunta que decide se dá para registrar o Atendimento sem sessão de navegador. Não grava nada." hex="#8b5cf6">
+        <button type="button" disabled={atBusy} className={btnPrimary} onClick={() => startAt(async () => { try { setAt(await checkAtendimentosAction()); } catch { setAt({ ok: false, message: "Não foi possível consultar a EOX agora." }); } })}>{atBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Search size={16} aria-hidden />} Verificar módulo Atendimentos</button>
+        {at && (
+          <div className="mt-4 space-y-3 text-sm">
+            <p className={`flex items-center gap-2 font-semibold ${at.ok ? "text-ok" : "text-danger"}`}>{at.ok ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}{at.message}</p>
+            {at.modules && at.modules.length > 0 && <p className="text-xs text-muted">Módulos parecidos na API: <b className="text-ink">{at.modules.join(", ")}</b></p>}
+            {at.fields && (
+              <ul className="grid max-h-72 gap-x-4 gap-y-1 overflow-y-auto rounded-xl border border-line bg-panel/70 p-3 text-xs sm:grid-cols-2">
+                {at.fields.map((f) => <li key={f.name}><b>{f.name}</b> · {f.label} <span className="text-muted">({f.type}{f.refersTo.length ? ` → ${f.refersTo.join("/")}` : ""})</span>{f.mandatory && <span className="ml-1 font-semibold text-warn">obrigatório</span>}</li>)}
+              </ul>
             )}
           </div>
         )}
