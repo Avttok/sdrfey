@@ -624,5 +624,7 @@ html[data-burn-hero] footer { color: rgb(255 255 255 / 0.8); text-shadow: 0 1px 
 html[data-fit], html[data-fit] body { height: 100dvh; overflow: hidden; }
 html[data-fit] .app-col { height: 100dvh; min-height: 0; }
 html[data-fit] .app-col > main { min-height: 0; padding-block: .5rem; overflow: hidden; }
-html[data-fit] .app-col > footer { padding-bottom: .5rem; }
+html[data-fit] .app-col > footer { padding-bottom: .5rem; flex-shrink: 0; }
+html[data-fit] .app-col > :not(main):not(footer) { flex-shrink: 0; }
+html[data-fit] .app-col > main > * { min-height: 0; }
 html[data-ambient] .card-surface { -webkit-backdrop-filter: blur(3px) saturate(1.4); backdrop-filter: blur(3px) saturate(1.4); }
