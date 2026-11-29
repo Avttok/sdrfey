@@ -36,7 +36,7 @@ import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { chatproUrl, cleanRole, fmtCnpj, fmtDateTime, fmtPhone } from "@/lib/format";
-import { takeBurnStart } from "@/lib/burn-handoff";
+import { clearBurnSession, hasBurnSession, markBurnResume, takeBurnStart } from "@/lib/burn-handoff";
 import { finishSalesShuffleAction, saveSalesShuffleAction, startSalesShuffleAction } from "@/modules/sales/actions";
 import { isAccountingEmail } from "@/config/accounting";
 import { addChannelAction, discardAction, editChannelAction, setChatLinkAction, heartbeatAction, markCheckAction, markWrongAction, releaseAction, removeChannelAction, resetLeadAction, saveAction, skipAction, startAction, startedAction } from "@/modules/leads/actions";
@@ -46,6 +46,8 @@ import type { Goals } from "@/modules/settings/goals";
 
 export type PreviousAttendance = { by: string; at: string; channels: string[]; note: string | null; /** salvo hoje: vira o aviso de atendimento do mesmo dia */ sameDay?: boolean };
 type Template = { id: number; name: string; subject: string; body: string; bodyHtml: string | null };
+/** Estas situações vêm do resultado escolhido no passo seguinte (qualificar, salvar ou descartar): não são marcadas na etapa das tags. */
+const HIDDEN_SITUATIONS = new Set(["descartado", "inexistente", "segmento_errado"]);
 const STEPS = ["Perfil", "E-mail", "WhatsApp", "Ligação", "Finalizar"] as const;
 const STEP_ICON = [UserRound, Mail, MessageCircle, Phone, Flag] as const;
 /** Cada etapa tem sua cor, como os objetivos do roteiro. */
@@ -152,7 +154,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [newAttendance, setNewAttendance] = useState(false);
   const dayOpen = sameDay && dayAck !== lead.id;
   const inactive = !priorOpen && !!status && status !== "ATIVA" && statusAck !== lead.id;
-  const seek = () => run(() => leave(async () => { const r = await skipThis(); if (r.ok) await nextLead(); return r; }));
+  const seek = () => run(() => leave(async () => { const r = await skipThis(); if (r.ok) { if (burnRef.current) backToBurner(); else await nextLead(); } return r; }));
 
   /** Contatos anotados durante a ligação (já salvos no lead; entram na hora na lista, sem recarregar). */
   const [extraPeople, setExtraPeople] = useState<CapturedPerson[]>([]);
@@ -176,8 +178,14 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const goodEmails = emails.filter((e) => !e.wrong);
   /** Etapas que fazem sentido para este lead: sem e-mail válido some "E-mail"; sem telefone válido somem "WhatsApp" e "Ligação". */
   const visible = [0, ...(goodEmails.length ? [1] : []), ...(goodPhones.length ? [2, 3] : []), 4];
-  const nextStep = (from: number) => visible.find((i) => i > from) ?? from;
-  const prevStep = (from: number) => [...visible].reverse().find((i) => i < from) ?? from;
+  /** Veio do Dial Burner: atende o lead pela ordem Ligação → E-mail → WhatsApp → Finalizar (a ligação já aconteceu). */
+  const [burn, setBurn] = useState(false);
+  const burnRef = useRef(false); burnRef.current = burn;
+  const order = burn ? [3, 1, 2, 4].filter((i) => visible.includes(i)) : visible;
+  const nextStep = (from: number) => { if (burn && order.includes(from)) return order[order.indexOf(from) + 1] ?? from; return visible.find((i) => i > from) ?? from; };
+  const prevStep = (from: number) => { if (burn && order.includes(from)) return order[order.indexOf(from) - 1] ?? from; return [...visible].reverse().find((i) => i < from) ?? from; };
+  /** Atendimento do Dial Burner terminado: volta para ele, que retoma de onde parou e sorteia o próximo. */
+  const backToBurner = () => { const a = sales ? "vendas" : "sdr"; markBurnResume(a); router.replace(sales ? "/dial-burner-vendas" : "/dial-burner"); router.refresh(); };
   useEffect(() => { if (!visible.includes(step)) setStep(prevStep(step)); /* uma etapa pode sumir (ex.: último telefone marcado como errado) */ }, [visible.join(), step]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => Object.fromEntries(catalog.map((g) => [g.key, g])), [catalog]);
 
@@ -299,26 +307,28 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const restored = useRef(false);
   useEffect(() => {
     try {
-      const j = JSON.parse(localStorage.getItem(saveKey) ?? "null") as { at: number; step: number; used: string[]; temperature: string | null; qualification: "qualificado" | "desqualificado" | null; situations: string[]; note: string; visit: string; visitDate: string; visitLink: string; visitPublic: boolean; dest: "none" | "sellers" | "reps" | "visit" | "sdr"; sellerId: number | null } | null;
+      const j = JSON.parse(localStorage.getItem(saveKey) ?? "null") as { at: number; step: number; used: string[]; temperature: string | null; qualification: "qualificado" | "desqualificado" | null; situations: string[]; note: string; visit: string; visitDate: string; visitLink: string; visitPublic: boolean; dest: "none" | "sellers" | "reps" | "visit" | "sdr"; sellerId: number | null; burn?: boolean } | null;
       if (j && Date.now() - j.at < 12 * 3_600_000) {
         setStep(Math.min(Math.max(Number(j.step) || 0, 0), STEPS.length - 1)); setUsed(new Set(j.used ?? [])); setTemperature(j.temperature ?? null); setQualification(j.qualification ?? null);
         setSituations(new Set(j.situations ?? [])); setNote(j.note ?? ""); setVisit(j.visit ?? ""); setVisitDate(j.visitDate ?? ""); setVisitLink(j.visitLink ?? ""); setVisitPublic(!!j.visitPublic); setDest(j.dest ?? "none"); setSellerId(j.sellerId ?? null);
+        if (j.burn && hasBurnSession(sales ? "vendas" : "sdr")) setBurn(true);
       }
     } catch { /* sem armazenamento */ }
     // veio do Dial Burner ("Atendeu"): abre direto na etapa de Ligação, no número que atendeu (vale mais que o rascunho guardado)
-    const burn = takeBurnStart(lead.id, sales ? "vendas" : "sdr");
-    if (burn) {
+    const burnIn = takeBurnStart(lead.id, sales ? "vendas" : "sdr");
+    if (burnIn) {
+      setBurn(true);
       const to = visible.includes(3) ? 3 : visible[visible.length - 1];
       setStep(to); if (to > 0) void startedAction(lead.id);
-      const hit = goodPhones.find((p) => p.value.replace(/\D/g, "").slice(-8) === burn.phone.slice(-8));
+      const hit = goodPhones.find((p) => p.value.replace(/\D/g, "").slice(-8) === burnIn.phone.slice(-8));
       if (hit) setCallId(hit.id);
     }
     restored.current = true;
   }, [saveKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!restored.current) return;
-    try { localStorage.setItem(saveKey, JSON.stringify({ at: Date.now(), step, used: [...used], temperature, qualification, situations: [...situations], note, visit, visitDate, visitLink, visitPublic, dest, sellerId })); } catch { /* sem armazenamento */ }
-  }, [saveKey, step, used, temperature, qualification, situations, note, visit, visitDate, visitLink, visitPublic, dest, sellerId]);
+    try { localStorage.setItem(saveKey, JSON.stringify({ at: Date.now(), step, used: [...used], temperature, qualification, situations: [...situations], note, visit, visitDate, visitLink, visitPublic, dest, sellerId, burn: burnRef.current })); } catch { /* sem armazenamento */ }
+  }, [saveKey, step, used, temperature, qualification, situations, note, visit, visitDate, visitLink, visitPublic, dest, sellerId, burn]);
 
   const tpl = templates.find((t) => t.id === tplId);
   /** Telefone em uso na ligação: se ele tem um contato indexado, o roteiro fala com essa pessoa. */
@@ -419,7 +429,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     saving.current = true;
     const r = await saveThis(payload()).catch(() => ({ ok: false as const, message: "Não foi possível salvar." }));
     if (!r.ok) saving.current = false;
-    if (r.ok) await nextLead();
+    if (r.ok) { if (burnRef.current) backToBurner(); else await nextLead(); }
     return r;
   });
   /** Salva, libera o lead e volta à tela do botão Shuffler (pausa: o lead não fica contando tempo). */
@@ -428,7 +438,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     saving.current = true;
     const r = await saveThis(payload()).catch(() => ({ ok: false as const, message: "Não foi possível salvar." }));
     if (!r.ok) saving.current = false;
-    if (r.ok) { router.replace(home); router.refresh(); }
+    if (r.ok) { clearBurnSession(); router.replace(home); router.refresh(); }
     return r;
   });
   const copyFormatted = async () => {
@@ -446,7 +456,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     if (r.ok) { setUsed(new Set()); setTemperature(null); setQualification(null); setSituations(new Set()); setNote(""); setVisit(""); setVisitDate(""); setVisitLink(""); setVisitPublic(false); setDest("none"); setSellerId(null); setStep(0); router.refresh(); }
     return r;
   });
-  const discardNow = () => run(() => leave(async () => { const r = await discardThis(); if (r.ok) await nextLead(); return r; }));
+  const discardNow = () => run(() => leave(async () => { const r = await discardThis(); if (r.ok) { if (burnRef.current) backToBurner(); else await nextLead(); } return r; }));
 
   const resetDiscard = (
     <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
@@ -508,8 +518,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
           </div>
         </div>}
         <ol className={`relative flex items-center ${step !== 4 ? "mt-6" : ""}`} aria-label="Passos do atendimento">
-          {visible.map((i, pos) => { const st = STEPS[i]; const SI = STEP_ICON[i]; const cur = i === step; const done = i < step; return (
-            <li key={st} className={`flex items-center ${pos < visible.length - 1 ? "flex-1" : ""}`}>
+          {order.map((i, pos) => { const st = STEPS[i]; const SI = STEP_ICON[i]; const cur = i === step; const done = burn && order.includes(step) ? pos < order.indexOf(step) : i < step; return (
+            <li key={st} className={`flex items-center ${pos < order.length - 1 ? "flex-1" : ""}`}>
               <button type="button" onClick={() => go(i)} aria-current={cur ? "step" : undefined} className="group flex flex-col items-center gap-1.5">
                 <span style={cur ? { background: stIcon(STEP_HEX[i]), boxShadow: `0 8px 20px -8px ${STEP_HEX[i]}` } : done ? { background: `color-mix(in srgb, ${STEP_HEX[i]} 22%, transparent)`, color: STEP_HEX[i] } : undefined} className={`relative grid size-11 place-items-center rounded-2xl text-sm font-bold transition-all duration-300 ${cur ? "-translate-y-0.5 scale-110 text-white" : done ? "" : "bg-sunk text-muted group-hover:-translate-y-0.5 group-hover:bg-line"}`}>
                   {cur && <span aria-hidden className="step-ping absolute inset-0 rounded-2xl" />}
@@ -734,7 +744,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
               ["meio", "Meios de contato usados", "marque todos que usou", used.size, Phone, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const c = t.key in CH_OF ? countOf(t.key) : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={used.has(t.key) || (c?.n ?? 0) > 0} progress={c ?? undefined} onClick={() => { if ((c?.n ?? 0) > 0) return; toggleUsed(t.key); }} />; })],
               ["temperatura", "Temperatura do lead", "escolha 1", temperature ? 1 : 0, Flag, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={temperature === t.key} onClick={() => setTemperature(temperature === t.key ? null : t.key)} />)],
               ["qualificacao", "Qualificação", "escolha 1", qualification ? 1 : 0, Check, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={qualification === t.key} onClick={() => setQualification(qualification === t.key ? null : (t.key as "qualificado"))} />)],
-              ["situacao", "Situação", "marque o que se aplica", situations.size, TriangleAlert, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const inv = t.key === "telefone_errado" ? { n: phones.filter((c) => c.wrong).length, total: phones.length } : t.key === "email_errado" ? { n: emails.filter((c) => c.wrong).length, total: emails.length } : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={situations.has(t.key) || (inv?.n ?? 0) > 0} progress={inv && inv.total > 0 ? inv : undefined} onClick={() => { if ((inv?.n ?? 0) > 0) return; toggle(situations, t.key, setSituations); }} />; })],
+              ["situacao", "Situação", "marque o que se aplica", situations.size, TriangleAlert, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly && !HIDDEN_SITUATIONS.has(t.key)).map((t) => { const inv = t.key === "telefone_errado" ? { n: phones.filter((c) => c.wrong).length, total: phones.length } : t.key === "email_errado" ? { n: emails.filter((c) => c.wrong).length, total: emails.length } : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={situations.has(t.key) || (inv?.n ?? 0) > 0} progress={inv && inv.total > 0 ? inv : undefined} onClick={() => { if ((inv?.n ?? 0) > 0) return; toggle(situations, t.key, setSituations); }} />; })],
               ] as const).filter(([k]) => groups[k]);
               const TAGS_OF = decks.length;
               const tagsDone = tagStep >= TAGS_OF;
@@ -782,7 +792,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 <label className="block text-sm font-medium">Observação<textarea className={`${inputCls} mt-1 min-h-24 font-normal`} value={note} onChange={(e) => setNote(e.target.value)} /></label>
                 {result === "descartado"
                   ? <button type="button" disabled={pending || !discardWhy} onClick={() => ask({ title: "Descartar este lead?", body: `${discardLabel()}. Ele sai do sorteio e você recebe o próximo.`, label: "Sim, descartar", icon: X, onConfirm: discardNow })} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-5 py-3.5 text-base font-extrabold uppercase tracking-wide text-danger transition hover:bg-danger/15 disabled:opacity-50"><Trash2 size={22} aria-hidden /> {discardWhy ? "Descartar lead" : "Escolha o motivo para descartar"}</button>
-                  : <FinalActions pending={pending} onSave={save} onStop={saveAndStop} onDiscard={() => setResult("descartado")} />}
+                  : <FinalActions pending={pending} onSave={save} onStop={saveAndStop} />}
                       </>
                 )}
               </>);
@@ -792,11 +802,11 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
       </div>
 
       <div className="sticky bottom-3 z-40 flex flex-wrap items-center gap-2 rounded-2xl card-edge card-surface/90 p-3 shadow-lg backdrop-blur lg:mx-[4.75rem]">
-        <button type="button" className={`${btnPrimary} !bg-grad-danger !text-white`} disabled={pending} onClick={() => ask({ title: "Parar o atendimento?", body: "O lead volta para a fila e você sai desta tela.", label: "Sim, parar", tone: "warn", icon: Square, onConfirm: () => run(() => leave(releaseThis)) })}><Square size={15} aria-hidden /> Parar</button>
-        <button type="button" className={btnGhost} disabled={pending} title="Esconde este lead só de você por 24 h e não conta na meta" onClick={() => ask({ title: "Pular este lead?", body: "Ele fica escondido só de você por 24 h e não conta na meta. Você recebe o próximo.", label: "Sim, pular", tone: "warn", icon: SkipForward, onConfirm: seek })}><SkipForward size={16} aria-hidden /> Pular lead</button>
+        {step < STEPS.length - 1 && <button type="button" className={`${btnPrimary} !bg-grad-danger !text-white`} disabled={pending} onClick={() => ask({ title: "Parar o atendimento?", body: "O lead volta para a fila e você sai desta tela.", label: "Sim, parar", tone: "warn", icon: Square, onConfirm: () => run(() => leave(async () => { clearBurnSession(); return releaseThis(); })) })}><Square size={15} aria-hidden /> Parar</button>}
+        {step < STEPS.length - 1 && <button type="button" className={btnGhost} disabled={pending} title="Esconde este lead só de você por 24 h e não conta na meta" onClick={() => ask({ title: "Pular este lead?", body: "Ele fica escondido só de você por 24 h e não conta na meta. Você recebe o próximo.", label: "Sim, pular", tone: "warn", icon: SkipForward, onConfirm: seek })}><SkipForward size={16} aria-hidden /> Pular lead</button>}
         <span className="flex-1" />
-        {step > 0 && <button type="button" className={btnGhost} onClick={() => go(prevStep(step))}><ChevronLeft size={16} aria-hidden /> Voltar</button>}
-        {step < STEPS.length - 1 && <button type="button" className={btnPrimary} onClick={() => go(nextStep(step))}>Avançar <ChevronRight size={16} aria-hidden /></button>}
+        {prevStep(step) !== step && <button type="button" className={btnGhost} onClick={() => go(prevStep(step))}><ChevronLeft size={16} aria-hidden /> Voltar</button>}
+        {nextStep(step) !== step && <button type="button" className={btnPrimary} onClick={() => go(nextStep(step))}>Avançar <ChevronRight size={16} aria-hidden /></button>}
       </div>
       {dialog}
     </div>

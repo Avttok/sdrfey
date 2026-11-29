@@ -15,6 +15,7 @@ import { AnnouncementHost } from "@/components/announcement-host";
 import { BottomFade } from "@/components/bottom-fade";
 import { TermsProvider } from "@/components/terms";
 import { getTermOverrides } from "@/modules/terms/get";
+import { BurnerEngine } from "@/components/dial-burner";
 import { QuickDock, type QuickKey } from "@/components/quick-dock";
 import { EnrichDock } from "@/components/enrich-dock";
 import { EoxDockPanel } from "@/components/eox-dock";
@@ -90,6 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <div className="contents embed-hide"><GoldMode reached={gold.reached} label={gold.label} userId={user.id} /></div>
       <div className="contents embed-hide"><BottomFade /></div>
+      {(perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
       <SwRegister />
       <UpdateNotice />
       <LiveSnap />

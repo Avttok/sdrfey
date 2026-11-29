@@ -1,12 +1,13 @@
 "use client";
 
 import { causeLabel } from "@/modules/vocall/call-info";
-import { Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
+import { Flame, Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";
 import { MorphMark } from "@/components/logo-morph";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBurner } from "@/lib/burner-store";
 import { callNumber } from "@/components/call-number";
 import { estadoLabel, Timer } from "@/components/call-ui";
 import { LeadLinks } from "@/components/lead-links";
@@ -174,6 +175,7 @@ function LeadSheet({ lead, others, onPick, onDial, onScript, onLead }: { onScrip
 
 /** Telefone do sistema: botão flutuante que abre o painel com teclado, ficha do lead reconhecido, ligação pelo VocallPhone e atalhos pós-chamada. */
 export function PhoneDock() {
+  const burner = useBurner();
   const vocall = useVocall();
   const toast = useToast();
   const [num, setNum] = useState("");
@@ -352,6 +354,9 @@ export function PhoneDock() {
                   <p className="display text-lg leading-tight">SDR Phone</p>
                   <p className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-panel/80 px-2 py-0.5 text-xs font-semibold ring-1 ring-line" role="status"><span className={`size-2 rounded-full ${status.dot}`} />{status.text}</p>
                 </div>
+                {(burner.view.areas.sdr || burner.view.areas.vendas) && (
+                  <button type="button" onClick={() => (burner.view.running ? burner.api.stop() : burner.api.start(burner.view.areas.sdr ? "sdr" : "vendas"))} aria-pressed={burner.view.running} title={burner.view.running ? "Parar o Dial Burner (segue ligando em segundo plano até você parar)" : "Ligar o Dial Burner: sorteia e liga em sequência em segundo plano"} className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition ${burner.view.running ? "bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow" : "bg-panel/80 text-muted ring-1 ring-line hover:text-ink"}`}><Flame size={15} aria-hidden /> {burner.view.running ? "Burner ligado" : "Dial Burner"}</button>
+                )}
                 <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-panel hover:text-ink"><X size={18} aria-hidden /></button>
               </div>
               {!inCall && !calling && (

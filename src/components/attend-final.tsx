@@ -136,9 +136,9 @@ export function VisitFields({ code, setCode, date, dateInput, link, setLink, isP
 }
 
 /** Os três botões finais. */
-export function FinalActions({ pending, onSave, onStop, onDiscard }: { pending: boolean; onSave: () => void; onStop: () => void; onDiscard: () => void }) {
+export function FinalActions({ pending, onSave, onStop }: { pending: boolean; onSave: () => void; onStop: () => void }) {
   return (
-    <div className="grid gap-3 border-t border-line pt-5 md:grid-cols-[1.5fr_1fr_1fr]">
+    <div className="grid gap-3 border-t border-line pt-5 md:grid-cols-[1.6fr_1fr]">
       <button type="button" disabled={pending} onClick={onSave} className="sh-go group flex min-h-20 items-center gap-3.5 rounded-2xl bg-grad px-5 py-3.5 text-left text-on-accent shadow-lg shadow-accent/30 transition hover:-translate-y-0.5 disabled:opacity-60">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/25"><Check size={24} aria-hidden /></span>
         <span><span className="block text-base font-extrabold uppercase tracking-wide">Salvar e próximo</span><span className="block text-xs opacity-85">Registra tudo e já sorteia outro lead</span></span>
@@ -146,10 +146,6 @@ export function FinalActions({ pending, onSave, onStop, onDiscard }: { pending: 
       <button type="button" disabled={pending} onClick={onStop} title="Salva, libera o lead e volta ao botão Shuffler" className="group flex min-h-20 items-center gap-3 rounded-2xl border-2 border-line bg-panel px-4 py-3.5 text-left transition hover:-translate-y-0.5 hover:border-accent disabled:opacity-60">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sunk text-accent transition group-hover:bg-accent/15"><Pause size={20} aria-hidden /></span>
         <span><span className="block text-sm font-bold uppercase">Salvar e parar</span><span className="block text-xs text-muted">Faz uma pausa depois de salvar</span></span>
-      </button>
-      <button type="button" disabled={pending} onClick={onDiscard} className="group flex min-h-20 items-center gap-3 rounded-2xl border-2 border-danger/30 bg-danger/5 px-4 py-3.5 text-left text-danger transition hover:-translate-y-0.5 hover:border-danger hover:bg-danger/10 disabled:opacity-60">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger/10"><Trash2 size={20} aria-hidden /></span>
-        <span><span className="block text-sm font-bold uppercase">Descartar lead</span><span className="block text-xs opacity-80">Tira o lead do sorteio</span></span>
       </button>
     </div>
   );

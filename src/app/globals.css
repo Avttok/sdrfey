@@ -587,3 +587,21 @@ html[data-lite] .card-surface { background-color: color-mix(in srgb, var(--panel
 .admin-content section > h2:first-child:not([class*="uppercase"])::before { content: ""; width: .25rem; height: 1.05em; border-radius: 9999px; background: var(--accent); flex: none; }
 
 body[data-phone-open] aside[aria-label^="Consulta contínua"] { opacity: 0; pointer-events: none; transition: opacity .15s; }
+
+/* Dial Burner: tela inicial */
+@keyframes burn-ember { 0% { transform: translate3d(0,0,0) scale(1); opacity: 0; } 12% { opacity: .95; } 100% { transform: translate3d(var(--dx,0), -34rem, 0) scale(.25); opacity: 0; } }
+@keyframes burn-ripple { 0% { transform: scale(.5); opacity: .55; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes burn-orbit { to { transform: rotate(360deg); } }
+@keyframes burn-flame { 0%,100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.09) rotate(3deg); } }
+@keyframes burn-glow { 0%,100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.08); } }
+.burn-ember { position: absolute; bottom: -14px; border-radius: 9999px; background: radial-gradient(circle, #fff9 0%, var(--ec) 45%, transparent 72%); animation: burn-ember var(--dur) linear infinite; animation-delay: var(--del); }
+.burn-ripple { animation: burn-ripple 3.8s ease-out infinite; animation-delay: var(--d, 0s); }
+.burn-orbit { animation: burn-orbit var(--t, 30s) linear infinite; }
+.burn-orbit > * > * { animation: burn-orbit var(--t, 30s) linear infinite reverse; }
+.burn-flame { animation: burn-flame 2.4s ease-in-out infinite; }
+.burn-glow { animation: burn-glow 4s ease-in-out infinite; }
+.burn-go { position: relative; overflow: hidden; transition: transform .2s; }
+.burn-go:hover { transform: translateY(-3px) scale(1.05); }
+.burn-go:active { transform: scale(.96); }
+.burn-go::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent); animation: sh-shine 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .burn-ember, .burn-ripple, .burn-orbit, .burn-orbit > * > *, .burn-flame, .burn-glow, .burn-go::after { animation: none; } }

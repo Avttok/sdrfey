@@ -105,8 +105,8 @@ export async function burnReleaseAction(leadId: number): Promise<{ ok: boolean }
   return { ok: true };
 }
 
-export type BurnEvent = "iniciou" | "atendeu" | "pulou" | "saiu";
-const BURN_TEXT: Record<BurnEvent, string> = { iniciou: "começou o Dial Burner", atendeu: "contato atendeu no Dial Burner", pulou: "pulou o lead no Dial Burner", saiu: "saiu do Dial Burner" };
+export type BurnEvent = "iniciou" | "atendeu" | "pulou" | "saiu" | "retomou";
+const BURN_TEXT: Record<BurnEvent, string> = { iniciou: "começou o Dial Burner", atendeu: "contato atendeu no Dial Burner", pulou: "pulou o lead no Dial Burner", saiu: "saiu do Dial Burner", retomou: "retomou o Dial Burner depois do atendimento" };
 
 /** Registra no histórico o que a pessoa faz no Dial Burner (começar, atendeu, pulou, saiu), com o resumo da rodada. */
 export async function burnLogAction(areaIn: BurnArea, event: BurnEvent, leadId: number | null, meta?: Record<string, number | string>): Promise<void> {
