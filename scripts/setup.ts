@@ -2,6 +2,7 @@
  * Prepara o banco: aplica as migrações e grava os dados iniciais.
  * É seguro rodar quantas vezes quiser (a Vercel roda a cada deploy): nada que já existe é sobrescrito.
  */
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { sql as dsql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -73,7 +74,8 @@ async function main() {
   }
 
   // usuários iniciais
-  const initial = process.env.SEED_INITIAL_PASSWORD || "12345";
+  // Em produção, sem SEED_INITIAL_PASSWORD, a senha inicial é aleatória (ninguém entra até o Adm redefinir): nunca uma senha conhecida.
+  const initial = process.env.SEED_INITIAL_PASSWORD || (process.env.VERCEL_ENV === "production" ? randomBytes(12).toString("base64url") : "12345");
   const hash = await hashPassword(initial);
   for (const u of SEED_USERS) {
     await db

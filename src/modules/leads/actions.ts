@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { db, leadChannels, presence } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { requirePerm, requireUser } from "@/modules/auth/guard";
+import { requireLeadScope } from "@/modules/auth/lead-scope";
 import { refreshInfo } from "@/modules/enrich/refresh";
 import { addChannel, discardLead, markStarted, resetLead, saveAttendance, type SaveInput } from "./attend";
 import { attendLead, claimNext, releaseExpiredLocks, releaseLead, skipLead, touchLock, UserError } from "./sorter";
@@ -94,7 +95,7 @@ export async function startedAction(leadId: number): Promise<void> {
 }
 
 export async function addChannelAction(leadId: number, kind: "phone" | "email", value: string): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const added = await addChannel(me.id, leadId, kind, value);
     revalidatePath("/atender");
@@ -103,7 +104,7 @@ export async function addChannelAction(leadId: number, kind: "phone" | "email", 
 }
 
 export async function markWrongAction(leadId: number, channelId: number, wrong: boolean): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
     if (!c) throw new UserError("Contato não encontrado.");
@@ -115,7 +116,7 @@ export async function markWrongAction(leadId: number, channelId: number, wrong: 
 
 /** "Conferir número": marca (ou desmarca) um número para revisar, sem invalidar. */
 export async function markCheckAction(leadId: number, channelId: number, check: boolean): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
     if (!c) throw new UserError("Contato não encontrado.");
@@ -127,7 +128,7 @@ export async function markCheckAction(leadId: number, channelId: number, check: 
 
 /** Corrige o valor de um telefone/e-mail já salvo (ex.: digitou errado). */
 export async function editChannelAction(leadId: number, channelId: number, raw: string): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
     if (!c) throw new UserError("Contato não encontrado.");
@@ -145,7 +146,7 @@ export async function editChannelAction(leadId: number, channelId: number, raw: 
 
 /** Link da conversa no ChatPro para um número (vazio apaga). */
 export async function setChatLinkAction(leadId: number, channelId: number, link: string): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const v = link.trim();
     if (v && !/^https:\/\/app\.chatpro\.com\.br\/chat\/[0-9a-f-]{8,}$/i.test(v)) throw new UserError("Link do ChatPro inválido. Ex.: https://app.chatpro.com.br/chat/df4b86a6-459e-48ff-9388-728cdfc846cf");
@@ -158,7 +159,7 @@ export async function setChatLinkAction(leadId: number, channelId: number, link:
 }
 
 export async function removeChannelAction(leadId: number, channelId: number): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   return guard(async () => {
     const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
     if (!c) throw new UserError("Contato não encontrado.");
@@ -169,7 +170,7 @@ export async function removeChannelAction(leadId: number, channelId: number): Pr
 }
 
 export async function refreshInfoAction(leadId: number): Promise<ActionResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   if (!me.permissions["tab.comecar"] && !me.permissions["tab.leads"]) return { ok: false, message: "Sem permissão." };
   return guard(async () => {
     const r = await refreshInfo(leadId, me.id);

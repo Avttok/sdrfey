@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, leadChannels, leadPeople, leads } from "@/db";
 import { logAudit } from "@/modules/audit/log";
-import { requireUser } from "@/modules/auth/guard";
+import { requireLeadScope } from "@/modules/auth/lead-scope";
 
 export type CapturedChannel = { id: number; personId: number | null; kind: "phone" | "email"; value: string; label: string | null; origin: "manual"; wrong: false; check?: boolean; chatLink?: string | null; noWhatsapp?: boolean };
 export type CapturedPerson = { id: number; name: string; roleTitle: string | null; extension: string | null };
@@ -17,7 +17,7 @@ const clip = (s: string | undefined, n: number) => (s ?? "").trim().slice(0, n);
  * Com `personId`, acrescenta e-mail/telefones/cargo a uma pessoa que já existe. Repetidos são ignorados.
  */
 export async function captureContactAction(leadId: number, input: { personId?: number | null; name?: string; roleTitle?: string; email?: string; phones?: string[] }): Promise<CaptureResult> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   const name = clip(input.name, 120);
   const roleTitle = clip(input.roleTitle, 80) || null;
   const email = clip(input.email, 160).toLowerCase();
@@ -62,7 +62,7 @@ export async function captureContactAction(leadId: number, input: { personId?: n
 
 /** Corrige o nome de um contato do lead (nome digitado errado durante a ligação). */
 export async function renamePersonAction(leadId: number, personId: number, nameRaw: string): Promise<{ ok: boolean; message?: string }> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   const name = clip(nameRaw, 120);
   if (!name) return { ok: false, message: "Informe o nome." };
   const [p] = await db.select().from(leadPeople).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, leadId)));
@@ -78,7 +78,7 @@ export async function renamePersonAction(leadId: number, personId: number, nameR
 
 /** Corrige o nome e o cargo de uma pessoa do lead (durante a ligação). */
 export async function editPersonAction(leadId: number, personId: number, input: { name: string; roleTitle: string }): Promise<{ ok: boolean; message?: string; person?: CapturedPerson }> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   const name = clip(input?.name, 120);
   const roleTitle = clip(input?.roleTitle, 80) || null;
   if (!name) return { ok: false, message: "Informe o nome." };
@@ -96,7 +96,7 @@ export async function editPersonAction(leadId: number, personId: number, input: 
 
 /** Apaga uma pessoa do lead (durante a ligação). Telefones e e-mails dela ficam no lead, sem pessoa. */
 export async function deletePersonAction(leadId: number, personId: number): Promise<{ ok: boolean; message?: string }> {
-  const me = await requireUser();
+  const me = await requireLeadScope(leadId);
   const [p] = await db.select().from(leadPeople).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, leadId)));
   if (!p) return { ok: false, message: "Pessoa não encontrada." };
   await db.transaction(async (tx) => {

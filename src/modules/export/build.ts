@@ -12,7 +12,7 @@ export const EXPORT_KINDS = {
 export type ExportKind = keyof typeof EXPORT_KINDS;
 export const isExportKind = (k: string): k is ExportKind => k in EXPORT_KINDS;
 
-const csv = (rows: Record<string, unknown>[]) => "﻿" + Papa.unparse(rows, { delimiter: ";", newline: "\r\n" });
+const csv = (rows: Record<string, unknown>[]) => "﻿" + Papa.unparse(rows, { delimiter: ";", newline: "\r\n", escapeFormulae: true });
 const brDate = (d: Date | null) => (d ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(d) : "");
 const tagList = (group: string) => sql.raw(`(select string_agg(t.label, ', ' order by t.sort) from lead_tags lt join tags t on t.id = lt.tag_id where lt.lead_id = l.id and t.group_key = '${group}')`);
 

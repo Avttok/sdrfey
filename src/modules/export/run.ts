@@ -144,7 +144,9 @@ async function xlsx(out: PassThrough, sheets: Sheet[], opts: { title: string; su
   return counts;
 }
 
-function csvEscape(v: string, sep: string) { return /["\n\r]/.test(v) || v.includes(sep) ? `"${v.replace(/"/g, '""')}"` : v; }
+/** Texto que começa com = + - @ vira fórmula no Excel: ganha uma aspa na frente (números e telefones ficam como estão). */
+export const defuseFormula = (v: string) => (/^[=+\-@\t\r]/.test(v) && !/^[+-]?[\d.,]+$/.test(v) ? `'${v}` : v);
+function csvEscape(v0: string, sep: string) { const v = defuseFormula(v0); return /["\n\r]/.test(v) || v.includes(sep) ? `"${v.replace(/"/g, '""')}"` : v; }
 
 /** Gera o arquivo aos poucos (não carrega a tabela inteira na memória) e devolve o fluxo para a resposta. */
 export function streamExport(req: ExRequest): { stream: ReadableStream<Uint8Array>; filename: string; mime: string } {

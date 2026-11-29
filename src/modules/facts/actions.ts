@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, fieldDefs, fieldEvents, leadFacts, leadPeople, leads } from "@/db";
 import { cleanValue, MULTI_SEP, splitMulti, type FactView, type FieldDefView, type FieldKind, type FieldScope } from "@/config/facts";
 import { logAudit } from "@/modules/audit/log";
+import { assertLeadScope } from "@/modules/auth/lead-scope";
 import { requireUser } from "@/modules/auth/guard";
 
 export type FactMode = "auto" | "keep" | "replace" | "both";
@@ -21,6 +22,7 @@ const MIRROR: Record<string, "preferredChannel" | "bestTime" | "roleKind"> = { c
  */
 export async function recordFactAction(input: { leadId: number; key: string; value: string; personId?: number | null; mode?: FactMode; review?: boolean; runId?: string | null; isTest?: boolean }): Promise<FactResult> {
   const me = await requireUser();
+  await assertLeadScope(me, Number(input.leadId));
   const [def] = await db.select().from(fieldDefs).where(and(eq(fieldDefs.key, String(input.key)), eq(fieldDefs.active, true))).limit(1);
   if (!def) return { ok: false, message: "Esse campo não existe mais." };
   const dv: Pick<FieldDefView, "kind" | "options"> = { kind: def.kind as FieldKind, options: def.options ?? [] };

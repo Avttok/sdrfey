@@ -17,14 +17,76 @@ export function renderTemplate(text: string, vars: TemplateVars): string {
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Remove scripts, manipuladores on*, javascript: e tags fora da lista. Vale no servidor e no navegador. */
+const ALLOWED_TAGS = new Set("a b strong i em u s br p div span font img ul ol li h1 h2 h3 blockquote hr table thead tbody tr td th sub sup".split(" "));
+const VOID_TAGS = new Set(["br", "hr", "img"]);
+/** Tags cujo CONTEÚDO também some (não basta tirar a tag). */
+const DROP_WITH_CONTENT = /<\s*(script|style|iframe|object|embed|link|meta|svg|math|template|noscript|textarea|title|head)\b[\s\S]*?(?:<\s*\/\s*\1\s*>|$)/gi;
+const ATTRS: Record<string, string[]> = {
+  a: ["href", "title"], img: ["src", "alt", "width", "height"], font: ["color", "size", "face"],
+  td: ["colspan", "rowspan", "align", "style"], th: ["colspan", "rowspan", "align", "style"],
+  p: ["align", "style"], div: ["align", "style"], span: ["style"], h1: ["align", "style"], h2: ["align", "style"], h3: ["align", "style"], li: ["style"], blockquote: ["style"], table: ["style"], tr: ["style"], b: ["style"], strong: ["style"], i: ["style"], em: ["style"], u: ["style"],
+};
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", lpar: "(", rpar: ")" };
+/** Decodifica entidades como o navegador faz em atributos (para não deixar "&#106;avascript:" passar). */
+function decodeEntities(v: string): string {
+  return v.replace(/&#x([0-9a-f]+);?/gi, (_, h: string) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff))).replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Math.min(Number(d), 0x10ffff))).replace(/&([a-z]+);?/gi, (m, n: string) => NAMED[n.toLowerCase()] ?? m);
+}
+const attrEsc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function safeUrl(raw: string, image: boolean): string | null {
+  const v = decodeEntities(raw).replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, "");
+  if (/^(https?:|mailto:|tel:)/i.test(v) || /^(#|\/(?!\/))/.test(v)) return raw.trim() === "" ? null : decodeEntities(raw).trim();
+  if (image && /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(v)) return v;
+  return null;
+}
+const SAFE_STYLE = new Set(["color", "background-color", "font-size", "font-weight", "font-style", "font-family", "text-decoration", "text-align", "line-height"]);
+function safeStyle(raw: string): string | null {
+  const out: string[] = [];
+  for (const part of decodeEntities(raw).split(";")) {
+    const i = part.indexOf(":"); if (i < 1) continue;
+    const k = part.slice(0, i).trim().toLowerCase(), val = part.slice(i + 1).trim();
+    if (!SAFE_STYLE.has(k) || !val || /url\s*\(|expression|javascript|@import|[<>\\{}]/i.test(val) || val.length > 80) continue;
+    out.push(`${k}:${val}`);
+  }
+  return out.length ? out.join(";") : null;
+}
+const NUM = /^\d{1,4}%?$/;
+
+/**
+ * Limpa o HTML por lista permitida: lê cada tag de verdade (não por "achar e apagar"), mantém só as tags e atributos conhecidos,
+ * confere o endereço dos links e imagens depois de decodificar entidades e escapa tudo o que sobra. Vale no servidor e no navegador.
+ */
 export function sanitizeHtml(html: string): string {
-  const ALLOWED = "a|b|strong|i|em|u|s|br|p|div|span|font|img|ul|ol|li|h1|h2|h3|blockquote|hr|table|thead|tbody|tr|td|th|sub|sup";
-  return html
-    .replace(/<\s*(script|style|iframe|object|embed|link|meta)[\s\S]*?(<\/\s*\1\s*>|$)/gi, "")
-    .replace(new RegExp(`</?\\s*(?!(?:${ALLOWED})\\b)[a-z][^>]*>`, "gi"), "")
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src)\s*=\s*("|')\s*(?:javascript|vbscript|data:(?!image\/(?:png|jpe?g|gif|webp);base64,))[^"']*\2/gi, "$1=$2#$2");
+  const src = html.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(DROP_WITH_CONTENT, "");
+  const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+  const text = (t: string) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let out = "", last = 0, m: RegExpExecArray | null;
+  while ((m = TAG.exec(src))) {
+    out += text(src.slice(last, m.index)); last = TAG.lastIndex;
+    const name = m[2].toLowerCase();
+    if (!ALLOWED_TAGS.has(name)) continue;
+    if (m[1]) { if (!VOID_TAGS.has(name)) out += `</${name}>`; continue; }
+    const allowed = ATTRS[name] ?? [];
+    const kept: string[] = [];
+    const AT = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+    let a: RegExpExecArray | null;
+    while ((a = AT.exec(m[3]))) {
+      const k = a[1].toLowerCase(); if (!allowed.includes(k) || a[2] === undefined) continue;
+      let v = a[2]; if (/^["']/.test(v)) v = v.slice(1, -1);
+      let val: string | null = null;
+      if (k === "href") val = safeUrl(v, false);
+      else if (k === "src") val = safeUrl(v, true);
+      else if (k === "style") val = safeStyle(v);
+      else if (k === "width" || k === "height" || k === "colspan" || k === "rowspan") val = NUM.test(v.trim()) ? v.trim() : null;
+      else if (k === "align") val = /^(left|right|center|justify)$/i.test(v.trim()) ? v.trim().toLowerCase() : null;
+      else if (k === "color") val = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s,.%]+\))$/i.test(v.trim()) ? v.trim() : null;
+      else if (k === "size") val = /^[+-]?\d$/.test(v.trim()) ? v.trim() : null;
+      else val = decodeEntities(v).slice(0, 200).replace(/[\u0000-\u001f]/g, "");
+      if (val != null) kept.push(`${k}="${attrEsc(val)}"`);
+    }
+    if (name === "a" && kept.some((x) => x.startsWith("href="))) kept.push('target="_blank"', 'rel="noopener noreferrer nofollow"');
+    out += `<${name}${kept.length ? " " + kept.join(" ") : ""}>`;
+  }
+  return out + text(src.slice(last));
 }
 
 /** Versão formatada: troca as variáveis (escapando o valor) e limpa o HTML. */

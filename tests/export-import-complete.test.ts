@@ -26,3 +26,14 @@ describe("importação de leads: endereço, internet e identificação", () => {
     expect(drafts[0]).toMatchObject({ tradeName: "Acme Ltda", address: "Rua A 10", neighborhood: "Centro", zip: "01310-100", city: "São Paulo", uf: "SP", stateReg: "123", site: "acme.com.br", instagram: "@acme", facebook: "fb.com/acme", linkedin: "linkedin.com/company/acme" });
   });
 });
+
+describe("exportação CSV: texto que viraria fórmula no Excel", async () => {
+  const { defuseFormula } = await import("@/modules/export/run");
+  it("põe aspa na frente de =, +, -, @ em texto, mas não mexe em números e telefones", () => {
+    expect(defuseFormula("=HYPERLINK(\"http://x\")")).toBe("'=HYPERLINK(\"http://x\")");
+    expect(defuseFormula("@cmd")).toBe("'@cmd");
+    expect(defuseFormula("-1,5")).toBe("-1,5");
+    expect(defuseFormula("+5547999990000")).toBe("+5547999990000");
+    expect(defuseFormula("ACME")).toBe("ACME");
+  });
+});
