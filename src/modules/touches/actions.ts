@@ -7,6 +7,7 @@ import { dueFromDays } from "@/config/tasks";
 import { CHANNELS, isTouchChannel, outcomeOf, validOutcome, type TouchChannel } from "@/config/touches";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser } from "@/modules/auth/guard";
+import { syncContactTags } from "@/modules/tags/contact-tags";
 
 const norm = (channel: TouchChannel, target: string) => (channel === "email" ? target.trim().toLowerCase() : target.replace(/\D/g, ""));
 
@@ -43,8 +44,9 @@ export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boo
     }
     if (o.wrong) {
       const kind = channel === "email" ? "email" : "phone";
-      const r = await tx.update(leadChannels).set({ wrong: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, kind), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });
-      if (r.length) await logAudit(tx, { userId: me.id, leadId: ev.leadId, entity: "lead", action: "marcou como inválido", field: kind === "email" ? "E-mail" : "Telefone", oldValue: ev.target, newValue: o.label });
+      const r = await tx.update(leadChannels).set(o.accountant ? { wrong: true, accountant: true } : { wrong: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, kind), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });
+      if (r.length) await syncContactTags(tx, ev.leadId, me.id);
+      if (r.length) await logAudit(tx, { userId: me.id, leadId: ev.leadId, entity: "lead", action: o.accountant ? "marcou como contabilidade" : "marcou como inválido", field: kind === "email" ? "E-mail" : "Telefone", oldValue: ev.target, newValue: o.label });
     }
     if (channel === "whatsapp" && input.outcome === "sem_whatsapp") {
       const r = await tx.update(leadChannels).set({ noWhatsapp: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, "phone"), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });

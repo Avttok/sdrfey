@@ -400,6 +400,8 @@ export const leadChannels = pgTable(
     chatLink: text("chat_link"),
     /** Já se soube que o número não tem WhatsApp: some da etapa de WhatsApp, continua valendo para ligar. */
     noWhatsapp: boolean("no_whatsapp").notNull().default(false),
+    /** Contato da contabilidade: fica inválido (wrong) para atendimento, mas não é apagado. */
+    accountant: boolean("accountant").notNull().default(false),
     createdAt: now(),
   },
   (t) => [uniqueIndex("lead_channels_uq").on(t.leadId, t.kind, t.value), index("lead_channels_person_idx").on(t.personId), index("lead_channels_value_idx").on(t.value), index("lead_channels_value_trgm").using("gin", sql`${t.value} gin_trgm_ops`)],

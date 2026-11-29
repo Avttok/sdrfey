@@ -6,6 +6,7 @@ import { TAG } from "@/config/tags";
 import { diffToAudit, logAudit } from "@/modules/audit/log";
 import { getSettings } from "@/modules/settings/get";
 import { setLeadTags, type TagChange } from "@/modules/tags/apply";
+import { CONTACT_TAGS, syncContactTags } from "@/modules/tags/contact-tags";
 import { createDealTx } from "@/modules/deals/handoff";
 import { UserError } from "./sorter";
 
@@ -82,9 +83,10 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
       .innerJoin(tags, eq(tags.id, leadTags.tagId))
       .where(and(eq(leadTags.leadId, lead.id), eq(tags.groupKey, TAG.group.situacao)));
     for (const t of situ) if (!t.autoOnly && !input.situations.includes(t.key)) remove.push({ group: TAG.group.situacao, key: t.key });
-    for (const k of input.situations) add.push({ group: TAG.group.situacao, key: k });
+    for (const k of input.situations) if (!(CONTACT_TAGS as readonly string[]).includes(k)) add.push({ group: TAG.group.situacao, key: k });
 
     await setLeadTags(tx, { leadId: lead.id, userId, add, remove });
+    await syncContactTags(tx, lead.id, userId);
 
     if (visitCode) {
       const rep = toSellers ? null : await nearestRep(lead.city, lead.uf);

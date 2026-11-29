@@ -10,7 +10,7 @@ describe("resultados dos contatos", () => {
   it("cada canal tem resultados próprios e números errados são marcados", () => {
     expect(validOutcome("call", "atendeu")).toBe(true);
     expect(validOutcome("whatsapp", "atendeu")).toBe(false);
-    expect(CHANNELS.whatsapp.outcomes.map((o) => o.key)).toEqual(["respondeu", "recebida", "ignorada", "com_outro_usuario", "sem_whatsapp"]);
+    expect(CHANNELS.whatsapp.outcomes.map((o) => o.key)).toEqual(["respondeu", "recebida", "ignorada", "com_outro_usuario", "sem_whatsapp", "contabilidade"]);
     expect(CHANNELS.email.outcomes.find((o) => o.key === "voltou")?.wrong).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 "use server";
 
+import { syncContactTags } from "@/modules/tags/contact-tags";
 import { and, eq, sql } from "drizzle-orm";
 import { getSettings } from "@/modules/settings/get";
 import { revalidatePath } from "next/cache";
@@ -108,7 +109,8 @@ export async function markWrongAction(leadId: number, channelId: number, wrong: 
   return guard(async () => {
     const [c] = await db.select().from(leadChannels).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, leadId)));
     if (!c) throw new UserError("Contato não encontrado.");
-    await db.update(leadChannels).set({ wrong }).where(eq(leadChannels.id, channelId));
+    await db.update(leadChannels).set(wrong ? { wrong } : { wrong, accountant: false }).where(eq(leadChannels.id, channelId));
+    await syncContactTags(db, leadId, me.id);
     await logAudit(db, { userId: me.id, leadId, entity: "lead", action: wrong ? "marcou contato como errado" : "desmarcou contato errado", field: c.kind === "phone" ? "Telefones" : "E-mails", oldValue: wrong ? "ok" : "errado", newValue: wrong ? "errado" : "ok", meta: { contato: c.value } });
     revalidatePath("/atender");
   });

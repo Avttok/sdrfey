@@ -585,3 +585,5 @@ html[data-lite] .card-surface { background-color: color-mix(in srgb, var(--panel
 /* Adm 2.0: título de cada bloco com a barrinha de cor do sistema */
 .admin-content section > h2:first-child:not([class*="uppercase"]) { display: flex; align-items: center; gap: .6rem; }
 .admin-content section > h2:first-child:not([class*="uppercase"])::before { content: ""; width: .25rem; height: 1.05em; border-radius: 9999px; background: var(--accent); flex: none; }
+
+body[data-phone-open] aside[aria-label^="Consulta contínua"] { opacity: 0; pointer-events: none; transition: opacity .15s; }

@@ -7,6 +7,7 @@ import { AvatarGlyph } from "@/components/avatar-glyph";
 import { TagIcons } from "@/components/tag-chip";
 import { TAG_ICONS } from "@/config/tag-icons";
 import { inputCls } from "@/components/ui";
+import { Tile, glass, tile } from "@/components/theme-kit";
 
 /** Cartão de tag: ligado fica colorido e levantado, desligado fica pontilhado e apagado. */
 export function FlashTag({ label, color, on, onClick, icon, Comp, hint, disabled, progress, times }: { /** Total de vezes que o meio foi usado com o lead (ex.: x47), no perfil do lead. */ times?: number; /** Quantos contatos do lead já receberam esse meio (ex.: 3 de 5). Com 1 ou mais fica ligado; completo, brilha. */ progress?: { n: number; total: number }; label: string; color: string; on: boolean; onClick: () => void; icon?: string | null; /** Ícone próprio (em vez do ícone da tag). */ Comp?: typeof Check; /** Frase pequena sob o nome. */ hint?: string; /** Só mostra: não deixa mudar. */ disabled?: boolean }) {
@@ -197,16 +198,35 @@ export function ResultPicker({ value, onChange, sales }: { value: FinalResult; o
   );
 }
 
+const DISCARD_ICON: Record<string, typeof Check> = { baixou: Ban, segmento_mudou: Workflow, fora_segmento: CircleSlash, nao_quer: UserCheck, sem_resposta: Pause };
+
 export function DiscardReasons({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const hex = "#dc2626";
   return (
-    <div className="space-y-2 rounded-2xl border border-danger/30 bg-danger/5 p-4">
-      <p className="text-sm font-semibold">Por que descartar?</p>
+    <div className="space-y-3 rounded-2xl border p-4" style={glass(hex, 14, 3)}>
+      <div className="flex items-center gap-2.5">
+        <Tile icon={Trash2} hex={hex} size="sm" />
+        <div>
+          <p className="text-sm font-bold leading-tight">Por que descartar?</p>
+          <p className="text-xs text-muted">O motivo fica no histórico do lead.</p>
+        </div>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Motivo do descarte">
-        {DISCARD_REASONS.map((r) => (
-          <button key={r.key} type="button" role="radio" aria-checked={value === r.key} onClick={() => onChange(r.key)} className={`rounded-xl border-2 px-3 py-2.5 text-left text-sm transition ${value === r.key ? "border-danger bg-danger/10 font-semibold" : "border-line bg-panel"}`}>
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-muted">{r.kind}</span>{r.label}
-          </button>
-        ))}
+        {DISCARD_REASONS.map((r) => {
+          const on = value === r.key;
+          const Icon = DISCARD_ICON[r.key] ?? Ban;
+          return (
+            <button key={r.key} type="button" role="radio" aria-checked={on} onClick={() => onChange(r.key)}
+              className={`group relative flex items-center gap-3 overflow-hidden rounded-xl border-2 p-3 text-left transition duration-200 hover:-translate-y-0.5 active:scale-[.98] ${on ? "border-danger bg-danger/10 shadow-sm" : "border-line bg-panel/70 hover:border-danger/40"}`}>
+              <span className={`grid size-9 shrink-0 place-items-center rounded-lg transition ${on ? "text-white" : "bg-danger/10 text-danger"}`} style={on ? { background: tile(hex) } : undefined}><Icon size={18} aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className={`block text-[10px] font-bold uppercase tracking-wider ${r.kind === "Direto" ? "text-danger" : "text-muted"}`}>{r.kind}</span>
+                <span className={`block text-sm leading-snug ${on ? "font-semibold" : ""}`}>{r.label}</span>
+              </span>
+              {on && <Check size={16} className="shrink-0 text-danger" aria-hidden />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

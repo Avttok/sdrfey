@@ -398,10 +398,11 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const blocked = () => {
     if (result === "qualificado" && dest === "none") { toast("warn", "Qualificado precisa de um destino: escolha para quem o lead vai."); return true; }
     if (!visitMissing) return false; toast("warn", "Para encaminhar o lead, preencha o código, a data e o link da visita no Salesforce (começando com https://)."); return true; };
-  const reachedAny = Object.entries(outcomes).some(([k, o]) => { const ch = k.split(":")[0] as "call" | "whatsapp" | "email"; return !!outcomeOf(ch, o)?.reached; });
-  const anyAttempt = Object.keys(outcomes).length > 0 || used.size > 0;
-  /** Ninguém foi alcançado (ou não há contato válido): "Sem contato" e nova tentativa, nunca descarte automático. */
-  const autoNoContact = !reachedAny && (anyAttempt || (goodPhones.length === 0 && goodEmails.length === 0));
+  /** O objetivo é falar por telefone: só o resultado das LIGAÇÕES decide se houve contato. */
+  const callReached = Object.entries(outcomes).some(([k, o]) => k.split(":")[0] === "call" && !!outcomeOf("call", o)?.reached);
+  const callAttempt = Object.keys(outcomes).some((k) => k.split(":")[0] === "call") || used.has("ligacao");
+  /** Nenhuma ligação foi atendida (ou não há contato válido): sugere "Sem contato" e nova tentativa, nunca descarte automático. A pessoa pode desmarcar. */
+  const autoNoContact = !callReached && (callAttempt || (goodPhones.length === 0 && goodEmails.length === 0));
   const chooseResult = (v: FinalResult) => {
     setResult(v);
     if (v === "qualificado") { setDest((d) => (d === "none" ? (sales ? "visit" : "sellers") : d)); setQualification("qualificado"); }
@@ -769,8 +770,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 <div className="space-y-3">
                   <p className="flex items-center gap-2 text-sm font-semibold"><Send size={16} aria-hidden className="text-accent" /> {sales ? "O que fazer com este lead?" : "Encaminhar este lead"}</p>
                   <DestPicker value={dest} onChange={setDest} options={sales
-                    ? ([["none", "Só salvar", "Registra o que você fez e segue sem encaminhar"], ["visit", "Agendar visita e levar ao meu painel", "A negociação abre no seu painel Novo; exige visita marcada"], ["sdr", "Devolver à fila dos SDR", "Volta a ser prospecção e entra no Shuffler dos SDR"]] as const)
-                    : ([["none", "Sem encaminhamento", "Só registrar o atendimento"], ["sellers", "Vendedores SDR", "Negociação imediata; o vendedor entra na visita pelo Salesforce e confirma"], ["reps", "Representante", "Agenda uma visita (leva dias para confirmar)"]] as const)} />
+                    ? ([["visit", "Agendar visita e levar ao meu painel", "A negociação abre no seu painel Novo; exige visita marcada"], ["sdr", "Devolver à fila dos SDR", "Volta a ser prospecção e entra no Shuffler dos SDR"]] as const)
+                    : ([["sellers", "Vendedores SDR", "Negociação imediata; o vendedor entra na visita pelo Salesforce e confirma"], ["reps", "Representante", "Agenda uma visita (leva dias para confirmar)"]] as const)} />
                   {!sales && dest === "sellers" && <SellerQueue sellers={sellers} nextId={queue?.nextId ?? null} queueOn={!!queue?.on} value={sellerId} onChange={setSellerId} />}
                   {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} already={visitAlready} setAlready={setVisitAlready} />}
                   {showVisit && !sales && <p className="text-xs text-muted">{dest === "sellers" ? "Obrigatório: o lead só vai para os vendedores com a visita registrada (código, data e link do Salesforce)." : "Obrigatório: o lead só vai para o representante com a visita registrada (código, data e link). Agendar qualifica o lead e guarda o representante mais próximo e a distância."}</p>}

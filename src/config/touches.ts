@@ -1,6 +1,6 @@
 /** Contatos feitos (ligação, WhatsApp, e-mail) e os resultados possíveis de cada um. Sem banco: navegador e servidor usam. */
 export type TouchChannel = "call" | "whatsapp" | "email";
-export type Outcome = { key: string; label: string; hint?: string; /** foi falado/respondido por alguém: pergunta com quem */ reached?: boolean; /** o número/e-mail não serve */ wrong?: boolean; tone: "ok" | "warn" | "bad" | "info" };
+export type Outcome = { key: string; label: string; hint?: string; /** foi falado/respondido por alguém: pergunta com quem */ reached?: boolean; /** o número/e-mail não serve */ wrong?: boolean; /** é da contabilidade: fica inválido (sem apagar) e o lead ganha a tag Contabilidade */ accountant?: boolean; tone: "ok" | "warn" | "bad" | "info" };
 
 export const CHANNELS: Record<TouchChannel, { label: string; verb: string; question: string; outcomes: Outcome[] }> = {
   call: {
@@ -13,6 +13,7 @@ export const CHANNELS: Record<TouchChannel, { label: string; verb: string; quest
       { key: "ura", label: "URA / menu automático", hint: "Atendeu um menu eletrônico", tone: "warn" },
       { key: "ocupado", label: "Ocupado / caiu", tone: "warn" },
       { key: "numero_errado", label: "Número errado", hint: "Marca o número como inválido", wrong: true, tone: "bad" },
+      { key: "contabilidade", label: "É da contabilidade", hint: "Contato do contador, não da empresa: fica inválido, sem apagar", wrong: true, accountant: true, tone: "bad" },
     ],
   },
   whatsapp: {
@@ -23,6 +24,7 @@ export const CHANNELS: Record<TouchChannel, { label: string; verb: string; quest
       { key: "ignorada", label: "Ignorada", hint: "Sem visualização nem resposta", tone: "warn" },
       { key: "com_outro_usuario", label: "Com outro usuário", hint: "Esse contato já foi atendido por outra pessoa do time", tone: "info" },
       { key: "sem_whatsapp", label: "Sem WhatsApp", hint: "O número fica marcado e não volta na etapa de WhatsApp; continua valendo para ligar", tone: "bad" },
+      { key: "contabilidade", label: "É da contabilidade", hint: "Contato do contador, não da empresa: fica inválido, sem apagar", wrong: true, accountant: true, tone: "bad" },
     ],
   },
   email: {
@@ -32,6 +34,7 @@ export const CHANNELS: Record<TouchChannel, { label: string; verb: string; quest
       { key: "recebido", label: "Recebido, sem resposta", hint: "Abriu ou foi entregue", tone: "info" },
       { key: "ignorado", label: "Ignorado", tone: "warn" },
       { key: "voltou", label: "Voltou (e-mail inválido)", hint: "Marca o e-mail como inválido", wrong: true, tone: "bad" },
+      { key: "contabilidade", label: "É da contabilidade", hint: "Contato do contador, não da empresa: fica inválido, sem apagar", wrong: true, accountant: true, tone: "bad" },
     ],
   },
 };

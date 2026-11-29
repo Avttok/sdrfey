@@ -1,6 +1,7 @@
 "use client";
 
-import { Brain, Building2, Check, CheckCircle2, CircleHelp, ClipboardList, GitCompareArrows, History, Loader2, Sparkles } from "lucide-react";
+import { Brain, Building2, Check, CheckCircle2, CircleHelp, ClipboardList, Gauge, GitCompareArrows, History, Layers, Loader2, Phone, ShoppingCart, Sparkles, Truck, UserRound, type LucideIcon } from "lucide-react";
+import { Mark, Tile, glass, tile } from "@/components/theme-kit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
@@ -256,6 +257,18 @@ export function LeadKnowledge({ facts, units, goalIsSales = false, startOpen = f
 }
 
 
+/** Cor e ícone de cada bloco de perguntas (pelo nome; o que não for conhecido recebe um par da lista). */
+const BLOCK_STYLE: { re: RegExp; icon: LucideIcon; hex: string }[] = [
+  { re: /contato|pessoa|decisor/i, icon: UserRound, hex: "#0ea5e9" },
+  { re: /compra|perfil|produto|volume/i, icon: ShoppingCart, hex: "#7c3aed" },
+  { re: /situa|moment|urg|prazo/i, icon: Gauge, hex: "#d97706" },
+  { re: /telefon|ligaç|ramal/i, icon: Phone, hex: "#16a34a" },
+  { re: /empresa|negóc|segment|porte/i, icon: Building2, hex: "#2563eb" },
+  { re: /frete|transport|entrega|logíst/i, icon: Truck, hex: "#0d9488" },
+];
+const BLOCK_FALLBACK: { icon: LucideIcon; hex: string }[] = [{ icon: ClipboardList, hex: "#6366f1" }, { icon: Layers, hex: "#db2777" }, { icon: Sparkles, hex: "#ea580c" }];
+const blockStyle = (name: string, i: number) => BLOCK_STYLE.find((x) => x.re.test(name)) ?? BLOCK_FALLBACK[i % BLOCK_FALLBACK.length];
+
 /** Blocos de perguntas: o usuário abre o bloco da informação que tem e anota. Um bloco aberto por vez. */
 export function EnrichBlocks({ facts, goalIsSales = false }: { facts: FactsApi; goalIsSales?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -266,31 +279,59 @@ export function EnrichBlocks({ facts, goalIsSales = false }: { facts: FactsApi; 
   }, [facts.defs]);
   const valueOf = (d: FieldDefView) => facts.current.find((f) => f.key === d.key && (d.scope === "lead" ? f.personId === null : f.personId === facts.personId))?.value ?? null;
   void goalIsSales;
+  const totalHave = blocks.reduce((n, b) => n + b.defs.filter((d) => valueOf(d) != null).length, 0);
+  const total = blocks.reduce((n, b) => n + b.defs.length, 0);
   return (
     <section className="space-y-3" aria-label="Informações do lead">
-      <div className="grid gap-2 sm:grid-cols-2">
-        {blocks.map((b) => {
+      <div className="flex items-center justify-between gap-3 px-1">
+        <p className="text-sm font-bold">O que já sabemos deste lead</p>
+        <span className="figure rounded-full bg-sunk px-2.5 py-0.5 text-xs font-semibold text-muted">{totalHave}/{total} respondidas</span>
+      </div>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {blocks.map((b, i) => {
           const have = b.defs.filter((d) => valueOf(d) != null).length;
           const on = open === b.name;
+          const pct = Math.round((have / Math.max(1, b.defs.length)) * 100);
+          const { icon: Icon, hex } = blockStyle(b.name, i);
+          const full = have > 0 && have >= b.defs.length;
           return (
-            <button key={b.name} type="button" aria-expanded={on} onClick={() => setOpen(on ? null : b.name)} className={`lift rounded-2xl border-2 px-4 py-3 text-left transition ${on ? "border-accent bg-accent/10" : "border-line bg-sunk/60"}`}>
-              <span className="flex items-center justify-between gap-2"><b className="text-sm">{b.name}</b><span className="figure rounded-full bg-panel px-2 py-0.5 text-xs font-semibold text-muted">{have}/{b.defs.length}</span></span>
-              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-sunk"><span className="block h-full rounded-full bg-grad" style={{ width: `${Math.round((have / Math.max(1, b.defs.length)) * 100)}%` }} /></span>
+            <button key={b.name} type="button" aria-expanded={on} onClick={() => setOpen(on ? null : b.name)}
+              className={`group relative overflow-hidden rounded-2xl border-2 p-3.5 text-left transition duration-200 hover:-translate-y-0.5 active:scale-[.98] ${on ? "shadow-md" : ""}`}
+              style={on ? { ...glass(hex, 26, 8), borderColor: hex } : glass(hex, 14, 3)}>
+              <Mark icon={Icon} hex={hex} size={86} />
+              <span className="relative flex items-center gap-3">
+                <Tile icon={Icon} hex={hex} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-sm">{b.name}</b>
+                  <span className="text-[11px] text-muted">{full ? "Completo" : have === 0 ? "Nada anotado ainda" : `${b.defs.length - have} ${b.defs.length - have === 1 ? "pergunta falta" : "perguntas faltam"}`}</span>
+                </span>
+                {full ? <CheckCircle2 size={18} aria-hidden style={{ color: hex }} /> : <span className="figure rounded-full bg-panel/80 px-2 py-0.5 text-xs font-semibold text-muted">{have}/{b.defs.length}</span>}
+              </span>
+              <span className="relative mt-2.5 block h-1.5 overflow-hidden rounded-full bg-sunk/80"><span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: tile(hex) }} /></span>
             </button>
           );
         })}
       </div>
-      {blocks.filter((b) => b.name === open).map((b) => (
-        <div key={b.name} className="space-y-3 rounded-2xl border border-line bg-panel p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">{b.name}{b.defs.some((d) => d.scope === "person") ? " · do contato com quem fala" : ""}</p>
-          {b.defs.map((d) => (
-            <div key={d.key} className="space-y-1.5">
-              <p className="text-sm font-medium">{d.label}</p>
-              <FieldInput def={d} value={valueOf(d)} compact onChange={(v) => void facts.record(d.key, v, d.scope === "lead" ? null : facts.personId, "replace")} />
+      {blocks.filter((b) => b.name === open).map((b) => {
+        const { icon: Icon, hex } = blockStyle(b.name, blocks.findIndex((x) => x.name === b.name));
+        return (
+          <div key={b.name} className="space-y-2.5 rounded-2xl border-2 p-4" style={glass(hex, 12, 3)}>
+            <div className="flex items-center gap-2.5">
+              <Tile icon={Icon} hex={hex} size="sm" />
+              <p className="text-sm font-bold">{b.name}{b.defs.some((d) => d.scope === "person") && <span className="ml-1.5 text-xs font-normal text-muted">· do contato com quem fala</span>}</p>
             </div>
-          ))}
-        </div>
-      ))}
+            {b.defs.map((d) => {
+              const v = valueOf(d);
+              return (
+                <div key={d.key} className="space-y-1.5 rounded-xl bg-panel/70 p-3">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold">{v != null && <Check size={14} aria-hidden style={{ color: hex }} />}{d.label}</p>
+                  <FieldInput def={d} value={v} compact onChange={(nv) => void facts.record(d.key, nv, d.scope === "lead" ? null : facts.personId, "replace")} />
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
     </section>
   );
 }

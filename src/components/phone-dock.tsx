@@ -188,6 +188,8 @@ export function PhoneDock() {
   const { panel: open, setPanel: setOpen, call, prefix } = vocall;
 
   useEffect(() => { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); if (Array.isArray(r)) setRecent(r.filter((x) => x && typeof x.digits === "string").slice(0, 20)); } catch { /* sem armazenamento */ } }, []);
+  /** Com o telefone aberto, as abas laterais (CNPJ/EOX) ficam escondidas: senão aparecem por trás do painel. */
+  useEffect(() => { document.body.toggleAttribute("data-phone-open", open); return () => document.body.removeAttribute("data-phone-open"); }, [open]);
   useEffect(() => { if (!open) return; const h = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [open, setOpen]);
   useEffect(() => { if (open && !call && tab === "dial") inputRef.current?.focus(); }, [open, call, tab]);
   const digits = num.replace(/\D/g, "");
