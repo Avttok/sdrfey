@@ -32,6 +32,9 @@ export async function getLeadView(leadId: number) {
     nearestRep(lead.city, lead.uf),
     leadTouches(leadId),
   ]);
+  // sem Código EOX utilizável no cadastro: o parent_id/record dos links das visitas serve (o lead tem cadastro na EOX)
+  const hasRec = /^\d{4,}$/.test((lead.eoxId ?? "").trim()) && (lead.eoxId ?? "").trim() !== (lead.eoxCode ?? "").trim();
+  const eoxFromVisits = hasRec ? null : visitRows.map((v) => /[?&](?:parent_id|record)=(\d{4,})/.exec(v.link ?? "")?.[1]).find((x) => !!x && x !== (lead.eoxCode ?? "").trim()) ?? null;
   const info = mergeInfo(parseBrasilApi(lead.brasilApiData), parseReceitaWs(lead.receitaWsData));
   return {
     id: lead.id,
@@ -47,7 +50,7 @@ export async function getLeadView(leadId: number) {
     linkedin: lead.linkedin,
     notes: lead.notes,
     legacyVisit: lead.legacyVisit,
-    eoxId: lead.eoxId,
+    eoxId: eoxFromVisits ?? lead.eoxId,
     eoxCode: lead.eoxCode,
     eoxCheckedAt: lead.eoxCheckedAt,
     sfId: lead.sfId,
@@ -55,7 +58,7 @@ export async function getLeadView(leadId: number) {
     eoxInfo: lead.eoxInfo ?? null,
     eoxSyncedAt: lead.eoxSyncedAt?.toISOString() ?? null,
     /** Perfil na EOX, montado a partir do Id. */
-    eoxUrl: eoxProfileUrl(await eoxBaseUrl(), lead.eoxId),
+    eoxUrl: eoxProfileUrl(await eoxBaseUrl(), eoxFromVisits ?? lead.eoxId, lead.eoxCode),
     ownerId: lead.ownerId,
     lockedBy: lead.lockedBy,
     isTest: lead.isTest,

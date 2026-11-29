@@ -92,7 +92,7 @@ export async function listDeals(meId: number, team: boolean, opts: { includeTest
   const out = rows.map(({ d, ...x }) => {
     const row = {
       id: d.id, leadId: d.leadId, stage: d.stage, company: x.company, city: x.city, uf: x.uf, contactName: x.contactName, phone: x.phones?.[0] ?? null, email: x.email,
-      sfId: x.sfId, eoxId: x.eoxId, eoxCode: x.eoxCode, eoxUrl: eoxProfileUrl(eoxBase, x.eoxId), sellerId: d.sellerId, sellerName: x.sellerName, sdrId: d.sdrId, sdrName: x.sdrName, handoffNote: d.handoffNote,
+      sfId: x.sfId, eoxId: x.eoxId, eoxCode: x.eoxCode, eoxUrl: eoxProfileUrl(eoxBase, x.eoxId, x.eoxCode), sellerId: d.sellerId, sellerName: x.sellerName, sdrId: d.sdrId, sdrName: x.sdrName, handoffNote: d.handoffNote,
       valueCents: d.valueCents, netValueCents: d.netValueCents, mainCents: d.realValueCents ?? d.netValueCents ?? d.closedValueCents ?? d.valueCents, createdAt: d.createdAt.toISOString(), claimedAt: iso(d.claimedAt), quoteSentAt: iso(d.quoteSentAt), lastContactAt: iso(d.lastContactAt),
       nextActionAt: iso(d.nextActionAt), nextActionNote: d.nextActionNote, lostReason: d.lostReason, closedAt: iso(d.closedAt),
       freight: d.freight, sapCode: d.sapCode ?? x.leadSap, orderNumber: d.orderNumber, quoteNumber: d.quoteNumber, quoteDate: d.quoteDate, closedOn: d.closedOn,

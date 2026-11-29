@@ -65,7 +65,7 @@ export async function lookupPhoneAction(raw: string): Promise<PhoneLead[]> {
     return [{
       id, company: String(r.company), tradeName: s("trade_name"), city: s("city"), uf: s("uf"), contactName: s("contact_name"), roleTitle: s("role_title"), email: s("email"),
       kind: r.kind === "inativo" ? "inativo" as const : "prospect" as const, ownerName: s("owner_name"), timesServed: Number(r.times_served ?? 0), dealStage: s("deal_stage"),
-      notes: notes ? notes.slice(0, 220) : null, eoxId: s("eox_id"), eoxCode: s("eox_code"), sfId: s("sf_id"), eoxUrl: eoxProfileUrl(base, s("eox_id")),
+      notes: notes ? notes.slice(0, 220) : null, eoxId: s("eox_id"), eoxCode: s("eox_code"), sfId: s("sf_id"), eoxUrl: eoxProfileUrl(base, s("eox_id"), s("eox_code")),
       eoxInfo: (r.eox_info as Record<string, string> | null) ?? null,
       channels: chans.filter((c) => Number(c.lead_id) === id).map((c) => ({ kind: c.kind === "email" ? "email" as const : "phone" as const, value: c.value, person: c.person, wrong: !!c.wrong })),
       touch: (() => { const t = touches.find((x) => Number(x.lead_id) === id); return t ? { attempts: Number(t.attempts), lastOutcome: t.last_outcome, lastAt: new Date(t.last_at).toISOString(), reached: Number(t.reached) } : null; })(),

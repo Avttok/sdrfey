@@ -64,8 +64,8 @@ export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, curre
     <div ref={box} className="relative">
       <button type="button" disabled={disabled} aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { setAnchor(e.currentTarget.getBoundingClientRect()); setOpen((o) => !o); }}
-        className={`inline-flex min-h-10 w-48 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-2 px-3 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50 ${sel ? `border-current bg-panel ${TONE[sel.tone]}` : pulse ? "hint-pulse border-accent bg-accent/10 text-accent" : "border-line bg-panel text-ink hover:bg-sunk"}`}>
-        <SelIcon size={15} aria-hidden /><span className="min-w-0 flex-1 truncate text-left">{sel ? sel.label : pulse ? "Como foi?" : "Resultado"}</span><ChevronDown size={14} aria-hidden className={`shrink-0 transition ${open ? "rotate-180" : ""}`} />
+        className={`inline-flex min-h-10 min-w-48 max-w-full items-center gap-2 rounded-xl py-1 border-2 px-3 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50 ${sel ? `border-current bg-panel ${TONE[sel.tone]}` : pulse ? "hint-pulse border-accent bg-accent/10 text-accent" : "border-line bg-panel text-ink hover:bg-sunk"}`}>
+        <SelIcon size={15} aria-hidden /><span className="min-w-0 flex-1 text-left leading-tight">{sel ? sel.label : pulse ? "Como foi?" : "Resultado"}</span><ChevronDown size={14} aria-hidden className={`shrink-0 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && anchor && host && createPortal(
         <div ref={menu} role="menu" style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, maxHeight: pos?.maxH, visibility: pos ? "visible" : "hidden" }} className="z-[80] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl card-edge card-surface py-1.5 shadow-2xl">

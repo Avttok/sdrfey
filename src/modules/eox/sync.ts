@@ -29,7 +29,11 @@ export const eoxBaseUrl = async () => parseEox(await settingValue(EOX_KEY)).base
 export const isRecordId = (v: string | null | undefined): v is string => !!v && /^\d{7,}$/.test(v.trim());
 /** SQL: o lead não tem Código EOX utilizável (vazio, curto demais ou igual ao ID EOX). */
 export const needsRecordSql = sql`(${leads.eoxId} is null or ${leads.eoxId} !~ '^\\d{7,}$' or ${leads.eoxId} = ${leads.eoxCode})`;
-export const eoxProfileUrl = (base: string, id: string | null | undefined) => (isRecordId(id) ? eoxLink(base, "Accounts", id) : null);
+/** Link do perfil. Mais tolerante que `isRecordId`: aceita cadastros antigos com poucos dígitos (4+), desde que não seja o ID EOX (ERP) gravado no lugar. */
+export const eoxProfileUrl = (base: string, id: string | null | undefined, code?: string | null) => {
+  const v = (id ?? "").trim();
+  return /^\d{4,}$/.test(v) && v !== (code ?? "").trim() ? eoxLink(base, "Accounts", v) : null;
+};
 
 /**
  * Grava o Código EOX (o record=) nos leads que ainda não têm. Acha o lead pelo CNPJ e, se não achar, pelo ID EOX.

@@ -29,7 +29,7 @@ export async function getClientHistory(leadId: number): Promise<ClientHistory | 
   const won = commercial.deals.filter((d) => d.stage === "ganho");
   const openDeal = commercial.deals.find((d) => d.stage !== "ganho" && d.stage !== "perdido");
   return {
-    lead: { id: l.id, company: l.company, tradeName: l.tradeName, city: l.city, uf: l.uf, contactName: l.contactName, phones: l.phones, email: l.email, sapCode: l.sapCode, kind: l.kind, sfId: l.sfId, eoxId: l.eoxId, eoxCode: l.eoxCode, eoxUrl: eoxProfileUrl(await eoxBaseUrl(), l.eoxId), site: l.site, instagram: l.instagram, facebook: l.facebook, linkedin: l.linkedin },
+    lead: { id: l.id, company: l.company, tradeName: l.tradeName, city: l.city, uf: l.uf, contactName: l.contactName, phones: l.phones, email: l.email, sapCode: l.sapCode, kind: l.kind, sfId: l.sfId, eoxId: l.eoxId, eoxCode: l.eoxCode, eoxUrl: eoxProfileUrl(await eoxBaseUrl(), l.eoxId, l.eoxCode), site: l.site, instagram: l.instagram, facebook: l.facebook, linkedin: l.linkedin },
     commercial,
     interactions: att.map((a) => ({ at: a.at.toISOString(), by: a.by, channel: a.label ?? a.channel, note: a.note })),
     shuffles: sh.map((s) => ({ at: s.at.toISOString(), by: s.by, outcome: s.outcome, note: s.note })),

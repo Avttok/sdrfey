@@ -235,7 +235,7 @@ export function parseLeadRows(
 /** Aceita "1293925", "6x1293925" (id da API) ou o link inteiro da EOX; devolve só o número do cadastro. */
 export function cleanEoxId(v: string | null | undefined): string | null {
   if (!v) return null;
-  const rec = /[?&]record=(\d+)/.exec(v)?.[1] ?? /^\s*\d+x(\d+)\s*$/.exec(v)?.[1] ?? (/^\s*\d{1,12}\s*$/.test(v) ? v.trim() : null);
+  const rec = /[?&](?:record|parent_id)=(\d+)/.exec(v)?.[1] ?? /^\s*\d+x(\d+)\s*$/.exec(v)?.[1] ?? (/^\s*\d{1,12}\s*$/.test(v) ? v.trim() : null);
   return rec && Number(rec) > 0 ? String(Number(rec)) : null;
 }
 /** Id do Salesforce: 15 ou 18 letras e números. */
