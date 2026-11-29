@@ -72,6 +72,9 @@ describe("tarefas ligadas a negociação, cotação e pessoa (banco real)", () =
     const [d] = await db.db.insert(db.deals).values({ leadId: a.id, sellerId: u.id, stage: "contato" }).returning();
     try {
       expect((await act.createTaskAction({ area: "vendas", kind: "negociacao", title: "Acompanhar", due: null, dealId: d.id, personId: pa.id })).ok).toBe(true);
+      const o = await act.taskLinkOptionsAction(a.id);
+      expect(o.people.map((x) => x.name)).toEqual(["Ana"]);
+      expect(o.deals.map((x) => x.id)).toEqual([d.id]);
       expect((await act.createTaskAction({ area: "vendas", kind: "negociacao", title: "Outro lead", due: null, leadId: b.id, dealId: d.id })).ok).toBe(false);
       const [qt] = await db.db.insert(db.dealQuotes).values({ dealId: d.id, createdBy: u.id, number: "Z1" }).returning();
       await db.db.insert(db.tasks).values({ area: "vendas", userId: u.id, leadId: a.id, dealId: d.id, kind: "cotacao", title: "Enviar cotação" });

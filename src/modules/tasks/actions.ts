@@ -98,3 +98,24 @@ export async function searchTaskLeadsAction(q: string): Promise<TaskLeadHit[]> {
     .limit(8);
   return rows.map((r) => ({ id: r.id, name: r.tradeName || r.company, city: r.city, uf: r.uf }));
 }
+
+export type TaskLinkOptions = { people: { id: number; name: string; role: string | null }[]; deals: { id: number; label: string }[]; visits: { id: number; code: string; date: string | null }[] };
+/** O que dá para ligar a uma tarefa deste lead: pessoas, negociações e visitas. */
+export async function taskLinkOptionsAction(leadId: number): Promise<TaskLinkOptions> {
+  const me = await requireUser();
+  if (!Number.isInteger(leadId)) return { people: [], deals: [], visits: [] };
+  if (isSellerOnly(me.roles)) {
+    const [ok] = await db.select({ id: deals.id }).from(deals).where(and(eq(deals.leadId, leadId), eq(deals.sellerId, me.id))).limit(1);
+    if (!ok) return { people: [], deals: [], visits: [] };
+  }
+  const [people, dl, vs] = await Promise.all([
+    db.select({ id: leadPeople.id, name: leadPeople.name, role: leadPeople.roleTitle }).from(leadPeople).where(and(eq(leadPeople.leadId, leadId), eq(leadPeople.status, "ativo"))).orderBy(leadPeople.name).limit(30),
+    db.select({ id: deals.id, stage: deals.stage, createdAt: deals.createdAt }).from(deals).where(eq(deals.leadId, leadId)).orderBy(sql`${deals.createdAt} desc`).limit(10),
+    db.select({ id: visits.id, code: visits.code, date: visits.visitDate }).from(visits).where(eq(visits.leadId, leadId)).orderBy(sql`${visits.visitDate} desc`).limit(10),
+  ]);
+  return {
+    people,
+    deals: dl.map((d) => ({ id: d.id, label: `Negociação #${d.id} · ${d.stage}` })),
+    visits: vs.map((v) => ({ id: v.id, code: v.code, date: v.date ? String(v.date) : null })),
+  };
+}
