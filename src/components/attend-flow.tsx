@@ -658,7 +658,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
             {/* Espaço de trabalho: tudo da ligação cabe numa tela, sem subir nem descer. À esquerda a ficha e os contatos; à direita o roteiro. */}
             <div className="grid gap-4 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:items-start">
               <div className="order-2 space-y-3 lg:order-1">
-                <LeadLinks lead={lead} />
+                <div className="mb-3"><LeadLinks lead={lead} /></div>
             <ul className="grid gap-2">
               {goodPhones.map((p) => {
                 const who = p.personId ? allPeople.find((x) => x.id === p.personId) : null;
@@ -672,12 +672,12 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                         <span className="block break-words text-xs text-muted">{who ? <><UserRound size={11} aria-hidden className="mr-0.5 inline" />{who.name}{who.roleTitle ? ` · ${who.roleTitle}` : ""}</> : "Sem contato indexado"}</span>
                       </button>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {(acted("call", p.value) || outcomes[outKey("call", p.value)]) && <ResultMenu channel="call" target={fmtPhone(p.value)} onCheck={() => run(() => markCheckAction(lead.id, p.id, !p.check), p.check ? "Marca de conferir removida." : "Número marcado para conferir.")} checked={!!p.check} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("call", p.value)]} pulse={acted("call", p.value) && !outcomes[outKey("call", p.value)]} suggest={touchHint("call", p.value)} onPick={(r) => pickResult("call", p.value, p.personId ?? null, r)} />}
-                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 !min-h-9 !py-1.5 !text-sm disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); if (scripts.length) { setRightMode("script"); setTimeout(() => vocall.setPanel(false), 700); } }}><Phone size={14} aria-hidden /> Ligar</button>
-                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
-                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5`} aria-label="Editar número" title="Editar" onClick={() => setEditPhone({ id: p.id, v: fmtPhone(p.value) })}><Pencil size={16} aria-hidden /></button>
-                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5 text-danger`} aria-label="Apagar número" title="Apagar" onClick={() => ask({ title: "Remover este contato?", body: `${fmtPhone(p.value)} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, p.id), "Contato removido.") })}><Trash2 size={16} aria-hidden /></button>
+                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} min-w-0 flex-1 !min-h-9 !gap-1 !px-2 !py-1 !text-xs disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); if (scripts.length) setTimeout(() => vocall.setPanel(false), 700); }}><Phone size={14} aria-hidden /> Ligar</button>
+                      <button type="button" className={`${btnGhost} !min-h-9 shrink-0 !px-2`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
+                      <button type="button" className={`${btnGhost} !min-h-9 shrink-0 !px-2`} aria-label="Editar número" title="Editar" onClick={() => setEditPhone({ id: p.id, v: fmtPhone(p.value) })}><Pencil size={16} aria-hidden /></button>
+                      <button type="button" className={`${btnGhost} !min-h-9 shrink-0 !px-2 text-danger`} aria-label="Apagar número" title="Apagar" onClick={() => ask({ title: "Remover este contato?", body: `${fmtPhone(p.value)} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, p.id), "Contato removido.") })}><Trash2 size={16} aria-hidden /></button>
                     </div>
                     {editPhone?.id === p.id && (
                       <form className="flex gap-1.5 text-xs" onSubmit={(e) => { e.preventDefault(); const v = editPhone.v; setEditPhone(null); run(() => editChannelAction(lead.id, p.id, v), "Número corrigido."); }}>
