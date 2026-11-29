@@ -4,7 +4,7 @@ import { callNumber } from "@/components/call-number";
 import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { announceDone, flushTouches, pendingTouches, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
-import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
+import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmDialog, useConfirm } from "@/components/confirm-dialog";
@@ -29,6 +29,7 @@ import { LeadInfoPanel } from "@/components/lead-info-panel";
 import { TagChip } from "@/components/tag-chip";
 import { DestPicker, FinalActions, FlashTag, SellerQueue, TagDeck, VisitFields } from "@/components/attend-final";
 import { useBusyWhile, useToast } from "@/components/toast";
+import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { chatproUrl, cleanRole, fmtCnpj, fmtDate, fmtDateTime, fmtMoney, fmtPhone } from "@/lib/format";
 import { finishSalesShuffleAction, saveSalesShuffleAction, startSalesShuffleAction } from "@/modules/sales/actions";
@@ -37,7 +38,7 @@ import { htmlToText, mailtoLink, renderHtml, renderTemplate } from "@/modules/em
 import type { LeadView, TagCatalog } from "@/modules/leads/view";
 import type { Goals } from "@/modules/settings/goals";
 
-export type PreviousAttendance = { by: string; at: string; channels: string[]; note: string | null };
+export type PreviousAttendance = { by: string; at: string; channels: string[]; note: string | null; /** salvo hoje: vira o aviso de atendimento do mesmo dia */ sameDay?: boolean };
 type Template = { id: number; name: string; subject: string; body: string; bodyHtml: string | null };
 const STEPS = ["Perfil", "E-mail", "WhatsApp", "Ligação", "Finalizar"] as const;
 const STEP_ICON = [UserRound, Mail, MessageCircle, Phone, Flag] as const;
@@ -97,6 +98,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [visit, setVisit] = useState("");
   const [visitDate, setVisitDate] = useState("");
   const [visitLink, setVisitLink] = useState("");
+  const [visitAlready, setVisitAlready] = useState(false);
   const [visitPublic, setVisitPublic] = useState(false);
   const dir = useRef<"fwd" | "back">("fwd");
   /** Para onde o lead vai ao final: ninguém, vendedores (negociação imediata) ou representante (visita). */
@@ -130,7 +132,12 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const status = lead.registrationStatus?.trim().toUpperCase() ?? null;
   /** Lead que outra pessoa (ou você) já atendeu: mostra quem, quando e o resultado antes de seguir. */
   const [priorAck, setPriorAck] = useState<number | null>(null);
-  const priorOpen = !!previous && priorAck !== lead.id;
+  const sameDay = !!previous?.sameDay && !sales;
+  const priorOpen = !!previous && !sameDay && priorAck !== lead.id;
+  /** Mesmo dia: por padrão o atendimento se funde com o anterior (conta uma vez só); "Novo atendimento" conta outro. */
+  const [dayAck, setDayAck] = useState<number | null>(null);
+  const [newAttendance, setNewAttendance] = useState(false);
+  const dayOpen = sameDay && dayAck !== lead.id;
   const inactive = !priorOpen && !!status && status !== "ATIVA" && statusAck !== lead.id;
   const seek = () => run(() => leave(async () => { const r = await skipThis(); if (r.ok) await nextLead(); return r; }));
 
@@ -355,11 +362,13 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
 
   /** Antes de salvar: encaminhar exige visita preenchida (o servidor confere de novo). */
   const linkOk = /^https:\/\/\S+$/i.test(visitLink.trim());
-  const visitMissing = showVisit && (!visit.trim() || !visitDate || !linkOk);
-  const payload = () => ({ leadId: lead.id, channels: [...used], temperature, qualification, situations: [...situations], note, visitCode: showVisit ? visit : null, visitDate: showVisit ? visitDate : null, visitLink: showVisit ? visitLink || null : null, visitPublic: showVisit ? visitPublic : false, handoff: { to: dest, sellerId: dest === "sellers" ? sellerId : null, note: null } });
+  const visitMissing = showVisit && !visitAlready && (!visit.trim() || !visitDate || !linkOk);
+  const payload = () => ({ leadId: lead.id, channels: [...used], temperature, qualification, situations: [...situations], note, visitCode: showVisit && !visitAlready ? visit : null, visitAlready: showVisit && visitAlready, newAttendance, visitDate: showVisit ? visitDate : null, visitLink: showVisit ? visitLink || null : null, visitPublic: showVisit ? visitPublic : false, handoff: { to: dest, sellerId: dest === "sellers" ? sellerId : null, note: null } });
   /** Salva e sorteia o próximo lead. */
+  const askAlready = (go: () => void) => { ask({ title: "Visita já agendada?", body: "Você está encaminhando o lead SEM registrar código, data e link da visita. Confirme só se a visita realmente já foi marcada fora do sistema.", label: "Sim, já está agendada", tone: "warn", icon: CalendarCheck, onConfirm: go }); return true; };
   const blocked = () => { if (!visitMissing) return false; toast("warn", "Para encaminhar o lead, preencha o código, a data e o link da visita no Salesforce (começando com https://)."); return true; };
-  const save = () => blocked() || run(async () => {
+  const save = () => blocked() || (showVisit && visitAlready && askAlready(() => void doSave())) || doSave();
+  const doSave = () => run(async () => {
     saving.current = true;
     const r = await saveThis(payload()).catch(() => ({ ok: false as const, message: "Não foi possível salvar." }));
     if (!r.ok) saving.current = false;
@@ -367,7 +376,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     return r;
   });
   /** Salva, libera o lead e volta à tela do botão Shuffler (pausa: o lead não fica contando tempo). */
-  const saveAndStop = () => blocked() || run(async () => {
+  const saveAndStop = () => blocked() || (showVisit && visitAlready && askAlready(() => void doStop())) || doStop();
+  const doStop = () => run(async () => {
     saving.current = true;
     const r = await saveThis(payload()).catch(() => ({ ok: false as const, message: "Não foi possível salvar." }));
     if (!r.ok) saving.current = false;
@@ -401,6 +411,20 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
 
   return (
     <div className="spawn-in space-y-5">
+      {dayOpen && previous && (
+        <Modal onClose={() => undefined} locked icon={History} title="Este lead já foi atendido hoje" size="sm"
+          subtitle={<><b>{previous.by}</b> atendeu {lead.company} às {new Date(previous.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</>}>
+          <div className="space-y-3 text-sm">
+            <p className="text-muted">No mesmo dia, o atendimento vale como um só: salvar de novo atualiza o anterior e não conta outro na meta. O que {previous.by} registrou continua no perfil do lead.</p>
+            <div className="grid gap-2">
+              <button type="button" className={btnPrimary} onClick={() => setDayAck(lead.id)}>Continuar de onde parou</button>
+              <button type="button" className={btnGhost} onClick={() => { clearSaved(); setStep(0); setUsed(new Set()); setNote(lead.notes ?? ""); setVisit(""); setVisitDate(""); setVisitLink(""); setVisitAlready(false); setDest("none"); setDayAck(lead.id); }}>Refazer o atendimento</button>
+              <button type="button" className={btnGhost} onClick={() => { setNewAttendance(true); setDayAck(lead.id); }}>Novo atendimento (conta outro na meta)</button>
+              <button type="button" className={btnGhost} disabled={pending} onClick={() => run(() => leave(releaseThis))}>Sair do atendimento</button>
+            </div>
+          </div>
+        </Modal>
+      )}
       <ConfirmDialog open={priorOpen} tone="warn" icon={History} busy={pending} title="Este lead já foi atendido" confirmLabel="Buscar outro lead" cancelLabel="Atender mesmo assim"
         onCancel={() => setPriorAck(lead.id)} onConfirm={seek}>
         {previous && (
@@ -647,7 +671,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 ? ([["none", "Só salvar", "Registra o que você fez e segue sem encaminhar"], ["visit", "Agendar visita e levar ao meu painel", "A negociação abre no seu painel Novo; exige visita marcada"], ["sdr", "Devolver à fila dos SDR", "Volta a ser prospecção e entra no Shuffler dos SDR"]] as const)
                 : ([["none", "Sem encaminhamento", "Só registrar o atendimento"], ["sellers", "Vendedores SDR", "Negociação imediata; o vendedor entra na visita pelo Salesforce e confirma"], ["reps", "Representante", "Agenda uma visita (leva dias para confirmar)"]] as const)} />
               {!sales && dest === "sellers" && <SellerQueue sellers={sellers} nextId={queue?.nextId ?? null} queueOn={!!queue?.on} value={sellerId} onChange={setSellerId} />}
-              {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} />}
+              {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} already={visitAlready} setAlready={setVisitAlready} />}
               {showVisit && !sales && <p className="text-xs text-muted">{dest === "sellers" ? "Obrigatório: o lead só vai para os vendedores com a visita registrada (código, data e link do Salesforce)." : "Obrigatório: o lead só vai para o representante com a visita registrada (código, data e link). Agendar qualifica o lead e guarda o representante mais próximo e a distância."}</p>}
             </div>
             <label className="block text-sm font-medium">Observação<textarea className={`${inputCls} mt-1 min-h-24 font-normal`} value={note} onChange={(e) => setNote(e.target.value)} /></label>

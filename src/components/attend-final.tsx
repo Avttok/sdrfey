@@ -113,9 +113,11 @@ export function SellerQueue({ sellers, nextId, queueOn, value, onChange }: { sel
 }
 
 /** Dados da visita: código, data e link do Salesforce (todos obrigatórios). */
-export function VisitFields({ code, setCode, date, dateInput, link, setLink, isPublic, setPublic }: { code: string; setCode: (v: string) => void; date: string; dateInput: React.ReactNode; link: string; setLink: (v: string) => void; isPublic?: boolean; setPublic?: (v: boolean) => void }) {
+export function VisitFields({ code, setCode, date, dateInput, link, setLink, isPublic, setPublic, already, setAlready }: { already?: boolean; setAlready?: (v: boolean) => void; code: string; setCode: (v: string) => void; date: string; dateInput: React.ReactNode; link: string; setLink: (v: string) => void; isPublic?: boolean; setPublic?: (v: boolean) => void }) {
   void date;
   const okLink = /^https:\/\/\S+$/i.test(link.trim());
+  const flag = setAlready && <div className="sm:col-span-3"><div className="w-full sm:w-72"><FlashTag label="Visita já agendada" color="#f59e0b" on={!!already} onClick={() => setAlready(!already)} Comp={CalendarCheck} hint="A visita já foi marcada fora do sistema: encaminha sem registrar código, data e link. Você confirma antes de salvar." /></div></div>;
+  if (already) return <div className="grid gap-3 rounded-2xl border border-warn/40 bg-warn/5 p-4">{flag}<p className="text-sm text-warn">O lead segue sem visita registrada aqui. Quem assumir verá no histórico que a visita já estava agendada.</p></div>;
   return (
     <div className="grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-[12rem_12rem_1fr]">
       <label className="block text-sm"><span className="mb-1 block text-muted">Código da visita <span className="text-danger" aria-hidden>*</span></span><input className={inputCls} placeholder="V-12345" value={code} onChange={(e) => setCode(e.target.value)} aria-required /></label>
@@ -124,6 +126,7 @@ export function VisitFields({ code, setCode, date, dateInput, link, setLink, isP
         <input className={`${inputCls} ${link && !okLink ? "!border-danger" : ""}`} placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} aria-required aria-invalid={!!link && !okLink} />
         {link && !okLink && <span className="mt-1 block text-xs text-danger">O link precisa começar com https://</span>}
       </label>
+      {flag}
       {setPublic && (
         <div className="sm:col-span-3"><div className="w-full sm:w-72"><FlashTag label="Visita pública" color="#0ea5e9" on={!!isPublic} onClick={() => setPublic(!isPublic)} Comp={Globe} hint="Ligada: todos veem na janela de Visitas. Desligada: só você, a gestão e quem pegar o lead." /></div></div>
       )}

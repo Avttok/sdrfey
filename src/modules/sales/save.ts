@@ -18,12 +18,13 @@ const VISIT_RE = /^V-\d{3,}$/i;
  */
 export async function saveSalesWork(userId: number, shuffleId: number, input: SaveInput, final: SalesFinal): Promise<void> {
   const visitCode = final === "visit" ? input.visitCode?.trim().toUpperCase() || null : null;
-  if (final === "visit") {
+  const already = final === "visit" && !!input.visitAlready;
+  if (final === "visit" && !already) {
     if (!visitCode || !VISIT_RE.test(visitCode)) throw new UserError("Informe o código da visita (ex.: V-12345).");
     if (!input.visitDate || !/^\d{4}-\d{2}-\d{2}$/.test(input.visitDate)) throw new UserError("Informe a data da visita.");
   }
   const link = cleanVisitLink(input.visitLink);
-  if (final === "visit" && !link) throw new UserError("Informe o link da visita no Salesforce (começando com https://).");
+  if (final === "visit" && !already && !link) throw new UserError("Informe o link da visita no Salesforce (começando com https://).");
 
   await db.transaction(async (tx) => {
     const [s] = await tx.select().from(sellerShuffles).where(and(eq(sellerShuffles.id, shuffleId), eq(sellerShuffles.userId, userId), sql`${sellerShuffles.outcome} is null`)).for("update");
@@ -45,7 +46,8 @@ export async function saveSalesWork(userId: number, shuffleId: number, input: Sa
     if (input.channels.length) await tx.insert(interactions).values(input.channels.map((channel) => ({ leadId: lead.id, userId, channel, note: input.note ?? null, isTest: lead.isTest })));
 
     let dealId: number | null = null;
-    if (final === "visit") {
+    if (already) await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "marcou visita já agendada", field: "Agenda", oldValue: null, newValue: "já agendada", meta: { modalidade: "Vendedor (lead inativo)" } });
+    if (final === "visit" && !already) {
       await tx.insert(visits).values({ leadId: lead.id, userId, code: visitCode!, visitDate: input.visitDate!, link, isPublic: !!input.visitPublic, kind: "seller" as const, sellerId: userId });
       await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "agendou visita", field: "Agenda", oldValue: null, newValue: visitCode, meta: { dataDaVisita: input.visitDate, modalidade: "Vendedor (lead inativo)" } });
     }

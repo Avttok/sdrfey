@@ -40,8 +40,8 @@ export default async function AttendPage() {
     mine ? getTagCatalog() : Promise.resolve(null),
     mine ? getActiveTemplates(me.id) : Promise.resolve([]),
     mine ? db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.active, true), sql`'seller' = any(${users.roles})`, visibleUsers(me))).orderBy(users.name) : Promise.resolve([]),
-    mine ? db.execute<{ at: Date; name: string | null; channels: string[] | null; note: string | null }>(sql`
-    select s.saved_at as at, u.name, l.notes as note,
+    mine ? db.execute<{ at: Date; name: string | null; channels: string[] | null; note: string | null; same_day: boolean }>(sql`
+    select s.saved_at as at, u.name, l.notes as note, (s.saved_at >= ${today}) as same_day,
       (select array_agg(distinct i.channel) from interactions i where i.lead_id = s.lead_id and i.user_id = s.user_id and i.at between coalesce(s.started_at, s.shown_at) and s.saved_at + interval '2 minutes') as channels
     from attendance_sessions s join leads l on l.id = s.lead_id left join users u on u.id = s.user_id
     where s.lead_id = ${leadId} and s.outcome = 'saved' and not s.is_test and s.saved_at is not null and exists (select 1 from interactions x where x.lead_id = s.lead_id)
@@ -75,6 +75,6 @@ export default async function AttendPage() {
     );
   }
 
-  const previous = prev ? { by: prev.name ?? "Outra pessoa", at: new Date(prev.at).toISOString(), channels: prev.channels ?? [], note: prev.note } : null;
+  const previous = prev ? { by: prev.name ?? "Outra pessoa", at: new Date(prev.at).toISOString(), channels: prev.channels ?? [], note: prev.note, sameDay: !!prev.same_day } : null;
   return <AttendFlow touched={await recentSentBy(lead.id)} roteiroOff={!(await roteiroEnabled(me))} knowledge={await loadKnowledge(lead.id)} scriptGoal={picked.g} recos={recos} scripts={picked.list} autoEnrichOn={settings.auto_enrich === 1} lead={lead} catalog={catalog!} templates={templates} myName={me.name} showMap={me.mapMode === "map"} previous={previous} doneToday={done?.n ?? 0} scheduledToday={sched?.n ?? 0} goals={goals} sellers={sellers} queue={{ on: settings.seller_queue_on === 1, nextId }} />;
 }

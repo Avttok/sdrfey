@@ -23,6 +23,10 @@ export type SaveInput = {
   visitDate?: string | null;
   /** Link da visita no Salesforce (opcional). */
   visitLink?: string | null;
+  /** A visita já foi agendada fora do sistema: encaminha sem registrar código/data/link (a pessoa confirmou na tela). */
+  visitAlready?: boolean;
+  /** Marcado em "Novo atendimento": no mesmo dia conta como outro atendimento (senão se funde com o anterior). */
+  newAttendance?: boolean;
   /** Visita pública: todos os usuários enxergam na janela de Visitas. */
   visitPublic?: boolean;
   /** Para onde o lead vai ao fim do atendimento: vendedores (negociação imediata) ou representante (visita). */
@@ -44,9 +48,10 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
   if (input.channels.length === 0) throw new UserError("Marque ao menos um meio de contato usado.");
   const toSellers = input.handoff?.to === "sellers";
   const leaving = input.handoff?.to === "sellers" || input.handoff?.to === "reps";
-  const visitCode = input.handoff?.to === "none" ? null : input.visitCode?.trim().toUpperCase() || null;
+  const already = !!input.visitAlready && leaving;
+  const visitCode = input.handoff?.to === "none" || already ? null : input.visitCode?.trim().toUpperCase() || null;
   // o lead só sai para vendedor ou representante com a visita preenchida (código e data)
-  if (leaving && !visitCode) throw new UserError("Para encaminhar o lead, preencha o código da visita (ex.: V-12345).");
+  if (leaving && !visitCode && !already) throw new UserError("Para encaminhar o lead, preencha o código da visita (ex.: V-12345).");
   if (visitCode && !VISIT_RE.test(visitCode)) throw new UserError("Código da visita inválido. Exemplo: V-12345.");
   const visitDate = input.visitDate && /^\d{4}-\d{2}-\d{2}$/.test(input.visitDate) ? input.visitDate : null;
   if (visitCode && !visitDate) throw new UserError("Informe a data da visita.");
@@ -63,7 +68,7 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
     for (const c of input.channels) add.push({ group: TAG.group.meio, key: c });
     if (input.temperature) add.push({ group: TAG.group.temperatura, key: input.temperature });
     if (input.qualification && !visitCode) add.push({ group: TAG.group.qualificacao, key: input.qualification });
-    if (visitCode || toSellers) {
+    if (visitCode || toSellers || already) {
       add.push({ group: TAG.group.agenda, key: TAG.agendado }, { group: TAG.group.qualificacao, key: TAG.qualificado });
     }
 
@@ -84,6 +89,7 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
       await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "agendou visita", field: "Agenda", oldValue: null, newValue: visitCode, meta: { dataDaVisita: visitDate, modalidade: toSellers ? "Vendedores SDR" : "Representante", representante: rep?.repName ?? null, km: rep?.km ?? null } });
     }
 
+    if (already) await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "marcou visita já agendada", field: "Agenda", oldValue: null, newValue: "já agendada", meta: { modalidade: toSellers ? "Vendedores SDR" : "Representante" } });
     if (toSellers) await createDealTx(tx, { leadId: lead.id, sdrId: userId, sellerId: input.handoff?.sellerId ?? null, note: input.handoff?.note ?? input.note ?? null, isTest: lead.isTest });
 
     await tx.insert(interactions).values(
@@ -123,9 +129,11 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
     }
     if (!lead.ownerId) await logAudit(tx, { userId, leadId: lead.id, entity: "lead", action: "definiu responsável", field: "Responsável", oldValue: null, newValue: String(userId) });
 
+    // mesmo dia, mesmo lead: um atendimento só (a não ser que a pessoa tenha pedido "Novo atendimento")
+    const [dup] = input.newAttendance ? [] : await tx.execute<{ n: number }>(sql`select count(*)::int as n from attendance_sessions where lead_id = ${lead.id} and outcome = 'saved' and not is_test and saved_at >= (date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo')`);
     await tx
       .update(attendanceSessions)
-      .set({ savedAt: new Date(), outcome: "saved", startedAt: sql`coalesce(${attendanceSessions.startedAt}, ${attendanceSessions.shownAt})` })
+      .set({ savedAt: new Date(), outcome: (dup?.n ?? 0) > 0 ? "merged" : "saved", startedAt: sql`coalesce(${attendanceSessions.startedAt}, ${attendanceSessions.shownAt})` })
       .where(and(eq(attendanceSessions.userId, userId), eq(attendanceSessions.leadId, lead.id), sql`${attendanceSessions.outcome} is null`));
     await logAudit(tx, { userId, leadId: lead.id, entity: "session", action: "salvou o atendimento", meta: { meios: input.channels } });
     await leaveLists(tx, lead.id); // atendido: sai da lista
