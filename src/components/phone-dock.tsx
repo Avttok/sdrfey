@@ -176,6 +176,7 @@ function LeadSheet({ lead, others, onPick, onDial, onScript, onLead }: { onScrip
 /** Telefone do sistema: botão flutuante que abre o painel com teclado, ficha do lead reconhecido, ligação pelo VocallPhone e atalhos pós-chamada. */
 export function PhoneDock() {
   const burner = useBurner();
+  const [burnAsk, setBurnAsk] = useState(false);
   const vocall = useVocall();
   const toast = useToast();
   const [num, setNum] = useState("");
@@ -343,6 +344,7 @@ export function PhoneDock() {
         </div>
       )}
 
+      <ConfirmDialog open={burnAsk} tone="warn" icon={Flame} title="Ativar o Dial Burner?" confirmLabel="Sim, ativar" onCancel={() => setBurnAsk(false)} onConfirm={() => { setBurnAsk(false); burner.api.start(burner.view.areas.sdr ? "sdr" : "vendas"); }}><span className="block space-y-2"><span className="block">Ele sorteia leads e <b>liga em sequência, sozinho</b>, em segundo plano, em qualquer página.</span><span className="block">Só para quando você parar (botão da chama ou barra no rodapé) ou quando alguém atender.</span></span></ConfirmDialog>
       <ConfirmDialog open={!!wrongAsk} tone="warn" icon={Ban} title="Marcar o número como inválido?" confirmLabel="Sim, marcar como inválido" onCancel={() => setWrongAsk(null)} onConfirm={() => { const k = wrongAsk; setWrongAsk(null); if (k) void pickRes(k); }}><span className="block space-y-2"><b className="block text-ink">{fmtPhone(callDigits)}</b><span className="block">O número <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações (atendimentos, discador e Dial Burner).</span></span></ConfirmDialog>
       {open && (
         <section role="dialog" aria-label="SDR Phone" className={`card-in fixed z-[66] flex overflow-hidden rounded-[1.75rem] card-edge card-surface shadow-2xl ${wide ? "inset-x-5 bottom-5 top-5" : "bottom-5 left-5 max-h-[min(46rem,calc(100dvh-2.5rem))] w-[24rem] max-w-[calc(100vw-2.5rem)]"}`}>
@@ -355,7 +357,7 @@ export function PhoneDock() {
                   <p className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-panel/80 px-2 py-0.5 text-xs font-semibold ring-1 ring-line" role="status"><span className={`size-2 rounded-full ${status.dot}`} />{status.text}</p>
                 </div>
                 {(burner.view.areas.sdr || burner.view.areas.vendas) && (
-                  <button type="button" onClick={() => (burner.view.running ? burner.api.stop() : burner.api.start(burner.view.areas.sdr ? "sdr" : "vendas"))} aria-pressed={burner.view.running} title={burner.view.running ? "Parar o Dial Burner (segue ligando em segundo plano até você parar)" : "Ligar o Dial Burner: sorteia e liga em sequência em segundo plano"} className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition ${burner.view.running ? "bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow" : "bg-panel/80 text-muted ring-1 ring-line hover:text-ink"}`}><Flame size={15} aria-hidden /> {burner.view.running ? "Burner ligado" : "Dial Burner"}</button>
+                  <button type="button" onClick={() => (burner.view.running ? burner.api.stop() : setBurnAsk(true))} aria-pressed={burner.view.running} aria-label={burner.view.running ? "Parar o Dial Burner" : "Ligar o Dial Burner"} title={burner.view.running ? "Dial Burner ligado: toque para parar (ele segue ligando em segundo plano até você parar)" : "Ligar o Dial Burner"} className={`grid size-9 place-items-center rounded-xl transition ${burner.view.running ? "bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow" : "text-muted hover:bg-panel hover:text-orange-500"}`}><Flame size={18} aria-hidden className={burner.view.running ? "animate-pulse" : ""} /></button>
                 )}
                 <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-panel hover:text-ink"><X size={18} aria-hidden /></button>
               </div>
@@ -450,16 +452,17 @@ export function PhoneDock() {
                     ? <p className="flex items-center justify-center gap-2 py-1 text-xs text-muted"><Loader2 size={13} className="animate-spin" aria-hidden /> Procurando o lead…</p>
                     : lead ? <div className="space-y-1.5"><LeadStrip lead={lead} onOpen={() => setTab("lead")} /></div>
                     : <p className="rounded-xl border border-dashed border-line px-3 py-2 text-center text-xs text-muted">Número sem lead cadastrado. A ligação sai, sem ficha.</p>)}
-                  <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado">
+                  {!broken && <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado">
                     {KEYS.map(([k, sub]) => (
                       <button key={k} type="button" onClick={() => press(k)} aria-label={k} className="flex h-14 flex-col items-center justify-center rounded-2xl bg-sunk transition hover:bg-accent/10 active:scale-95 active:bg-accent/20">
                         <span className="text-xl font-semibold leading-none">{k}</span>{sub && <span className="mt-0.5 text-[9px] font-bold tracking-widest text-muted">{sub}</span>}
                       </button>
                     ))}
-                  </div>
+                  </div>}
                 </>
               )}
 
+              {!inCall && !calling && shownTab === "lead" && !lead && (found.loading ? <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> Procurando a ficha…</p> : <p className="py-8 text-center text-sm text-muted">Nenhum lead encontrado para este número.</p>)}
               {!inCall && !calling && shownTab === "lead" && lead && <LeadSheet lead={lead} others={others} onPick={(l) => { setPinned(l); }} onDial={(d, p) => { setNum(d); setTab("dial"); void dialTo(d, p); }} onScript={openScript} onLead={openLead} />}
 
               {!inCall && !calling && shownTab === "recent" && (
@@ -472,7 +475,8 @@ export function PhoneDock() {
                         {r.dur != null && <span className="inline-flex items-center gap-0.5"><Clock size={11} aria-hidden /> {mmss(r.dur)}</span>}
                         {r.outcome && <span className="rounded-full bg-accent/12 px-1.5 py-0.5 font-semibold text-accent">{outcomeLabel("call", r.outcome)}</span>}
                         {r.ficha && r.ficha !== r.label && <span className="inline-flex items-center gap-0.5"><Building2 size={11} aria-hidden /> {r.ficha}</span>}
-                        {r.leadId && <Link href={`/leads/${r.leadId}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-accent hover:underline">ficha</Link>}
+                        {r.leadId && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setNum(r.digits); setPinned(null); setTab("lead"); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setNum(r.digits); setPinned(null); setTab("lead"); } }} className="inline-flex items-center gap-0.5 rounded-md bg-accent/12 px-1.5 py-0.5 font-semibold text-accent hover:bg-accent/20"><Building2 size={11} aria-hidden /> Ver ficha</span>}
+                        {r.leadId && <Link href={`/leads/${r.leadId}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-accent hover:underline">abrir página</Link>}
                       </span>
                     </button>))}</div>
               )}
@@ -498,13 +502,13 @@ export function PhoneDock() {
                     </ol>
                   </div>
                 )}
-                {broken && (
-                  <button type="button" disabled={claiming} onClick={() => void claimNow()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-base font-bold text-on-accent shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40">
-                    {claiming ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <PlugZap size={18} aria-hidden />} Assumir o ramal
-                  </button>
-                )}
                 {broken ? (
-                  <a href={vocall.eoxBase || "https://fey.vocallcontact.com.br/"} target="_blank" rel="noopener noreferrer" onClick={() => setEoxOpened(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#7a3a94,#692e81)" }}><span className="grid size-7 place-items-center rounded-md bg-white/20"><EoxMark size={20} /></span> EOX</a>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" disabled={claiming} onClick={() => void claimNow()} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-sm font-bold text-on-accent shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40">
+                    {claiming ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PlugZap size={16} aria-hidden />} Assumir o ramal
+                  </button>
+                    <a href={vocall.eoxBase || "https://fey.vocallcontact.com.br/"} target="_blank" rel="noopener noreferrer" onClick={() => setEoxOpened(true)} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#7a3a94,#692e81)" }}><span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={16} /></span> EOX</a>
+                  </div>
                 ) : (                <button type="button" onClick={() => void dialTo(digits)} disabled={digits.length < 8 || dialing || !vocall.ready || checking} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
                   {dialing || !vocall.ready ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <Phone size={20} aria-hidden />} {dialing ? "Ligando…" : !vocall.ready ? "Conectando…" : "Ligar"}
                 </button>)}

@@ -1,10 +1,29 @@
 "use client";
 
-import { Flame, Headset, Info, Phone, PhoneCall, PhoneIncoming, Shuffle, Voicemail, Zap } from "lucide-react";
+import { Headset, Info, Phone, PhoneCall, PhoneIncoming, Shuffle, Voicemail, Zap } from "lucide-react";
 import type { BurnTally } from "@/lib/burn-handoff";
 
 /** Número "aleatório" estável (sem Math.random: servidor e navegador geram o mesmo). */
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+/** Fogo animado de verdade: três línguas de chama sobrepostas, cada uma tremulando no seu ritmo, com brilho e fagulhas. */
+function Fire({ a, b, c }: { a: string; b: string; c: string }) {
+  const tongue = "M50 4 C60 30 88 46 88 84 C88 110 72 128 50 128 C28 128 12 110 12 84 C12 62 25 52 31 36 C34 47 40 52 45 52 C40 34 44 16 50 4 Z";
+  return (
+    <svg viewBox="0 0 100 132" className="burn-fire h-full w-full overflow-visible" aria-hidden style={{ filter: `drop-shadow(0 0 22px ${a}) drop-shadow(0 0 60px ${b}aa)` }}>
+      <defs>
+        <linearGradient id="bf1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={b} /><stop offset=".55" stopColor={a} /><stop offset="1" stopColor={c} /></linearGradient>
+        <linearGradient id="bf2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={a} /><stop offset=".6" stopColor={c} /><stop offset="1" stopColor="#fff7d6" /></linearGradient>
+        <linearGradient id="bf3" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={c} /><stop offset="1" stopColor="#fff" /></linearGradient>
+      </defs>
+      <path className="burn-f burn-f1" d={tongue} fill="url(#bf1)" />
+      <path className="burn-f burn-f2" d={tongue} fill="url(#bf2)" transform="translate(15 34) scale(.7)" />
+      <path className="burn-f burn-f3" d={tongue} fill="url(#bf3)" transform="translate(30 66) scale(.4)" />
+      <path className="burn-f burn-f4" d="M20 70 C22 58 28 52 30 44 C34 56 38 62 34 76 C30 82 22 80 20 70 Z" fill={a} opacity=".85" />
+      <path className="burn-f burn-f5" d="M80 72 C78 60 72 54 70 46 C66 58 62 64 66 78 C70 84 78 82 80 72 Z" fill={b} opacity=".85" />
+    </svg>
+  );
+}
+
 const ORBIT = [Phone, PhoneCall, Voicemail, Headset, PhoneIncoming, Zap] as const;
 
 /**
@@ -14,14 +33,14 @@ const ORBIT = [Phone, PhoneCall, Voicemail, Headset, PhoneIncoming, Zap] as cons
 export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen }: { area: "sdr" | "vendas"; auto: boolean; onAuto: (v: boolean) => void; onStart: () => void; last?: BurnTally | null; running?: boolean; onOpen?: () => void }) {
   const warm = area === "sdr";
   const c = warm ? { a: "#f97316", b: "#f43f5e", c: "#fbbf24", bg: "linear-gradient(160deg,#150704 0%,#3a0f0a 55%,#7a2a0c 120%)" } : { a: "#10b981", b: "#14b8a6", c: "#a3e635", bg: "linear-gradient(160deg,#03130e 0%,#07302a 55%,#0b5c3c 120%)" };
-  const embers = Array.from({ length: 34 }, (_, i) => ({ left: `${rnd(i, 1) * 100}%`, size: 4 + rnd(i, 2) * 9, dur: `${6 + rnd(i, 3) * 7}s`, del: `${-rnd(i, 4) * 12}s`, dx: `${(rnd(i, 5) - 0.5) * 7}rem`, col: [c.a, c.b, c.c][i % 3] }));
+  const embers = Array.from({ length: 64 }, (_, i) => ({ left: `${rnd(i, 1) * 100}%`, size: 6 + rnd(i, 2) * 14, dur: `${7 + rnd(i, 3) * 8}s`, del: `${-rnd(i, 4) * 12}s`, dx: `${(rnd(i, 5) - 0.5) * 12}rem`, col: [c.a, c.b, c.c][i % 3] }));
   return (
-    <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 text-white shadow-2xl" style={{ background: c.bg }}>
-      <div aria-hidden className="burn-glow pointer-events-none absolute -bottom-40 left-1/2 size-[44rem] -translate-x-1/2 rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${c.a}aa, ${c.b}55 45%, transparent 70%)` }} />
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+    <>
+      <div aria-hidden className="spawn-fade pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ background: c.bg }}>
+        <div className="burn-glow absolute -bottom-48 left-1/2 size-[56rem] -translate-x-1/2 rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${c.a}bb, ${c.b}55 45%, transparent 70%)` }} />
         {embers.map((e, i) => <span key={i} className="burn-ember" style={{ left: e.left, width: e.size, height: e.size, "--dur": e.dur, "--del": e.del, "--dx": e.dx, "--ec": e.col } as React.CSSProperties} />)}
       </div>
-      <div className="relative flex flex-col items-center gap-7 px-5 pb-8 pt-10 text-center sm:px-10 sm:pt-12">
+      <div className="relative z-[2] flex flex-col items-center gap-7 px-2 pb-6 pt-4 text-center text-white sm:pt-8">
         <div className="sh-rise space-y-1">
           <p className="text-[11px] font-bold uppercase tracking-[.4em] text-white/60">{warm ? "Prospecção" : "Vendas · leads inativos"}</p>
           <h2 className="display text-4xl sm:text-6xl" style={{ backgroundImage: `linear-gradient(90deg,#fff,${c.c},${c.a})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>DIAL BURNER</h2>
@@ -35,8 +54,8 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
               <span key={i} className="absolute left-1/2 top-1/2 -ml-5 -mt-5 size-10" style={{ transform: `rotate(${ang}deg) translateY(-8.4rem) rotate(${-ang}deg)` }}><span className="grid size-10 place-items-center rounded-xl border border-white/15 bg-white/10 text-white/85 backdrop-blur"><I size={17} /></span></span>
             ); })}
           </div>
-          <button type="button" onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid size-36 place-items-center rounded-[2.4rem] text-white shadow-2xl sm:size-40" style={{ background: `linear-gradient(135deg,${c.a},${c.b})`, boxShadow: `0 0 70px 6px ${c.a}88` }}>
-            <Flame className="burn-flame" size={68} aria-hidden strokeWidth={1.8} />
+          <button type="button" onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid size-56 place-items-center rounded-full sm:size-64">
+            <Fire a={c.a} b={c.b} c={c.c} />
           </button>
         </div>
 
@@ -66,6 +85,6 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
         </div>
         <p className="flex max-w-2xl items-start gap-2 text-left text-xs text-white/55"><Info size={14} className="mt-px shrink-0" aria-hidden /> Precisa do VocallPhone conectado e livre. Depois de iniciado, o Dial Burner segue ligando em segundo plano em qualquer página (barra no rodapé) até você parar. O ramal leva uns 15 a 20 s para liberar a cada ligação.</p>
       </div>
-    </section>
+    </>
   );
 }

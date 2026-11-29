@@ -234,7 +234,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
   if (!expanded) {
     const dialing = phase === "dial" && live;
     return (
-      <div className="embed-hide fixed bottom-5 left-1/2 z-[63] w-[min(96vw,46rem)] -translate-x-1/2 rounded-2xl border border-orange-400/40 bg-gradient-to-br from-[#2a0f08]/95 to-[#4a1a0c]/95 p-3 text-white shadow-2xl backdrop-blur" role="region" aria-label="Dial Burner em andamento">
+      <div className="embed-hide fixed bottom-5 left-1/2 z-[63] w-[min(96vw,46rem)] -translate-x-1/2 lg:left-[calc(50%+3rem)] rounded-2xl border border-orange-400/40 bg-gradient-to-br from-[#2a0f08]/95 to-[#4a1a0c]/95 p-3 text-white shadow-2xl backdrop-blur" role="region" aria-label="Dial Burner em andamento">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 shadow-md"><Flame size={20} aria-hidden />{dialing && <span aria-hidden className="absolute inset-0 animate-ping rounded-xl bg-orange-400/30" />}</span>
           <div className="min-w-0 flex-1">

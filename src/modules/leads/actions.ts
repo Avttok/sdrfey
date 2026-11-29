@@ -58,6 +58,7 @@ export async function releaseAction(leadId: number): Promise<ActionResult> {
   const me = await requirePerm("tab.comecar");
   return guard(async () => {
     await releaseLead(me.id, leadId);
+    revalidatePath("/atender"); // sem isto o redirect para a mesma página não troca a tela: o lead largado continuava aparecendo
     redirect("/atender");
   });
 }
