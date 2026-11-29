@@ -9,15 +9,17 @@ import { useToast } from "@/components/toast";
 import { useVocall } from "@/components/vocall-provider";
 import { btnGhost, btnPrimary } from "@/components/ui";
 import { fmtPhone } from "@/lib/format";
+import { setBurnStart } from "@/lib/burn-handoff";
 import { announceDone, settleTouch, trackTouch } from "@/lib/touch-bus";
 import { skipAction } from "@/modules/leads/actions";
-import { burnMissAction, burnNextAction, burnReleaseAction, type BurnArea, type BurnLead } from "@/modules/burner/actions";
+import { burnLogAction, burnMissAction, burnNextAction, burnReleaseAction, type BurnArea, type BurnLead } from "@/modules/burner/actions";
 import { finishSalesShuffleAction } from "@/modules/sales/actions";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { parseEoxUrl } from "@/modules/vocall/eox";
 
 type Tally = { leads: number; calls: number; bites: number; none: number; voicemail: number; ura: number; wrong: number };
 const ZERO: Tally = { leads: 0, calls: 0, bites: 0, none: 0, voicemail: 0, ura: 0, wrong: 0 };
+const tallyMeta = (t: Tally) => ({ leads: t.leads, ligacoes: t.calls, atendidas: t.bites, nao_atendeu: t.none, caixa_postal: t.voicemail, ura: t.ura, errado: t.wrong });
 type Kind = "none" | "voicemail" | "ura" | "wrong";
 const OUT: Record<Kind, { outcome: string; central: string }> = { none: { outcome: "nao_atendeu", central: "Não atendeu" }, voicemail: { outcome: "caixa_postal", central: "Caixa postal" }, ura: { outcome: "ura", central: "URA" }, wrong: { outcome: "numero_errado", central: "Não atendeu" } };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -90,7 +92,7 @@ export function DialBurner({ area }: { area: BurnArea }) {
 
   const start = () => {
     if (!vocall.configured) { toast("warn", "O VocallPhone não está configurado para você (agente e ramal)."); return; }
-    setTally(ZERO); setRunning(true); runId.current += 1; void nextLead(runId.current);
+    setTally(ZERO); setRunning(true); runId.current += 1; void burnLogAction(area, "iniciou", null).catch(() => null); void nextLead(runId.current);
   };
 
   /** Desliga a chamada em andamento (se houver) e espera ela acabar. */
@@ -139,6 +141,8 @@ export function DialBurner({ area }: { area: BurnArea }) {
     if (!lead || busy) return;
     setBusy(true); runId.current += 1;
     setTally((t) => ({ ...t, bites: t.bites + 1 }));
+    void burnLogAction(lead.area, "atendeu", lead.id, { telefone: phone?.value ?? "", numero: pi + 1, de: lead.phones.length, ...tallyMeta(tally) }).catch(() => null);
+    if (phone) setBurnStart({ leadId: lead.id, area: lead.area, phone: phone.value });
     toast("ok", "Atendeu! Abrindo o atendimento…");
     setRunning(false);
     router.push(lead.area === "sdr" ? "/atender" : "/shuffler-vendas");
@@ -148,7 +152,8 @@ export function DialBurner({ area }: { area: BurnArea }) {
     if (busy || !lead) return;
     setBusy(true); const run = runId.current;
     try {
-      if (live) { await hangUp(); await vc.current.release("Não atendeu").catch(() => false); vc.current.dismiss(); vc.current.setPanel(false); }
+      if (live) await settle("none"); // desliga, registra o toque como "não atendeu" e libera o ramal (nada fica pendente)
+      void burnLogAction(lead.area, "pulou", lead.id).catch(() => null);
       if (lead.area === "sdr") await skipAction(lead.id).catch(() => null);
       else if (lead.shuffleId != null) await finishSalesShuffleAction(lead.shuffleId, "skipped", "").catch(() => null);
       await nextLead(run);
@@ -158,7 +163,8 @@ export function DialBurner({ area }: { area: BurnArea }) {
   const stop = async () => {
     runId.current += 1; setRunning(false);
     const l = leadRef.current;
-    if (live) await hangUp();
+    void burnLogAction(area, "saiu", l?.id ?? null, tallyMeta(tally)).catch(() => null);
+    if (live) { if (vc.current.call?.answered) await hangUp(); else await settle("none"); }
     if (l) { if (l.area === "sdr") await burnReleaseAction(l.id).catch(() => null); else if (l.shuffleId != null) await finishSalesShuffleAction(l.shuffleId, "released", "").catch(() => null); }
     setLead(null);
   };

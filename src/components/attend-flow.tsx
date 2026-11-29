@@ -34,6 +34,7 @@ import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { chatproUrl, cleanRole, fmtCnpj, fmtDateTime, fmtPhone } from "@/lib/format";
+import { takeBurnStart } from "@/lib/burn-handoff";
 import { finishSalesShuffleAction, saveSalesShuffleAction, startSalesShuffleAction } from "@/modules/sales/actions";
 import { isAccountingEmail } from "@/config/accounting";
 import { addChannelAction, discardAction, editChannelAction, setChatLinkAction, heartbeatAction, markCheckAction, markWrongAction, releaseAction, removeChannelAction, resetLeadAction, saveAction, skipAction, startAction, startedAction } from "@/modules/leads/actions";
@@ -295,6 +296,14 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
         setSituations(new Set(j.situations ?? [])); setNote(j.note ?? ""); setVisit(j.visit ?? ""); setVisitDate(j.visitDate ?? ""); setVisitLink(j.visitLink ?? ""); setVisitPublic(!!j.visitPublic); setDest(j.dest ?? "none"); setSellerId(j.sellerId ?? null);
       }
     } catch { /* sem armazenamento */ }
+    // veio do Dial Burner ("Atendeu"): abre direto na etapa de Ligação, no número que atendeu (vale mais que o rascunho guardado)
+    const burn = takeBurnStart(lead.id, sales ? "vendas" : "sdr");
+    if (burn) {
+      const to = visible.includes(3) ? 3 : visible[visible.length - 1];
+      setStep(to); if (to > 0) void startedAction(lead.id);
+      const hit = goodPhones.find((p) => p.value.replace(/\D/g, "").slice(-8) === burn.phone.slice(-8));
+      if (hit) setCallId(hit.id);
+    }
     restored.current = true;
   }, [saveKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

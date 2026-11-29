@@ -36,6 +36,11 @@ export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boo
   const personId = o.reached ? input.personId ?? ev.personId ?? null : input.personId ?? ev.personId ?? null;
   await db.transaction(async (tx) => {
     await tx.update(contactEvents).set({ outcome: input.outcome, personId, note: input.note?.trim().slice(0, 300) || null, durationSec: input.durationSec ?? ev.durationSec, ringSec: Number.isInteger(input.ringSec) && input.ringSec! >= 0 ? input.ringSec : ev.ringSec, endCause: input.endCause && /^[A-Z_ ]{2,40}$/.test(input.endCause) ? input.endCause : ev.endCause, recording: input.recording && /^[\w./-]{3,160}$/.test(input.recording) && !input.recording.includes("..") ? input.recording : ev.recording, resolvedAt: new Date() }).where(eq(contactEvents.id, ev.id));
+    // ligação: uma linha no Registro (só na primeira vez que o contato recebe resultado, para nunca duplicar)
+    if (channel === "call" && ev.outcome == null) {
+      const ring = Number.isInteger(input.ringSec) && input.ringSec! >= 0 ? input.ringSec : null;
+      await logAudit(tx, { userId: me.id, leadId: ev.leadId, entity: "lead", action: "registrou ligação", field: "Telefone", oldValue: ev.target, newValue: o.label, meta: { tocou_s: ring, falou_s: input.durationSec ?? null, motivo: input.endCause && /^[A-Z_ ]{2,40}$/.test(input.endCause) ? input.endCause : null, gravacao: !!input.recording, origem: input.note?.trim().slice(0, 60) || null } });
+    }
     if (o.wrong) {
       const kind = channel === "email" ? "email" : "phone";
       const r = await tx.update(leadChannels).set({ wrong: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, kind), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });

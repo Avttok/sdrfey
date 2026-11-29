@@ -56,3 +56,10 @@ export async function saveMyVocallAction(agentId: string, ramal: string): Promis
   revalidatePath("/", "layout");
   return { ok: true, message: "Agente e ramal salvos." };
 }
+
+/** Registra no histórico que a pessoa assumiu o ramal do VocallPhone pelo nosso discador (e se deu certo). */
+export async function logClaimAction(ok: boolean): Promise<void> {
+  const me = await getCurrentUser();
+  if (!me) return;
+  await logAudit(db, { userId: me.id, entity: "session", action: ok ? "assumiu o ramal do VocallPhone" : "tentou assumir o ramal e não conseguiu", field: "Discador" });
+}

@@ -1,4 +1,4 @@
-import { eq, like } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CHANNELS, validOutcome } from "@/config/touches";
 
@@ -53,6 +53,24 @@ describe("registro de contatos (banco real)", () => {
     expect((await m.act.resolveTouchAction({ id: s.id, outcome: "numero_errado" })).ok).toBe(true);
     const [c] = await m.db.db.select().from(m.db.leadChannels).where(eq(m.db.leadChannels.value, "47999990002"));
     expect(c.wrong).toBe(true);
+  });
+  it("registro (auditoria): ligação vira uma linha com os tempos, sem duplicar; Dial Burner e ramal também entram", async () => {
+    const { auditLog } = m.db;
+    const count = async (action: string) => (await m.db.db.select().from(auditLog).where(and(eq(auditLog.leadId, leadId), eq(auditLog.action, action)))).length;
+    const before = await count("registrou ligação");
+    const s = await m.act.startTouchAction({ leadId, channel: "call", target: "47999990001" });
+    if (!s.ok) throw new Error("start");
+    const inp = { id: s.id, outcome: "caixa_postal", note: "Botão Caixa postal", durationSec: 0, ringSec: 14, endCause: "NORMAL_CLEARING", recording: "2026/11/29/abc.wav" };
+    expect((await m.act.resolveTouchAction(inp)).ok).toBe(true);
+    expect((await m.act.resolveTouchAction(inp)).ok).toBe(true); // resposta repetida não duplica
+    expect(await count("registrou ligação")).toBe(before + 1);
+    const [row] = await m.db.db.select().from(auditLog).where(and(eq(auditLog.leadId, leadId), eq(auditLog.action, "registrou ligação"))).orderBy(desc(auditLog.id)).limit(1);
+    expect(row.meta).toMatchObject({ tocou_s: 14, motivo: "NORMAL_CLEARING", gravacao: true, origem: "Botão Caixa postal" });
+    expect(row.newValue).toBe("Caixa postal");
+    const vocall = await import("@/modules/vocall/actions");
+    await vocall.logClaimAction(true);
+    const [claim] = await m.db.db.select().from(auditLog).where(eq(auditLog.action, "assumiu o ramal do VocallPhone")).orderBy(desc(auditLog.id)).limit(1);
+    expect(claim.userId).toBe(user.id);
   });
   it("e-mail que voltou marca o e-mail; não atendeu pode criar nova tarefa", async () => {
     const e = await m.act.startTouchAction({ leadId, channel: "email", target: "X@zztouch.com" });

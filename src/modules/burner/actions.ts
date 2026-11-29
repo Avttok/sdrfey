@@ -104,3 +104,16 @@ export async function burnReleaseAction(leadId: number): Promise<{ ok: boolean }
   await db.update(attendanceSessions).set({ outcome: "released" }).where(and(eq(attendanceSessions.userId, me.id), eq(attendanceSessions.leadId, leadId), sql`${attendanceSessions.outcome} is null`));
   return { ok: true };
 }
+
+export type BurnEvent = "iniciou" | "atendeu" | "pulou" | "saiu";
+const BURN_TEXT: Record<BurnEvent, string> = { iniciou: "começou o Dial Burner", atendeu: "contato atendeu no Dial Burner", pulou: "pulou o lead no Dial Burner", saiu: "saiu do Dial Burner" };
+
+/** Registra no histórico o que a pessoa faz no Dial Burner (começar, atendeu, pulou, saiu), com o resumo da rodada. */
+export async function burnLogAction(areaIn: BurnArea, event: BurnEvent, leadId: number | null, meta?: Record<string, number | string>): Promise<void> {
+  const area = asArea(areaIn);
+  const me = await requireBurner(area).catch(() => null);
+  if (!me || !(event in BURN_TEXT)) return;
+  const clean: Record<string, number | string> = { area: area === "sdr" ? "Operador" : "Vendedor" };
+  for (const [k, v] of Object.entries(meta ?? {}).slice(0, 12)) if (/^[\w]{1,24}$/.test(k) && (typeof v === "number" || typeof v === "string")) clean[k] = typeof v === "string" ? v.slice(0, 80) : v;
+  await logAudit(db, { userId: me.id, leadId: Number.isInteger(leadId) ? leadId : null, entity: "session", action: BURN_TEXT[event], field: "Dial Burner", meta: clean });
+}

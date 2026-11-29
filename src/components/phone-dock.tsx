@@ -18,6 +18,7 @@ import { dueFromDays, toLocalInput } from "@/config/tasks";
 import { CHANNELS, outcomeLabel } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { chatproUrl, fmtPhone } from "@/lib/format";
+import { logClaimAction } from "@/modules/vocall/actions";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
 import { lookupPhoneAction, type PhoneLead } from "@/modules/vocall/lookup";
@@ -260,7 +261,7 @@ export function PhoneDock() {
   const [res, setRes] = useState<{ since: number; key: string } | null>(null);
   const chosen = call && res?.since === call.since ? res.key : null;
   const durationSec = call?.endedAt ? Math.max(0, Math.round((call.endedAt - call.since) / 1000)) : null;
-  const pickRes = async (key: string) => {
+  const pickRes = async (key: string, origin: string | null = null) => {
     if (!call) return;
     setRes({ since: call.since, key });
     patchRecent(callDigits, { outcome: key, dur: durationSec ?? undefined });
@@ -269,7 +270,7 @@ export function PhoneDock() {
     let id = open?.id ?? null;
     if (id == null) { const t = await startTouchAction({ leadId: lead.id, channel: "call", target: callDigits, personId: null }).catch(() => ({ ok: false as const })); if (!t.ok || !("id" in t)) { toast("bad", "Não consegui registrar o resultado."); return; } id = t.id; }
     const info = call.info;
-    const r = await resolveTouchAction({ id, outcome: key, personId: null, note: null, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
+    const r = await resolveTouchAction({ id, outcome: key, personId: null, note: origin, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
     if (r.ok) { announceDone({ id, leadId: lead.id, channel: "call", target: callDigits, outcome: key }); settleTouch(id, false); toast("ok", "Resultado registrado."); } else toast("bad", "Não consegui registrar o resultado.");
   };
   const newCall = async () => {
@@ -283,7 +284,7 @@ export function PhoneDock() {
   /** Caixa postal em um clique: registra o resultado, manda "qualificar: Caixa postal" à central (libera o ramal) e fecha a ligação, sem abrir a EOX. */
   const caixaPostal = async () => {
     if (releasing || !call) return;
-    const saved = pickRes("caixa_postal");
+    const saved = pickRes("caixa_postal", "Botão Caixa postal");
     await newCall();
     await saved;
   };
@@ -291,7 +292,7 @@ export function PhoneDock() {
   const claimNow = async () => {
     if (claiming) return;
     setClaiming(true);
-    try { const ok = await vocall.claim(); toast(ok ? "ok" : "warn", ok ? "Ramal assumido por aqui." : "Não consegui entrar no VocallAgent. Feche as janelas da EOX e tente de novo."); } finally { setClaiming(false); }
+    try { const ok = await vocall.claim(); void logClaimAction(ok).catch(() => null); toast(ok ? "ok" : "warn", ok ? "Ramal assumido por aqui." : "Não consegui entrar no VocallAgent. Feche as janelas da EOX e tente de novo."); } finally { setClaiming(false); }
   };
   // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
   // no Dial Burner o discador mora dentro da própria tela: este botão flutuante some e não libera nada sozinho
