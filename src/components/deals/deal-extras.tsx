@@ -70,7 +70,7 @@ function ClientData({ deal, people }: { deal: DealRow; people: DealPerson[] }) {
           {people.map((p) => (
             <li key={p.id} className="rounded-xl border border-line bg-sunk/40 p-3 text-sm">
               <p className="flex items-center gap-1.5 font-semibold"><UserRound size={14} className="text-accent" aria-hidden /> {p.name}</p>
-              {(p.roleTitle || p.extension) && <p className="text-xs text-muted">{[p.roleTitle, p.extension && `ramal ${p.extension}`].filter(Boolean).join(" · ")}</p>}
+              {p.roleTitle && <p className="text-xs text-muted">{[p.roleTitle].filter(Boolean).join(" · ")}</p>}
               {p.phones.map((t) => <p key={t} className="figure flex items-center gap-1.5"><Phone size={12} className="text-muted" aria-hidden /><a href={`tel:+55${t}`} className="hover:text-accent">{fmtPhone(t)}</a></p>)}
               {p.emails.map((m) => <p key={m} className="flex items-center gap-1.5 truncate"><Mail size={12} className="text-muted" aria-hidden /><a href={`mailto:${m}`} className="truncate hover:text-accent">{m}</a></p>)}
               {p.notes && <p className="mt-1 text-xs text-muted">{p.notes}</p>}

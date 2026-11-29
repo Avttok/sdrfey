@@ -7,7 +7,7 @@ import { hasSellerPart } from "@/config/roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { notify } from "@/modules/notifications/notify";
-import { db, leadPeople, leads, visits } from "@/db";
+import { db, leadChannels, leadPeople, leads, visits } from "@/db";
 import { diffToAudit, logAudit } from "@/modules/audit/log";
 import { requirePerm, requireUser } from "@/modules/auth/guard";
 import { leadEditor } from "./access";
@@ -49,6 +49,19 @@ export async function addPersonAction(id: number, input: { name: string; roleTit
   await logAudit(db, { userId: me.id, leadId: id, entity: "lead", action: "adicionou pessoa", field: "Pessoas", newValue: name });
   revalidatePath(`/leads/${id}`);
   return { ok: true, message: "Pessoa adicionada." };
+}
+/** Liga um telefone/e-mail a uma pessoa do lead (ou solta, com personId nulo). */
+export async function setChannelPersonAction(id: number, channelId: number, personId: number | null): Promise<ActionResult> {
+  const me = await leadEditor(id);
+  if (!me) return fail("Sem permissão para editar este lead.");
+  if (personId != null) {
+    const [p] = await db.select({ id: leadPeople.id }).from(leadPeople).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, id)));
+    if (!p) return fail("Pessoa não encontrada.");
+  }
+  await db.update(leadChannels).set({ personId }).where(and(eq(leadChannels.id, channelId), eq(leadChannels.leadId, id)));
+  await logAudit(db, { userId: me.id, leadId: id, entity: "lead", action: "ligou contato a uma pessoa", field: "Contatos", newValue: personId == null ? "ninguém" : String(personId) });
+  revalidatePath(`/leads/${id}`);
+  return { ok: true };
 }
 export async function setPersonStatusAction(id: number, personId: number, status: "ativo" | "saiu" | "invalido"): Promise<ActionResult> {
   const me = await leadEditor(id);

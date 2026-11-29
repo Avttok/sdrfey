@@ -136,7 +136,7 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
             );
           })}
           <div><p className="mb-1.5 text-sm font-semibold">Neste sistema</p>
-            {lead.people.length ? lead.people.map((p) => <p key={p.id}>{p.name}{p.roleTitle ? ` · ${p.roleTitle}` : ""}{p.extension ? ` · ramal ${p.extension}` : ""}</p>) : <p className="text-muted">Nenhuma pessoa cadastrada.</p>}
+            {lead.people.length ? lead.people.map((p) => <p key={p.id}>{p.name}{p.roleTitle ? ` · ${p.roleTitle}` : ""}</p>) : <p className="text-muted">Nenhuma pessoa cadastrada.</p>}
             {lead.visits.map((v) => <p key={v.at}>Visita {v.code} · {fmtDate(v.at)}{v.canceled ? " (cancelada)" : ""}</p>)}
             {lead.legacyVisit && <p>Visita na planilha antiga: {lead.legacyVisit}</p>}
           </div>

@@ -13,6 +13,7 @@ import { FlashTag, TagDeck } from "@/components/attend-final";
 import { useState } from "react";
 import { ConfirmDialog, useConfirm } from "@/components/confirm-dialog";
 import { AttendButton } from "@/components/attend-button";
+import { LeadContacts } from "@/components/lead-contacts";
 import { LeadInfoPanel } from "@/components/lead-info-panel";
 import { TagChip } from "@/components/tag-chip";
 import { useToast } from "@/components/toast";
@@ -99,28 +100,7 @@ export function LeadEditor({ tagCounts, touchCounts, adminDelete, kpis, records,
 
       <SectionCard icon={Phone} title="Contatos feitos"><TouchTimeline rows={lead.touches.rows} /></SectionCard>
 
-      <SectionCard icon={Phone} title="Contatos">
-        <ul className="space-y-1.5">
-          {lead.channels.map((c) => (
-            <li key={c.id} className={`flex items-center gap-2 rounded-lg bg-sunk px-3 py-2 text-sm ${c.wrong ? "line-through opacity-60" : ""}`}>
-              <span className="flex-1 break-all">{c.kind === "phone" ? fmtPhone(c.value) : c.value} <span className="text-xs text-muted">{c.origin !== "import" ? c.origin : ""}</span><br />{lead.touches.stats.filter((x) => x.target === (c.kind === "phone" ? c.value.replace(/\D/g, "") : c.value.toLowerCase()) && (c.kind === "email") === (x.channel === "email")).map((x) => <span key={x.channel} className="mr-2"><StatLine stat={x} /></span>)}</span>
-              <button type="button" aria-label="Copiar" onClick={() => copy(c.value)}><Copy size={15} /></button>
-              {canEdit && <><button type="button" aria-label="Marcar como errado" onClick={() => run(() => markWrongAction(lead.id, c.id, !c.wrong))}><Ban size={15} /></button>
-              <button type="button" aria-label="Remover" onClick={() => ask({ title: "Remover este contato?", body: `${c.kind === "phone" ? fmtPhone(c.value) : c.value} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, c.id), "Contato removido.") })}><Trash2 size={15} /></button></>}
-            </li>
-          ))}
-          {lead.channels.length === 0 && <li className="text-sm text-muted">Nenhum contato.</li>}
-        </ul>
-        {canEdit && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = newCh.trim(); if (v) run(() => addChannelAction(lead.id, v.includes("@") ? "email" : "phone", v), undefined, () => setNewCh("")); }}><input className={inputCls} placeholder="Novo telefone ou e-mail" value={newCh} onChange={(e) => setNewCh(e.target.value)} /><button type="submit" className={btnGhost} disabled={pending}><Plus size={15} aria-hidden /> Adicionar</button></form>}
-      </SectionCard>
-
-      <SectionCard icon={Users} title="Pessoas">
-        <ul className="space-y-1.5">
-          {lead.people.map((x) => <li key={x.id} className="flex items-center gap-2 rounded-lg bg-sunk px-3 py-2 text-sm"><span className="flex-1">{x.name}{x.roleTitle ? ` · ${x.roleTitle}` : ""}{x.extension ? ` · ramal ${x.extension}` : ""}{x.status !== "ativo" && <span className="ml-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-semibold">{x.status === "saiu" ? "Não trabalha mais lá" : "Contato inválido"}</span>}</span>{canEdit && <select aria-label={`Situação de ${x.name}`} className="rounded-lg border border-line bg-surface px-2 py-1 text-xs" value={x.status} onChange={(e) => run(() => setPersonStatusAction(lead.id, x.id, e.target.value as "ativo" | "saiu" | "invalido"))}><option value="ativo">Ativo</option><option value="saiu">Não trabalha mais lá</option><option value="invalido">Número/e-mail inválido</option></select>}{canEdit && <button type="button" aria-label="Remover pessoa" onClick={() => ask({ title: "Remover esta pessoa?", body: `${x.name} será removida dos contatos deste lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removePersonAction(lead.id, x.id)) })}><Trash2 size={15} /></button>}</li>)}
-          {lead.people.length === 0 && <li className="text-sm text-muted">Nenhuma pessoa cadastrada.</li>}
-        </ul>
-        {canEdit && <form className="grid gap-2 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); run(() => addPersonAction(lead.id, { name: p.name, roleTitle: p.roleTitle || null, extension: p.extension || null }), undefined, () => setP({ name: "", roleTitle: "", extension: "" })); }}><input className={inputCls} placeholder="Nome" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /><input className={inputCls} placeholder="Cargo" value={p.roleTitle} onChange={(e) => setP({ ...p, roleTitle: e.target.value })} /><input className={inputCls} placeholder="Ramal" value={p.extension} onChange={(e) => setP({ ...p, extension: e.target.value })} /><button type="submit" className={btnGhost} disabled={pending}><Plus size={15} aria-hidden /> Adicionar</button></form>}
-      </SectionCard>
+      <SectionCard icon={Users} title="Contatos e pessoas"><LeadContacts lead={lead} canEdit={canEdit} /></SectionCard>
       {!sellerView && <SectionCard icon={CalendarCheck} title={`Visitas${lead.visits.length ? ` (${lead.visits.length})` : ""}`}>
         <ul className="space-y-2">
           {lead.visits.map((v) => <VisitRow key={v.id} leadId={lead.id} v={v} canManage={canEdit || v.byUserId === meId} onDelete={() => setDelVisit(v.id)} />)}
