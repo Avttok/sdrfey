@@ -589,12 +589,12 @@ html[data-lite] .card-surface { background-color: color-mix(in srgb, var(--panel
 body[data-phone-open] aside[aria-label^="Consulta contínua"] { opacity: 0; pointer-events: none; transition: opacity .15s; }
 
 /* Dial Burner: tela inicial */
-@keyframes burn-ember { 0% { transform: translate3d(0,0,0) scale(1); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate3d(var(--dx,0), -108vh, 0) scale(.3); opacity: 0; } }
+@keyframes burn-ember { 0% { transform: translate3d(0,0,0) scale(1); opacity: 0; } 10% { opacity: .5; } 100% { transform: translate3d(var(--dx,0), -108vh, 0) scale(.3); opacity: 0; } }
 @keyframes burn-ripple { 0% { transform: scale(.5); opacity: .55; } 100% { transform: scale(2.2); opacity: 0; } }
 @keyframes burn-orbit { to { transform: rotate(360deg); } }
 @keyframes burn-flame { 0%,100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.09) rotate(3deg); } }
 @keyframes burn-glow { 0%,100% { opacity: .5; transform: scale(1); } 50% { opacity: .95; transform: scale(1.08); } }
-.burn-ember { position: absolute; bottom: -20px; border-radius: 9999px; background: radial-gradient(circle, #fff 0%, var(--ec) 50%, transparent 75%); box-shadow: 0 0 14px 3px var(--ec); animation: burn-ember var(--dur) linear infinite; animation-delay: var(--del); }
+.burn-ember { position: absolute; bottom: -20px; border-radius: 9999px; background: radial-gradient(circle, color-mix(in srgb, var(--ec) 60%, #fff) 0%, var(--ec) 40%, transparent 72%); box-shadow: 0 0 7px 1px color-mix(in srgb, var(--ec) 55%, transparent); filter: blur(.5px); animation: burn-ember var(--dur) linear infinite; animation-delay: var(--del); }
 .burn-ripple { animation: burn-ripple 3.8s ease-out infinite; animation-delay: var(--d, 0s); }
 .burn-orbit { animation: burn-orbit var(--t, 30s) linear infinite; }
 .burn-orbit > * > * { animation: burn-orbit var(--t, 30s) linear infinite reverse; }
@@ -609,3 +609,9 @@ body[data-phone-open] aside[aria-label^="Consulta contínua"] { opacity: 0; poin
 .burn-f1 { --ft: 1.5s; } .burn-f2 { --ft: 1.1s; --fd: -.4s; } .burn-f3 { --ft: .8s; --fd: -.2s; } .burn-f4 { --ft: .9s; --fd: -.6s; } .burn-f5 { --ft: 1s; --fd: -.1s; }
 .burn-fire { animation: burn-glow 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .burn-f, .burn-fire { animation: none; } }
+
+@keyframes burn-spark { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+.burn-spark { animation: burn-spark 2s ease-out infinite; animation-delay: var(--d, 0s); opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .burn-spark { animation: none; opacity: .8; } }
+
+html[data-burn-hero] [data-bottom-fade] { display: none; }

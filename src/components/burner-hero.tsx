@@ -4,23 +4,26 @@ import { useEffect, useState } from "react";
 import { Headset, HelpCircle, X, Info, Phone, PhoneCall, PhoneIncoming, Shuffle, Voicemail, Zap } from "lucide-react";
 import type { BurnTally } from "@/lib/burn-handoff";
 
+/** Cor translúcida a partir de qualquer cor CSS (inclusive var(--accent)). */
+const mix = (col: string, pct: number) => `color-mix(in srgb, ${col} ${pct}%, transparent)`;
 /** Número "aleatório" estável (sem Math.random: servidor e navegador geram o mesmo). */
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-/** Fogo animado de verdade: três línguas de chama sobrepostas, cada uma tremulando no seu ritmo, com brilho e fagulhas. */
+/** Fogo animado (10 × 10): gota larga com língua interna clara, tremulando, e faíscas subindo. */
 function Fire({ a, b, c }: { a: string; b: string; c: string }) {
-  const tongue = "M50 4 C60 30 88 46 88 84 C88 110 72 128 50 128 C28 128 12 110 12 84 C12 62 25 52 31 36 C34 47 40 52 45 52 C40 34 44 16 50 4 Z";
   return (
-    <svg viewBox="0 0 100 132" className="burn-fire h-full w-full" aria-hidden style={{ filter: `drop-shadow(0 0 22px ${a}) drop-shadow(0 0 60px ${b}aa)` }}>
+    <svg viewBox="0 0 100 100" className="burn-fire h-full w-full overflow-visible" aria-hidden style={{ filter: `drop-shadow(0 0 18px ${a}) drop-shadow(0 0 46px ${mix(b, 66)})` }}>
       <defs>
-        <linearGradient id="bf1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={b} /><stop offset=".55" stopColor={a} /><stop offset="1" stopColor={c} /></linearGradient>
-        <linearGradient id="bf2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={a} /><stop offset=".6" stopColor={c} /><stop offset="1" stopColor="#fff7d6" /></linearGradient>
-        <linearGradient id="bf3" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor={c} /><stop offset="1" stopColor="#fff" /></linearGradient>
+        <linearGradient id="bf1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style={{ stopColor: b }} /><stop offset=".55" style={{ stopColor: a }} /><stop offset="1" style={{ stopColor: c }} /></linearGradient>
+        <linearGradient id="bf2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style={{ stopColor: a }} /><stop offset="1" style={{ stopColor: "#fff2b8" }} /></linearGradient>
       </defs>
-      <path className="burn-f burn-f1" d={tongue} fill="url(#bf1)" />
-      <path className="burn-f burn-f2" d={tongue} fill="url(#bf2)" transform="translate(15 34) scale(.7)" />
-      <path className="burn-f burn-f3" d={tongue} fill="url(#bf3)" transform="translate(30 66) scale(.4)" />
-      <path className="burn-f burn-f4" d="M20 70 C22 58 28 52 30 44 C34 56 38 62 34 76 C30 82 22 80 20 70 Z" fill={a} opacity=".85" />
-      <path className="burn-f burn-f5" d="M80 72 C78 60 72 54 70 46 C66 58 62 64 66 78 C70 84 78 82 80 72 Z" fill={b} opacity=".85" />
+      <g transform="translate(50 0) scale(1.22 1) translate(-40 0)">
+        <path className="burn-f burn-f1" d="M40 4C46 24 70 38 70 66C70 86 56 96 40 96C24 96 10 86 10 66C10 50 20 42 26 30C29 38 33 41 36 41C32 28 34 14 40 4Z" fill="url(#bf1)" />
+        <path className="burn-f burn-f2" d="M40 46C45 58 56 62 56 76C56 86 49 92 40 92C31 92 24 86 24 76C24 64 34 60 40 46Z" fill="url(#bf2)" />
+      </g>
+      <circle className="burn-spark" cx="30" cy="22" r="2.4" style={{ fill: c }} />
+      <circle className="burn-spark" cx="70" cy="18" r="2" style={{ "--d": "-.7s", fill: a } as React.CSSProperties} />
+      <circle className="burn-spark" cx="50" cy="10" r="1.8" style={{ "--d": "-1.3s", fill: c } as React.CSSProperties} />
+      <circle className="burn-spark" cx="82" cy="34" r="1.6" style={{ "--d": "-1.8s", fill: b } as React.CSSProperties} />
     </svg>
   );
 }
@@ -33,14 +36,17 @@ const ORBIT = [Phone, PhoneCall, Voicemail, Headset, PhoneIncoming, Zap] as cons
  */
 export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen }: { area: "sdr" | "vendas"; auto: boolean; onAuto: (v: boolean) => void; onStart: () => void; last?: BurnTally | null; running?: boolean; onOpen?: () => void }) {
   const warm = area === "sdr";
-  const c = warm ? { a: "#f97316", b: "#f43f5e", c: "#fbbf24", bg: "linear-gradient(160deg,#150704 0%,#3a0f0a 55%,#7a2a0c 120%)", fade: "#2a0d07" } : { a: "#10b981", b: "#14b8a6", c: "#a3e635", bg: "linear-gradient(160deg,#03130e 0%,#07302a 55%,#0b5c3c 120%)", fade: "#06241c" };
+  /* Sempre as cores do tema da pessoa (--accent / --accent-2), em qualquer área. */
+  const dark = "color-mix(in srgb, var(--accent) 12%, #05060a)";
+  const c = { a: "var(--accent)", b: "var(--accent-2, var(--accent))", c: "color-mix(in srgb, var(--accent) 55%, #fff)", bg: `linear-gradient(160deg, color-mix(in srgb, var(--accent) 6%, #05060a) 0%, ${dark} 55%, color-mix(in srgb, var(--accent) 38%, #05060a) 120%)`, fade: dark };
   const [help, setHelp] = useState(false);
-  useEffect(() => { const r = document.documentElement; r.style.setProperty("--fade", c.fade); return () => { r.style.removeProperty("--fade"); }; }, [c.fade]);
-  const embers = Array.from({ length: 64 }, (_, i) => ({ left: `${rnd(i, 1) * 100}%`, size: 6 + rnd(i, 2) * 14, dur: `${7 + rnd(i, 3) * 8}s`, del: `${-rnd(i, 4) * 12}s`, dx: `${(rnd(i, 5) - 0.5) * 12}rem`, col: [c.a, c.b, c.c][i % 3] }));
+  useEffect(() => { const r = document.documentElement; r.style.setProperty("--fade", c.fade); r.dataset.burnHero = "1"; return () => { r.style.removeProperty("--fade"); delete r.dataset.burnHero; }; }, [c.fade]);
+  const embers = Array.from({ length: 64 }, (_, i) => ({ left: `${rnd(i, 1) * 100}%`, size: 4 + rnd(i, 2) * 8, dur: `${7 + rnd(i, 3) * 8}s`, del: `${-rnd(i, 4) * 12}s`, dx: `${(rnd(i, 5) - 0.5) * 12}rem`, col: [c.a, c.b, c.c][i % 3] }));
   return (
     <>
-      <div aria-hidden className="spawn-fade pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ background: c.bg }}>
-        <div className="burn-glow absolute -bottom-48 left-1/2 size-[56rem] -translate-x-1/2 rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${c.a}bb, ${c.b}55 45%, transparent 70%)` }} />
+      <div aria-hidden className="spawn-fade pointer-events-none fixed inset-x-0 top-0 -bottom-48 z-[1] overflow-hidden" style={{ background: c.bg }}>
+        <div className="absolute inset-x-0 bottom-48 h-40" style={{ background: `linear-gradient(to top, ${c.fade}, transparent)` }} />
+        <div className="burn-glow absolute -bottom-48 left-1/2 size-[56rem] -translate-x-1/2 rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${mix(c.a, 73)}, ${mix(c.b, 33)} 45%, transparent 70%)` }} />
         {embers.map((e, i) => <span key={i} className="burn-ember" style={{ left: e.left, width: e.size, height: e.size, "--dur": e.dur, "--del": e.del, "--dx": e.dx, "--ec": e.col } as React.CSSProperties} />)}
       </div>
 
@@ -59,7 +65,7 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
             ))}
           </ol>
           <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[.06] px-3 py-2.5 text-sm">
-            <input type="checkbox" className="size-4 accent-orange-500" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
+            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
             <span><b>Ligar sozinho</b> <span className="text-white/60">· sem apertar Ligar a cada número</span></span>
           </label>
           {last && last.calls > 0 && <p className="text-xs text-white/70">Última rodada: <b className="text-white">{last.calls}</b> ligações · <b className="text-white">{last.bites}</b> atendida(s)</p>}
@@ -77,18 +83,18 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
         </div>
 
         <div className="sh-rise relative grid size-72 place-items-center" style={{ "--d": ".2s" } as React.CSSProperties}>
-          {[0, 1.2, 2.4].map((d) => <span key={d} aria-hidden className="burn-ripple absolute size-40 rounded-full border-2" style={{ borderColor: `${c.a}99`, "--d": `${d}s` } as React.CSSProperties} />)}
+          {[0, 1.2, 2.4].map((d) => <span key={d} aria-hidden className="burn-ripple absolute size-40 rounded-full border-2" style={{ borderColor: mix(c.a, 60), "--d": `${d}s` } as React.CSSProperties} />)}
           <div aria-hidden className="burn-orbit absolute inset-0" style={{ "--t": "34s" } as React.CSSProperties}>
             {ORBIT.map((I, i) => { const ang = (i / ORBIT.length) * 360; return (
               <span key={i} className="absolute left-1/2 top-1/2 -ml-5 -mt-5 size-10" style={{ transform: `rotate(${ang}deg) translateY(-7.4rem) rotate(${-ang}deg)` }}><span className="grid size-10 place-items-center rounded-xl border border-white/15 bg-white/10 text-white/85 backdrop-blur"><I size={17} /></span></span>
             ); })}
           </div>
-          <button type="button" onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid h-40 w-32 place-items-center">
+          <button type="button" onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid size-44 place-items-center">
             <Fire a={c.a} b={c.b} c={c.c} />
           </button>
         </div>
 
-        <p className="sh-rise text-sm font-bold uppercase tracking-[.3em]" style={{ "--d": ".35s", color: c.c } as React.CSSProperties}>{running ? "Rodada em andamento" : "Toque para disparar"}</p>
+        {running && <p className="sh-rise text-sm font-bold uppercase tracking-[.3em]" style={{ color: c.c }}>Rodada em andamento</p>}
       </div>
     </>
   );

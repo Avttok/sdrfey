@@ -15,5 +15,5 @@ export function BottomFade() {
     return () => { v.removeEventListener("resize", f); v.removeEventListener("scroll", f); window.removeEventListener("resize", f); };
   }, []);
   /* O degradê desce 200px além da borda da tela (parte de baixo sólida): se a barra do navegador ou a troca de aba mexer na altura, nunca aparece o corte entre o fim do degradê e o fim da página. */
-  return <div aria-hidden className="pointer-events-none fixed inset-x-0 z-30" style={{ bottom: inset - EXTRA, height: EXTRA + 96, background: `linear-gradient(to top, color-mix(in srgb, var(--fade, var(--bg)) 90%, transparent) ${EXTRA}px, color-mix(in srgb, var(--fade, var(--bg)) 60%, transparent) ${EXTRA + 40}px, transparent)` }} />;
+  return <div aria-hidden data-bottom-fade className="pointer-events-none fixed inset-x-0 z-30" style={{ bottom: inset - EXTRA, height: EXTRA + 96, background: `linear-gradient(to top, color-mix(in srgb, var(--fade, var(--bg)) 90%, transparent) ${EXTRA}px, color-mix(in srgb, var(--fade, var(--bg)) 60%, transparent) ${EXTRA + 40}px, transparent)` }} />;
 }

@@ -236,7 +236,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     return (
       <div className="embed-hide fixed bottom-5 left-1/2 z-[63] w-[min(96vw,46rem)] -translate-x-1/2 lg:left-[calc(50%+3rem)] rounded-2xl border border-orange-400/40 bg-gradient-to-br from-[#2a0f08]/95 to-[#4a1a0c]/95 p-3 text-white shadow-2xl backdrop-blur" role="region" aria-label="Dial Burner em andamento">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 shadow-md"><Flame size={20} aria-hidden />{dialing && <span aria-hidden className="absolute inset-0 animate-ping rounded-xl bg-orange-400/30" />}</span>
+          <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-grad text-[color:var(--on-accent,#fff)] shadow-md"><Flame size={20} aria-hidden />{dialing && <span aria-hidden className="absolute inset-0 animate-ping rounded-xl bg-accent/30" />}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold leading-tight">{phase === "loading" ? "Sorteando o próximo lead…" : phase === "empty" ? "Fim dos leads por agora" : phase === "error" ? msg || "Opa" : name}</p>
             <p className="truncate text-xs text-white/70">{phase === "wait" ? waitMsg : lead && phone ? `${fmtPhone(phone.value)} · número ${pi + 1} de ${lead.phones.length}${dialing ? (call?.answered ? " · atendida!" : " · chamando") : ""}` : "Dial Burner"} · {tally.calls} lig. · {tally.bites} atend.</p>
@@ -259,14 +259,14 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     );
   }
   const answered = !!call?.answered && live;
-  const hex = area !== "vendas" ? "from-orange-500 to-rose-600" : "from-emerald-500 to-teal-600";
+  const hex = "";
   const btn = "flex min-h-14 items-center justify-center gap-2 rounded-2xl text-base font-bold transition active:scale-[0.97] disabled:opacity-50";
   const kbd = "rounded bg-black/10 px-1.5 text-xs";
   return (
     <Portal>
       <div className="fixed inset-0 z-[60] flex flex-col bg-bg text-ink">
         <header className="flex items-center gap-3 border-b border-line px-5 py-3">
-          <span className={`grid size-10 place-items-center rounded-xl bg-gradient-to-br ${hex} text-white shadow-md`}><Flame size={20} aria-hidden /></span>
+          <span className={`grid size-10 place-items-center rounded-xl bg-grad text-[color:var(--on-accent,#fff)] shadow-md${hex}`}><Flame size={20} aria-hidden /></span>
           <div className="min-w-0 flex-1"><p className="display text-lg leading-tight">Dial Burner · {area === "vendas" ? "Vendedor" : "Operador"}</p><p className="text-xs text-muted">{tally.leads} lead(s) · {tally.calls} ligações · {tally.bites} atendida(s)</p></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Ligar sozinho</label>
           <button type="button" onClick={() => setExpanded(false)} className={btnGhost} title="Continua ligando em segundo plano"><Minimize2 size={16} aria-hidden /> Minimizar</button>
