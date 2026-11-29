@@ -1,4 +1,4 @@
-import { Headset, BarChart3, Puzzle, Merge, Brain, Activity, BookA, Archive, Megaphone, Coins, Clock, DatabaseZap, Plug, Download, Eraser, ScrollText, Truck, Handshake, KeyRound, PhoneCall, Link2, Mail, PanelTop, Settings2, Tags, Upload, Users, FlaskConical, MessagesSquare, type LucideIcon } from "lucide-react";
+import { Headset, BarChart3, Puzzle, Merge, Brain, Activity, BookA, Archive, Megaphone, Coins, Clock, DatabaseZap, Plug, Download, Eraser, ScrollText, Truck, Handshake, KeyRound, PhoneCall, Link2, Mail, PanelTop, Settings2, Tags, Upload, Users, FlaskConical, MessagesSquare, FileClock, type LucideIcon } from "lucide-react";
 
 export type AdminItem = { href: string; label: string; hint: string; icon: LucideIcon };
 export type AdminSection = { id: string; title: string; hue: string; items: AdminItem[] };
@@ -42,5 +42,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     { href: "/admin/banco", label: "Saúde do sistema", hint: "Banco, conexões e números", icon: Activity },
     { href: "/admin/modo-teste", label: "Modo teste", hint: "Leads de teste para treinar sem sujar os números", icon: FlaskConical },
     { href: "/admin/ao-vivo", label: "Ao vivo", hint: "Quem está online", icon: Clock },
+    { href: "/registro", label: "Registro de alterações", hint: "Quem mudou o quê, e quando", icon: FileClock },
   ] },
 ];

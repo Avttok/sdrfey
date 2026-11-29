@@ -263,7 +263,7 @@ body.dragging, body.dragging * { user-select: none !important; cursor: grabbing 
 /* Shuffler: tela inicial */
 @keyframes sh-rise { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes sh-ring { from { stroke-dashoffset: var(--c); } to { stroke-dashoffset: var(--to); } }
-@keyframes sh-float { 0%,100% { transform: translateX(var(--x,0)) translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateX(var(--x,0)) translateY(-8px) rotate(calc(var(--r,0deg) + 3deg)); } }
+@keyframes sh-float { 0%,100% { transform: translateX(var(--x,0)) translateY(0) rotate(var(--r,0deg)) scale(var(--s,1)); } 50% { transform: translateX(var(--x,0)) translateY(-8px) rotate(calc(var(--r,0deg) + 3deg)) scale(var(--s,1)); } }
 @keyframes sh-shine { 0% { transform: translateX(-120%) skewX(-20deg); } 60%,100% { transform: translateX(260%) skewX(-20deg); } }
 @keyframes sh-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
 .sh-rise { animation: sh-rise .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }

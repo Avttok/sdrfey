@@ -53,7 +53,7 @@ export function TeamWorkspace({ mode, people, matrixUsers, roles, myId }: { /** 
       </aside>
 
       <div className="min-w-0 space-y-4">
-        {mode === "people" && (sel ? <ul><UserCard key={sel.id} u={sel} isMe={sel.id === myId} /></ul> : <p className={`${panelCls} p-4 text-sm text-muted`}>Escolha uma pessoa na lista.</p>)}
+        {mode === "people" && (sel ? <UserCard key={sel.id} u={sel} isMe={sel.id === myId} /> : <p className={`${panelCls} p-4 text-sm text-muted`}>Escolha uma pessoa na lista.</p>)}
         {mode === "access" && (
           <>
             <div className={`${panelCls} grid gap-3 p-4 text-sm sm:grid-cols-2`}>
