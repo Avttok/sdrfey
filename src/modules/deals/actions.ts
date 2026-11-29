@@ -17,7 +17,7 @@ import { leftPortfolio } from "./portfolio";
 import { setLeadTags } from "@/modules/tags/apply";
 import type { QuoteItem } from "@/modules/quotes/parse";
 import { db } from "@/db";
-import { parseMoneyToCents, STAGE_META } from "@/config/deals";
+import { LOST_OTHER, LOST_REASONS, parseMoneyToCents, STAGE_META } from "@/config/deals";
 import { logAudit, type AuditEntry } from "@/modules/audit/log";
 import { requirePerm, type CurrentUser } from "@/modules/auth/guard";
 import { loadDeal } from "./access";
@@ -100,7 +100,7 @@ export async function setStageAction(id: number, stage: DealStage): Promise<Acti
  * Encerra a negociação. Faturar com uma cotação existente (`quoteId`) marca essa cotação como "faturado" e leva os dados dela
  * (número, data, valores, condição, frete) para a venda; perder marca as cotações em aberto como "perdido".
  */
-export async function closeDealAction(id: number, input: { won: boolean; quoteId?: number | null; value?: string; reason?: string; closedOn?: string | null; data?: DealDataInput }): Promise<ActionResult> {
+export async function closeDealAction(id: number, input: { won: boolean; quoteId?: number | null; value?: string; /** Perda: motivo da lista (LOST_REASONS) ou "Outro motivo" */ lostKey?: string; /** Perda: observação (obrigatória em "Outro motivo") */ reason?: string; closedOn?: string | null; data?: DealDataInput }): Promise<ActionResult> {
   const r = await load(id);
   if ("error" in r) return fail(r.error);
   const { me, deal } = r;
@@ -114,8 +114,16 @@ export async function closeDealAction(id: number, input: { won: boolean; quoteId
   if (input.won) {
     if (input.value?.trim()) { cents = parseMoneyToCents(input.value); if (cents === null) return fail("Valor faturado inválido."); }
     if (!cents) return fail("Informe o valor faturado.");
-  } else if (!input.reason?.trim()) return fail("Conte o motivo da perda.");
-  const reason = input.reason?.trim().slice(0, 500) || null;
+  }
+  let reason: string | null = null;
+  if (!input.won) {
+    const key = input.lostKey?.trim() ?? "";
+    const note = input.reason?.trim().slice(0, 450) ?? "";
+    if (!key) return fail("Escolha o motivo da perda.");
+    if (key !== LOST_OTHER && !LOST_REASONS.some((r) => r.label === key)) return fail("Motivo da perda inválido.");
+    if (key === LOST_OTHER && !note) return fail("Conte o que aconteceu em “Outro motivo”.");
+    reason = note ? `${key} — ${note}` : key;
+  }
   const extra = input.won ? dataPatch({ ...input.data, quoteValue: undefined, closedValue: undefined, closedOn: undefined }) : { patch: {} };
   if (extra.error) return fail(extra.error);
   const now = new Date();

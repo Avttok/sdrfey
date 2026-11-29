@@ -2,7 +2,7 @@ import type { DealStage } from "@/db/schema";
 import type { DealAlertKind } from "@/modules/deals/queries";
 import type { DealWithExtra } from "@/modules/deals/extras";
 
-export type Scope = "todas" | "minhas" | "grupo" | "avisos" | "fechadas";
+export type Scope = "todas" | "minhas" | "hoje" | "grupo" | "avisos" | "fechadas";
 export type Sort = "recentes" | "valor" | "parados" | "retorno" | "empresa" | "antigas";
 export type Tri = "" | "sim" | "nao";
 
@@ -14,7 +14,26 @@ export type DF = {
 export const NO_FILTER: DF = { q: "", scope: "todas", stages: [], seller: "", sdr: "", uf: "", city: "", alerts: [], min: "", max: "", from: "", to: "", idle: "", quote: "", script: "", visit: "", react: false, color: "", sort: "recentes" };
 
 export const SORTS: [Sort, string][] = [["recentes", "Mais recentes"], ["valor", "Maior valor"], ["parados", "Parados há mais tempo"], ["retorno", "Próximo retorno"], ["antigas", "Mais antigas"], ["empresa", "Empresa (A–Z)"]];
-export const ALERT_LABEL: Record<DealAlertKind, string> = { pool: "Sem vendedor", novo: "Ligar agora", retorno: "Retorno vencido", cobrar: "Cobrar cotação", parado: "Parado" };
+export const ALERT_LABEL: Record<DealAlertKind, string> = { pool: "Sem vendedor", novo: "Ligar agora", retorno: "Retorno vencido", tarefa: "Tarefa atrasada", cobrar: "Cobrar cotação", silencio: "Sem resposta", parado: "Parado" };
+
+/** Fim do dia de hoje em Brasília (para “vence hoje”). */
+const endOfToday = (now: number) => new Date(`${new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}T23:59:59.999-03:00`).getTime();
+/**
+ * Quanto a negociação pede atenção hoje (maior = mais urgente); null = nada para hoje.
+ * Vermelho (atrasado) vale mais que amarelo; retorno ou tarefa que vence até o fim do dia vem depois; sem próxima ação por último.
+ */
+export function urgency(d: DealWithExtra, now = Date.now()): number | null {
+  if (d.stage === "ganho" || d.stage === "perdido") return null;
+  const end = endOfToday(now);
+  let s = 0;
+  if (d.alerts.some((a) => a.tone === "danger")) s = Math.max(s, 300);
+  if (d.alerts.some((a) => a.tone === "warn")) s = Math.max(s, 200);
+  if ((d.nextActionAt && new Date(d.nextActionAt).getTime() <= end) || (d.nextTaskAt && new Date(d.nextTaskAt).getTime() <= end)) s = Math.max(s, 150);
+  if (d.noNext) s = Math.max(s, 50);
+  return s || null;
+}
+/** Mais urgente primeiro; no empate, o mais antigo sem mexer. */
+export const byUrgency = <T extends DealWithExtra>(l: T[], now = Date.now()) => [...l].sort((a, b) => (urgency(b, now) ?? 0) - (urgency(a, now) ?? 0) || new Date(lastTouch(a)).getTime() - new Date(lastTouch(b)).getTime());
 
 export const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** "1.234,56" → centavos. Vazio ou inválido = null. */
@@ -40,6 +59,7 @@ export function matches(d: DealWithExtra, f: DF, meId: number, now = Date.now())
   const needle = norm(f.q.trim()); const digits = f.q.replace(/\D/g, "");
   if (needle && !(norm(`${d.company} ${d.contactName ?? ""} ${d.x.talkedTo ?? ""} ${d.city ?? ""} ${d.sellerName ?? ""} ${d.sdrName ?? ""} ${d.quoteNumber ?? ""} ${d.orderNumber ?? ""} ${d.email ?? ""}`).includes(needle) || (digits.length >= 3 && (d.cnpj.includes(digits) || (d.phone ?? "").includes(digits))))) return false;
   if (f.scope === "minhas" && d.sellerId !== meId) return false;
+  if (f.scope === "hoje" && (d.sellerId !== meId || urgency(d, now) === null)) return false;
   if (f.scope === "grupo" && d.sellerId) return false;
   if (f.scope === "avisos" && !d.alerts.length) return false;
   if (f.stages.length && !f.stages.includes(d.stage)) return false;

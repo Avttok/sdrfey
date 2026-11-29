@@ -31,6 +31,14 @@ const GROUPS: { title: string; sub: string; icon: typeof Clock; fields: Field[] 
     { key: "deal_quote_chase_days", label: "Cobrar cotação enviada após", hint: "Sem resposta do cliente.", unit: "dias", min: 1 },
     { key: "deal_stale_days", label: "Negociação parada vira alerta", hint: "Sem nenhum andamento.", unit: "dias", min: 1 },
     { key: "deal_followup_days", label: "Retorno padrão após enviar cotação", hint: "Prazo sugerido para o próximo contato.", unit: "dias", min: 1 },
+    { key: "deal_chase_gap_days", label: "Cobrança de cotação: espaço extra a cada tentativa", hint: "1ª cobrança no prazo acima; cada nova tentativa espera esse tanto a mais (0 = sempre o mesmo prazo).", unit: "dias", min: 0 },
+    { key: "deal_chase_max", label: "Cobranças antes de sugerir pausar ou perder", hint: "Depois dessas tentativas sem resposta, o aviso muda para “sem resposta”.", unit: "cobranças", min: 1 },
+  ] },
+  { title: "Previsão de vendas", sub: "Chance de fechar por etapa, usada na previsão ponderada das Negociações", icon: LayoutDashboard, fields: [
+    { key: "deal_prob_novo", label: "Chance de fechar: Novo", hint: "Repassado, ainda sem contato.", unit: "%", min: 0 },
+    { key: "deal_prob_contato", label: "Chance de fechar: Em contato", hint: "Vendedor já falou com o cliente.", unit: "%", min: 0 },
+    { key: "deal_prob_cotacao", label: "Chance de fechar: Cotação enviada", hint: "Aguardando resposta da cotação.", unit: "%", min: 0 },
+    { key: "deal_prob_negociacao", label: "Chance de fechar: Negociando", hint: "Negociações antigas nessa etapa.", unit: "%", min: 0 },
   ] },
   { title: "Consulta de CNPJ e arquivos", sub: "Reenvio automático e limites de upload", icon: Shuffle, fields: [
     { key: "enrich_retry_hours", label: "Tentar de novo um CNPJ sem resposta", hint: "Espera antes de repetir a consulta.", unit: "horas", min: 1 },

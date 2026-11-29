@@ -14,18 +14,23 @@ import { PendingEnrich } from "@/components/deals/pending-enrich";
 import { pendingDealImports } from "@/modules/enrich/batch";
 import { withExtras } from "@/modules/deals/extras";
 import { listDeals, onePerClient } from "@/modules/deals/queries";
+import { getSettings } from "@/modules/settings/get";
+import { forecast, lostReport, sellerSummary } from "@/modules/deals/summary";
+import { LostReport, TeamSummary } from "@/components/deals/team-summary";
 
 export const metadata: Metadata = { title: "Negociações" };
 export const dynamic = "force-dynamic";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-function Ring({ value, color }: { value: number; color: string }) {
-  const v = Math.max(0, Math.min(100, value)); const r = 22; const c = 2 * Math.PI * r;
+/** Anel de saúde: verde = em dia, amarelo = a vigiar, vermelho = atrasado. */
+function Ring({ parts }: { parts: { v: number; color: string }[] }) {
+  const r = 22; const c = 2 * Math.PI * r; const total = parts.reduce((a, p) => a + p.v, 0) || 1;
+  let acc = 0;
   return (
     <svg viewBox="0 0 56 56" className="size-20 shrink-0 -rotate-90" aria-hidden>
       <circle cx="28" cy="28" r={r} fill="none" stroke="var(--sunk)" strokeWidth="6" />
-      <circle cx="28" cy="28" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} className="transition-[stroke-dasharray] duration-1000" />
+      {parts.filter((p) => p.v > 0).map((p, i) => { const len = (p.v / total) * c; const el = <circle key={i} cx="28" cy="28" r={r} fill="none" stroke={p.color} strokeWidth="6" strokeDasharray={`${Math.max(len - 1.5, 0.5)} ${c}`} strokeDashoffset={-acc} className="transition-[stroke-dasharray] duration-1000" />; acc += len; return el; })}
     </svg>
   );
 }
@@ -52,6 +57,8 @@ export default async function DealsPage() {
   const me = await requirePerm("tab.negociacoes");
   const team = !!me.permissions["deals.team"];
   const canClaim = me.roles.includes("seller") || team;
+  const cfg = await getSettings();
+  const probs = { novo: cfg.deal_prob_novo, contato: cfg.deal_prob_contato, cotacao: cfg.deal_prob_cotacao, negociacao: cfg.deal_prob_negociacao };
   const [all, waiting, terms] = await Promise.all([
     listDeals(me.id, team, { seeAll: me.roles.includes("admin") }), pendingDealImports(),
     canClaim ? db.select({ n: paymentTerms.name }).from(paymentTerms).where(eq(paymentTerms.active, true)).orderBy(asc(paymentTerms.name)) : Promise.resolve([]),
@@ -67,7 +74,13 @@ export default async function DealsPage() {
   const month = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
   const billed = deals.filter((d) => d.stage === "ganho" && (d.closedOn ?? d.closedAt ?? "").slice(0, 7) === month && (team || d.sellerId === me.id));
   const billedValue = billed.reduce((a, d) => a + (d.mainCents ?? 0), 0);
-  const healthy = open.length ? 1 - open.filter((d) => d.alerts.length).length / open.length : 1;
+  const late = open.filter((d) => d.alerts.some((a) => a.tone === "danger")).length;
+  const watch = open.filter((d) => d.alerts.length && !d.alerts.some((a) => a.tone === "danger")).length;
+  const fine = open.length - late - watch;
+  const healthy = open.length ? fine / open.length : 1;
+  const expected = forecast(open, probs);
+  const summary = team ? sellerSummary(all, probs, cfg.deal_stale_days, 90) : [];
+  const lost = team ? lostReport(all, 90) : null;
   const funnel = BOARD_COLUMNS.filter((c) => c.key !== "ganho").map((c) => { const l = open.filter((d) => c.stages.includes(d.stage)); return { key: c.key, label: STAGE_META[c.key].label, color: STAGE_META[c.key].color, n: l.length, cents: l.reduce((a, d) => a + (d.mainCents ?? 0), 0) }; });
   const opts = {
     sellers: [...new Map(deals.filter((d) => d.sellerId).map((d) => [d.sellerId!, d.sellerName ?? "?"])).entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -86,13 +99,14 @@ export default async function DealsPage() {
         <div className="aurora relative overflow-hidden rounded-3xl bg-grad p-5 text-on-accent shadow-lg lg:col-span-2">
           <span aria-hidden className="aurora-blob a" /><span aria-hidden className="aurora-blob b" />
           <div className="relative grid gap-4 sm:grid-cols-2">
-            <div><p className="text-xs font-bold uppercase tracking-widest opacity-80">Em negociação agora</p><p className="figure mt-1 text-4xl font-extrabold leading-none sm:text-5xl">{fmtBRL(openValue)}</p><p className="mt-2 text-sm opacity-90">{open.length} {open.length === 1 ? "negociação aberta" : "negociações abertas"}{team ? "" : ` · ${mine.length} suas`}</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-widest opacity-80">Em negociação agora</p><p className="figure mt-1 text-4xl font-extrabold leading-none sm:text-5xl">{fmtBRL(openValue)}</p><p className="mt-2 text-sm opacity-90">{open.length} {open.length === 1 ? "negociação aberta" : "negociações abertas"}{team ? "" : ` · ${mine.length} suas`}</p><p className="figure mt-1 text-sm font-semibold" title="Soma de cada negociação aberta × a chance de fechar da etapa (Admin → Parâmetros)">Previsão ponderada: {fmtBRL(expected)}</p></div>
             <div className="sm:border-l sm:border-white/25 sm:pl-5"><p className="text-xs font-bold uppercase tracking-widest opacity-80">Faturado neste mês</p><p className="figure mt-1 text-3xl font-extrabold leading-none sm:text-4xl">{fmtBRL(billedValue)}</p><p className="mt-2 text-sm opacity-90">{billed.length} {billed.length === 1 ? "venda faturada" : "vendas faturadas"}</p></div>
           </div>
         </div>
         <div className="card-in card-surface card-edge flex items-center gap-4 rounded-3xl p-5">
-          <div className="relative grid place-items-center"><Ring value={healthy * 100} color={healthy >= 0.8 ? "var(--ok)" : healthy >= 0.5 ? "var(--warn)" : "var(--danger)"} /><span className="figure absolute text-sm font-extrabold">{pct(healthy)}</span></div>
-          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Em dia</p><p className="mt-1 text-sm leading-snug">{attention.length ? <><b>{attention.length}</b> {attention.length === 1 ? "negociação pede" : "negociações pedem"} atenção agora.</> : "Nenhum aviso pendente. Tudo em dia."}</p></div>
+          <div className="relative grid place-items-center"><Ring parts={[{ v: fine, color: "var(--ok)" }, { v: watch, color: "var(--warn)" }, { v: late, color: "var(--danger)" }]} /><span className="figure absolute text-sm font-extrabold">{pct(healthy)}</span></div>
+          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Em dia</p>
+            {open.length === 0 ? <p className="mt-1 text-sm">Nada em aberto.</p> : <ul className="mt-1 space-y-0.5 text-sm leading-snug"><li><span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-ok" /><b className="figure">{fine}</b> em dia</li><li><span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-warn" /><b className="figure">{watch}</b> a vigiar</li><li><span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-danger" /><b className="figure">{late}</b> atrasadas</li></ul>}</div>
         </div>
       </section></PrefBlock>
 
@@ -115,7 +129,8 @@ export default async function DealsPage() {
           </ul>
         </section></PrefBlock>
       )}
-      <DealBoard deals={deals} meId={me.id} canClaim={canClaim} team={team} opts={opts} />
+      <DealBoard deals={deals} meId={me.id} canClaim={canClaim} team={team} opts={opts} staleDays={cfg.deal_stale_days} probs={probs} />
+      {team && <div className="grid gap-4 2xl:grid-cols-2"><TeamSummary lines={summary} windowDays={90} />{lost && <LostReport {...lost} windowDays={90} />}</div>}
     </div>
   );
 }

@@ -15,6 +15,6 @@ export function StageChip({ stage }: { stage: DealStage }) {
 const TONE = { danger: "bg-danger/12 text-danger", warn: "bg-warn/15 text-warn", info: "bg-accent/12 text-accent" } as const;
 
 export function AlertChip({ a }: { a: DealAlert }) {
-  const Icon = a.kind === "pool" ? UserPlus : a.kind === "cobrar" || a.kind === "parado" ? Clock : BellRing;
+  const Icon = a.kind === "pool" ? UserPlus : a.kind === "cobrar" || a.kind === "parado" || a.kind === "silencio" ? Clock : BellRing;
   return <span className={`inline-flex items-start gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold leading-tight ${TONE[a.tone]}`}><Icon size={12} aria-hidden className="mt-px shrink-0" />{a.text}</span>;
 }

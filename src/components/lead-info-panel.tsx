@@ -58,16 +58,26 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
   const ageText = fmtAge(info?.openedAt);
   const a = info?.address;
   const addressLine = a && (a.street || a.district) ? [a.street && `${a.street}${a.number ? `, ${a.number}` : ""}`, a.complement, a.district, a.cep && `CEP ${a.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")}`].filter(Boolean).join(" · ") : null;
-  /** Busca do mapa: NOME FANTASIA + RUA + N° + CIDADE + UF (o Google acerta mais assim; bairro e CEP costumam estar desatualizados). Sem número, omite o número. */
+  /** Busca do mapa: RUA + N° + CIDADE + UF (bairro e CEP costumam estar desatualizados; sem número, omite o número). O nome fantasia entra só se a pessoa pedir (“Adicionar nome na pesquisa”). */
   const noNumber = !a?.number || /^(s\s*\/?\s*n|sn|sem\s+n[uú]mero|s\.?\s*n\.?|0+|-+)$/i.test(a.number.trim());
+  const mapName = lead.tradeName ?? lead.company;
   const defaultMapQuery = a?.street
-    ? [lead.tradeName ?? lead.company, a.street, noNumber ? null : a.number, lead.city, lead.uf].filter(Boolean).join(" ")
-    : [lead.tradeName ?? lead.company, lead.city, lead.uf].filter(Boolean).join(" ");
+    ? [a.street, noNumber ? null : a.number, lead.city, lead.uf].filter(Boolean).join(" ")
+    : [lead.city, lead.uf].filter(Boolean).join(" ") || mapName;
+  const withName = (q: string) => (q.toLowerCase().includes(mapName.toLowerCase()) ? q : `${mapName} ${q}`.replace(/\s+/g, " ").trim());
   const [tryQuery, setTryQuery] = useState<string | null>(null); // teste local, ainda não salvo
   const [editMap, setEditMap] = useState(false);
   const [mapDraft, setMapDraft] = useState("");
   const [mapSet, setMapSet] = useState(false);
   const mapsQuery = tryQuery ?? lead.mapQuery ?? defaultMapQuery;
+  /** Põe o nome fantasia na busca e já atualiza o mapa; fica só para testar até a pessoa salvar. */
+  const addName = () => setTryQuery(withName(mapsQuery));
+  const saveTried = () => start(async () => {
+    const q = (tryQuery ?? "").trim();
+    const r = await setMapQueryAction(lead.id, q === defaultMapQuery ? null : q);
+    toast(r.ok ? "ok" : "warn", r.message ?? (r.ok ? "Salvo." : "Não consegui salvar."));
+    if (r.ok) { setTryQuery(null); router.refresh(); }
+  });
   const openMapEdit = () => { setMapDraft(mapsQuery); setMapSet(false); setEditMap(true); };
   const saveMap = () => {
     const q = mapDraft.replace(/\s+/g, " ").trim();
@@ -186,13 +196,14 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
           <div className="border-t border-line bg-sunk/50 p-2.5 text-xs">
             {editMap ? (
               <div className="space-y-2">
-                <label className="block"><span className="mb-1 block text-muted">Endereço usado na busca do mapa</span><input className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm" value={mapDraft} maxLength={300} onChange={(e) => setMapDraft(e.target.value)} placeholder="Nome fantasia + rua + número + cidade + UF" autoFocus /></label>
-                <p className="text-muted">Dica: nome fantasia, rua, número, cidade e estado. Bairro e CEP costumam estar errados.</p>
+                <label className="block"><span className="mb-1 block text-muted">Endereço usado na busca do mapa</span><input className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm" value={mapDraft} maxLength={300} onChange={(e) => setMapDraft(e.target.value)} placeholder="Rua + número + cidade + UF" autoFocus /></label>
+                <p className="text-muted">Dica: rua, número, cidade e estado. Bairro e CEP costumam estar errados. Se o Google não achar, tente com o nome fantasia.</p>
+                <button type="button" className={btnGhost} onClick={() => setMapDraft((d) => withName(d))}>Adicionar nome na pesquisa</button>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={mapSet} onChange={(e) => setMapSet(e.target.checked)} /> Definir este endereço para esse lead</label>
                 <div className="flex flex-wrap items-center gap-2"><button type="button" className="rounded-xl bg-grad px-3 py-1.5 font-semibold text-on-accent disabled:opacity-60" disabled={pending} onClick={saveMap}>{mapSet ? "Salvar no lead" : "Ver no mapa"}</button><button type="button" className={btnGhost} disabled={pending} onClick={() => setEditMap(false)}>Cancelar</button></div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate text-muted" title={mapsQuery}>{mapsQuery}{lead.mapQuery && !tryQuery ? " · salvo no lead" : tryQuery ? " · só para testar" : ""}</span><button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={openMapEdit}>Editar endereço</button>{(lead.mapQuery || tryQuery) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-muted hover:bg-sunk" disabled={pending} onClick={() => (lead.mapQuery ? resetMap() : setTryQuery(null))}>Voltar ao do cadastro</button>}</div>
+              <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate text-muted" title={mapsQuery}>{mapsQuery}{lead.mapQuery && !tryQuery ? " · salvo no lead" : tryQuery ? " · só para testar" : ""}</span>{!mapsQuery.toLowerCase().includes(mapName.toLowerCase()) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={addName}>Adicionar nome na pesquisa</button>}{tryQuery && <button type="button" className="rounded-full bg-grad px-2.5 py-1 font-semibold text-on-accent disabled:opacity-60" disabled={pending} onClick={saveTried}>Salvar assim</button>}<button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={openMapEdit}>Editar endereço</button>{(lead.mapQuery || tryQuery) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-muted hover:bg-sunk" disabled={pending} onClick={() => (lead.mapQuery ? resetMap() : setTryQuery(null))}>Voltar ao do cadastro</button>}</div>
             )}
           </div>
         </div>

@@ -3,14 +3,14 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getExtraTaxPct, getIcmsRule, icmsPctFor } from "@/modules/quotes/db";
 import { pickIcmsPct } from "@/modules/quotes/icms";
-import { dealEvents, dealQuoteItems, dealQuotes, deals, db, leadChannels, leads, leadTags, paymentTerms, tagGroups, tags, users, type DealStage } from "@/db";
+import { dealEvents, dealQuoteItems, dealQuotes, deals, db, leadChannels, leads, leadTags, paymentTerms, tagGroups, tags, tasks, users, type DealStage } from "@/db";
 import { ALERT_RULES } from "@/config/deals";
 import { getSettings } from "@/modules/settings/get";
 import { soldBeforeThisMonth } from "./portfolio";
 import { markerKeysExpr } from "@/modules/leads/markers";
 import { dueCounts } from "@/modules/tasks/queries";
 
-export type DealAlertKind = "pool" | "novo" | "retorno" | "cobrar" | "parado";
+export type DealAlertKind = "pool" | "novo" | "retorno" | "tarefa" | "cobrar" | "silencio" | "parado";
 export type DealAlert = { kind: DealAlertKind; tone: "danger" | "warn" | "info"; text: string };
 
 export type DealRow = {
@@ -24,6 +24,14 @@ export type DealRow = {
   freight: "CIF" | "FOB" | "RED" | null; sapCode: string | null; orderNumber: string | null; quoteNumber: string | null; quoteDate: string | null; closedOn: string | null;
   cnpj: string; addressLine: string | null; stateReg: string | null; closedValueCents: number | null; realValueCents: number | null; expired: boolean; paymentTerms: string | null; color: string | null; isReactivation: boolean;
   alerts: DealAlert[];
+  /** Quando entrou na etapa atual (para “X dias na etapa”). */
+  stageSince: string;
+  /** Contatos feitos depois de enviar a cotação (cobranças já feitas). */
+  chases: number;
+  /** Tarefas abertas ligadas à negociação, a próxima com prazo e a primeira já atrasada. */
+  pendingTasks: number; nextTaskAt: string | null; overdueTask: string | null;
+  /** Negociação aberta com vendedor mas sem retorno marcado nem tarefa: ninguém sabe qual é o próximo passo. */
+  noNext: boolean;
   /** Do cadastro do lead: site, redes e marcadores (Site, Redes sociais, Celular, E-mail, CNPJ ativo, MEI...). */
   site: string | null; instagram: string | null; facebook: string | null; linkedin: string | null; markers: string[];
 };
@@ -32,7 +40,11 @@ const hoursAgo = (iso: string, now: number) => (now - new Date(iso).getTime()) /
 const ago = (h: number) => (h < 1 ? "agora" : h < 24 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d`);
 
 /** Avisos de uma negociação aberta. Tudo calculado na hora: não há o que “esquecer” de marcar. */
-export function dealAlerts(d: Pick<DealRow, "stage" | "sellerId" | "createdAt" | "claimedAt" | "quoteSentAt" | "lastContactAt" | "nextActionAt" | "nextActionNote">, now = Date.now(), rules: { newUntouchedHours: number; poolHours: number; quoteChaseDays: number; staleDays: number } = ALERT_RULES): DealAlert[] {
+export type AlertRules = { newUntouchedHours: number; poolHours: number; quoteChaseDays: number; staleDays: number; chaseGapDays?: number; chaseMax?: number };
+/** Quantos dias depois da cotação (ou da última cobrança) a próxima cobrança vence: o prazo cresce a cada tentativa sem resposta. */
+export const chaseDueDays = (chases: number, r: Pick<AlertRules, "quoteChaseDays" | "chaseGapDays">) => r.quoteChaseDays + chases * (r.chaseGapDays ?? 0);
+
+export function dealAlerts(d: Pick<DealRow, "stage" | "sellerId" | "createdAt" | "claimedAt" | "quoteSentAt" | "lastContactAt" | "nextActionAt" | "nextActionNote"> & { chases?: number; overdueTask?: string | null }, now = Date.now(), rules: AlertRules = ALERT_RULES): DealAlert[] {
   if (d.stage === "ganho" || d.stage === "perdido") return [];
   const out: DealAlert[] = [];
   if (!d.sellerId) {
@@ -45,10 +57,15 @@ export function dealAlerts(d: Pick<DealRow, "stage" | "sellerId" | "createdAt" |
     if (h >= rules.newUntouchedHours) out.push({ kind: "novo", tone: "danger", text: `Ligar agora · sem contato há ${ago(h)}` });
   }
   if (d.nextActionAt && new Date(d.nextActionAt).getTime() <= now) out.push({ kind: "retorno", tone: "danger", text: d.nextActionNote ? `Retorno vencido: ${d.nextActionNote}` : "Retorno vencido" });
+  if (d.overdueTask && !out.some((a) => a.kind === "retorno")) out.push({ kind: "tarefa", tone: "danger", text: `Tarefa atrasada: ${d.overdueTask}` });
   if (d.stage === "cotacao" && d.quoteSentAt) {
     const days = (now - new Date(d.quoteSentAt).getTime()) / 86400_000;
     const since = d.lastContactAt && new Date(d.lastContactAt) > new Date(d.quoteSentAt) ? (now - new Date(d.lastContactAt).getTime()) / 86400_000 : days;
-    if (since >= rules.quoteChaseDays && !out.some((a) => a.kind === "retorno")) out.push({ kind: "cobrar", tone: "warn", text: `Cobrar cotação · enviada há ${Math.floor(days)} d` });
+    const chases = d.chases ?? 0, max = rules.chaseMax ?? Infinity;
+    if (since >= chaseDueDays(chases, rules) && !out.some((a) => a.kind === "retorno" || a.kind === "tarefa")) {
+      if (chases >= max) out.push({ kind: "silencio", tone: "warn", text: `Sem resposta após ${chases} ${chases === 1 ? "cobrança" : "cobranças"} · pausar ou dar como perdida` });
+      else out.push({ kind: "cobrar", tone: "warn", text: chases ? `Cobrança ${chases + 1} de ${max} · cotação há ${Math.floor(days)} d` : `Cobrar cotação · enviada há ${Math.floor(days)} d` });
+    }
   }
   if ((d.stage === "contato" || d.stage === "negociacao") && d.lastContactAt && !out.length) {
     const days = (now - new Date(d.lastContactAt).getTime()) / 86400_000;
@@ -76,11 +93,16 @@ export function onePerClient<T extends DealRow>(rows: T[]): T[] {
 export async function listDeals(meId: number, team: boolean, opts: { includeTest?: boolean; seeAll?: boolean } = {}): Promise<DealRow[]> {
   const cfg = await getSettings();
   const eoxBase = await eoxBaseUrl();
-  const rules = { newUntouchedHours: cfg.deal_new_untouched_hours, poolHours: cfg.deal_pool_hours, quoteChaseDays: cfg.deal_quote_chase_days, staleDays: cfg.deal_stale_days };
+  const rules = { newUntouchedHours: cfg.deal_new_untouched_hours, poolHours: cfg.deal_pool_hours, quoteChaseDays: cfg.deal_quote_chase_days, staleDays: cfg.deal_stale_days, chaseGapDays: cfg.deal_chase_gap_days, chaseMax: cfg.deal_chase_max };
   const rows = await db
     .select({
       d: deals, company: leads.company, city: leads.city, uf: leads.uf, contactName: leads.contactName, phones: leads.phones, email: leads.email, address: leads.address, neighborhood: leads.neighborhood, zip: leads.zip, stateReg: leads.stateReg,
       sfId: leads.sfId, eoxId: leads.eoxId, eoxCode: leads.eoxCode, leadSap: leads.sapCode, leadCnpj: leads.cnpj, site: leads.site, instagram: leads.instagram, facebook: leads.facebook, linkedin: leads.linkedin, markers: sql<string[]>`${markerKeysExpr(["site", "redes", "celular", "email", "ativo", "mei", "eox", "cliente"])}`, sellerName: seller.name, sdrName: sdr.name,
+      stageSince: sql<Date>`coalesce((select max(e.at) from deal_events e where e.deal_id = ${deals.id} and e.kind in ('etapa','criado','reaberto','cotacao')), ${deals.createdAt})`,
+      chases: sql<number>`(select count(*)::int from deal_events e where e.deal_id = ${deals.id} and ${deals.quoteSentAt} is not null and e.at > ${deals.quoteSentAt} and e.kind in ('ligacao','whatsapp','email'))`,
+      pendingTasks: sql<number>`(select count(*)::int from tasks t where t.deal_id = ${deals.id} and t.done_at is null)`,
+      nextTaskAt: sql<Date | null>`(select min(t.due_at) from tasks t where t.deal_id = ${deals.id} and t.done_at is null)`,
+      overdueTask: sql<string | null>`(select t.title from tasks t where t.deal_id = ${deals.id} and t.done_at is null and t.due_at < now() order by t.due_at limit 1)`,
     })
     .from(deals)
     .innerJoin(leads, eq(leads.id, deals.leadId))
@@ -99,7 +121,13 @@ export async function listDeals(meId: number, team: boolean, opts: { includeTest
       site: x.site, instagram: x.instagram, facebook: x.facebook, linkedin: x.linkedin, markers: x.markers ?? [],
       cnpj: x.leadCnpj, addressLine: [x.address, x.neighborhood, x.zip ? x.zip.replace(/^(\d{5})(\d{3})$/, "$1-$2") : null].filter(Boolean).join(" · ") || null, stateReg: x.stateReg, closedValueCents: d.closedValueCents, realValueCents: d.realValueCents, expired: soldBeforeThisMonth({ stage: d.stage, closedOn: d.closedOn, closedAt: iso(d.closedAt) }), paymentTerms: d.paymentTerms, color: d.color, isReactivation: d.isReactivation,
     };
-    return { ...row, alerts: dealAlerts(row, Date.now(), rules) };
+    const open = d.stage !== "ganho" && d.stage !== "perdido";
+    const pendingTasks = Number(x.pendingTasks ?? 0), chases = Number(x.chases ?? 0);
+    const extra = {
+      stageSince: new Date(x.stageSince).toISOString(), chases, pendingTasks, nextTaskAt: x.nextTaskAt ? new Date(x.nextTaskAt).toISOString() : null, overdueTask: x.overdueTask ?? null,
+      noNext: open && !!d.sellerId && d.stage !== "novo" && !d.nextActionAt && pendingTasks === 0,
+    };
+    return { ...row, ...extra, alerts: dealAlerts({ ...row, chases, overdueTask: extra.overdueTask }, Date.now(), rules) };
   });
   /* Quem vendeu em mês anterior saiu da carteira do vendedor; só gestor/admin ainda enxerga. */
   return team ? out : out.filter((d) => !d.expired);
@@ -114,14 +142,15 @@ export async function getDeal(id: number) {
     .from(dealEvents).leftJoin(users, eq(users.id, dealEvents.userId)).where(eq(dealEvents.dealId, id)).orderBy(desc(dealEvents.at), desc(dealEvents.id));
   const phones = await db.select({ value: leadChannels.value, label: leadChannels.label }).from(leadChannels)
     .innerJoin(deals, eq(deals.leadId, leadChannels.leadId)).where(and(eq(deals.id, id), eq(leadChannels.kind, "phone"), eq(leadChannels.wrong, false)));
-  const [quoteRows, items, tagRows, terms] = await Promise.all([
+  const [quoteRows, items, tagRows, terms, taskRows] = await Promise.all([
     db.select().from(dealQuotes).where(eq(dealQuotes.dealId, id)).orderBy(desc(dealQuotes.id)),
     db.select().from(dealQuoteItems).where(eq(dealQuoteItems.dealId, id)).orderBy(asc(dealQuoteItems.seq)),
     db.select({ group: tagGroups.name, label: tags.label, color: tags.color }).from(leadTags).innerJoin(tags, eq(tags.id, leadTags.tagId)).innerJoin(tagGroups, eq(tagGroups.key, tags.groupKey)).innerJoin(deals, eq(deals.leadId, leadTags.leadId)).where(eq(deals.id, id)).orderBy(asc(tagGroups.sort), asc(tags.sort)),
     db.select({ name: paymentTerms.name }).from(paymentTerms).where(eq(paymentTerms.active, true)).orderBy(asc(paymentTerms.name)),
+    db.select({ id: tasks.id, kind: tasks.kind, title: tasks.title, dueAt: tasks.dueAt, by: users.name }).from(tasks).leftJoin(users, eq(users.id, tasks.userId)).where(and(eq(tasks.dealId, id), sql`${tasks.doneAt} is null`)).orderBy(sql`${tasks.dueAt} asc nulls last`, asc(tasks.id)),
   ]);
   const quotes = quoteRows.map((q) => ({ ...q, createdAt: q.createdAt.toISOString(), items: items.filter((i) => i.quoteId === q.id).map((i) => ({ id: i.id, seq: i.seq, productCode: i.productCode, clientRef: i.clientRef, description: i.description, kind: i.kind, qty: Number(i.qty), packQty: i.packQty == null ? null : Number(i.packQty), unit: i.unit, icmsCents: i.icmsCents, ipiCents: i.ipiCents, unitCents: i.unitCents, totalCents: i.totalCents })) }));
-  return { events: events.map((e) => ({ ...e, at: e.at.toISOString() })), phones, quotes, tags: tagRows, terms: terms.map((t) => t.name), extraPct: await getExtraTaxPct(), icmsPct: await icmsPctFor(dealUf?.uf ?? null), icmsRatePct: pickIcmsPct({ ...(await getIcmsRule()), mode: "rate" }, dealUf?.uf ?? null) };
+  return { events: events.map((e) => ({ ...e, at: e.at.toISOString() })), tasks: taskRows.map((t) => ({ ...t, dueAt: t.dueAt?.toISOString() ?? null })), phones, quotes, tags: tagRows, terms: terms.map((t) => t.name), extraPct: await getExtraTaxPct(), icmsPct: await icmsPctFor(dealUf?.uf ?? null), icmsRatePct: pickIcmsPct({ ...(await getIcmsRule()), mode: "rate" }, dealUf?.uf ?? null) };
 }
 
 /** Quantos avisos pendentes a pessoa tem (para a bolinha do menu). */

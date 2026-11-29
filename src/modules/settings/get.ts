@@ -54,6 +54,14 @@ export const SETTING_DEFAULTS = {
   deal_quote_chase_days: 2,
   deal_stale_days: 3,
   deal_followup_days: 2,
+  /** Cobrança de cotação: dias a mais entre uma cobrança e a seguinte, e quantas cobranças antes de sugerir pausar ou perder. */
+  deal_chase_gap_days: 3,
+  deal_chase_max: 3,
+  /** Chance de fechar (%) por etapa, para a previsão ponderada. */
+  deal_prob_novo: 10,
+  deal_prob_contato: 25,
+  deal_prob_cotacao: 50,
+  deal_prob_negociacao: 70,
   /** Horas até repetir a consulta de um CNPJ que não respondeu. */
   enrich_retry_hours: 6,
   /** Limites dos arquivos enviados. */

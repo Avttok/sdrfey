@@ -10,14 +10,15 @@ import { MARKER_BY_KEY } from "@/config/markers";
 import { trackTouch } from "@/lib/touch-bus";
 import { DealPrefsMenu, useDealPrefs, type Prefs } from "./deal-prefs";
 import { btnPrimary, inputCls, panelCls } from "@/components/ui";
-import { BOARD_COLUMNS, fmtBRL, STAGE_META } from "@/config/deals";
+import { BOARD_COLUMNS, fmtBRL, OPEN_STAGES, STAGE_META } from "@/config/deals";
 import { chatproUrl, fmtDate, fmtPhone } from "@/lib/format";
 import { claimDealAction, setStageAction } from "@/modules/deals/actions";
+import type { DealStage } from "@/db/schema";
 import type { DealWithExtra } from "@/modules/deals/extras";
 import { AlertChip, StageChip } from "./deal-ui";
 import { DealSheet } from "./deal-sheet";
 import { DealFilterPanel, filterChips, type FilterOpts } from "./deal-filter-panel";
-import { activeCount, isOpenDeal, lastTouch, matches, NO_FILTER, sortDeals, SORTS, type DF, type Scope } from "./deal-filters";
+import { activeCount, byUrgency, isOpenDeal, lastTouch, matches, NO_FILTER, sortDeals, SORTS, urgency, type DF, type Scope } from "./deal-filters";
 
 type View = "quadro" | "blocos" | "planilha";
 const VIEWS: [View, string, typeof Columns3][] = [["quadro", "Quadro", Columns3], ["blocos", "Blocos", LayoutGrid], ["planilha", "Planilha", Rows3]];
@@ -34,7 +35,7 @@ const tintBg = (hex: string, a = 16, b = 4) => ({ backgroundColor: "color-mix(in
 const iconTile = (hex: string) => `linear-gradient(135deg, ${hex}, color-mix(in srgb, ${hex} 62%, #000))`;
 const MARK_SHOW = ["site", "redes", "celular", "email", "ativo", "mei", "eox", "cliente"];
 
-function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; meId: number; canClaim: boolean; i?: number; prefs: Prefs; /** Quadro: arrastar para outra etapa (só negociações abertas que já têm vendedor) */ onDrag?: (id: number | null) => void }) {
+function Card({ d, meId, canClaim, i = 0, prefs, onDrag, staleDays, onMove }: { d: DealWithExtra; meId: number; canClaim: boolean; i?: number; prefs: Prefs; staleDays: number; /** Alternativa ao arrastar (celular e teclado): escolher a etapa num menu */ onMove?: (id: number, to: DealStage) => void; /** Quadro: arrastar para outra etapa (só negociações abertas que já têm vendedor) */ onDrag?: (id: number | null) => void }) {
   const { run, pending } = useRun();
   const hex = d.color ?? STAGE_META[d.stage].color;
   const touch = lastTouch(d);
@@ -44,6 +45,8 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; m
   const siteUrl = d.site && /^https?:\/\//i.test(d.site) ? d.site : d.site && /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(d.site) ? `https://${d.site}` : null;
   const digits = d.phone?.replace(/\D/g, "") ?? "";
   const marks = d.markers.filter((k) => MARK_SHOW.includes(k));
+  const inStage = Math.max(0, Math.floor((Date.now() - new Date(d.stageSince).getTime()) / 86400_000));
+  const stageTone = inStage >= staleDays * 2 ? "text-danger" : inStage >= staleDays ? "text-warn" : "";
   const showCounts = c.counts && (d.x.contacts + d.x.quotes + d.x.scriptRuns + d.x.visits > 0 || (d.cycles ?? 1) > 1);
   return (
     <li draggable={!!onDrag && open && !!d.sellerId} onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(d.id)); e.dataTransfer.effectAllowed = "move"; onDrag?.(d.id); }} onDragEnd={() => onDrag?.(null)} style={{ "--i": Math.min(i, 12), ...tintBg(hex), borderWidth: "1.5px", ...(danger ? { borderColor: "color-mix(in srgb, var(--danger) 55%, var(--line))" } : {}), WebkitBackdropFilter: "blur(16px) saturate(1.4)", backdropFilter: "blur(16px) saturate(1.4)" } as React.CSSProperties}
@@ -73,8 +76,9 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; m
           </span>
         )}
         {c.next && open && d.nextActionAt && <p className="flex items-center gap-1.5 text-xs text-muted" title={d.nextActionNote ?? undefined}><CalendarClock size={12} aria-hidden />Retorno {fmtDate(d.nextActionAt)}{d.nextActionNote ? ` · ${d.nextActionNote}` : ""}</p>}
-        {(d.alerts.length > 0 || d.expired) && (
+        {(d.alerts.length > 0 || d.expired || d.noNext) && (
           <span className="flex flex-wrap gap-1.5">
+            {d.noNext && <span title="Sem retorno marcado nem tarefa: marque o próximo passo" className="inline-flex items-center gap-1 rounded-lg bg-sunk px-2.5 py-1 text-xs font-semibold text-muted"><CalendarClock size={12} aria-hidden />Sem próxima ação</span>}
             {d.expired && <span className="inline-flex items-center rounded-full bg-sunk px-2.5 py-0.5 text-xs font-semibold text-muted">Fora da carteira</span>}
             {d.alerts.map((a) => <AlertChip key={a.kind} a={a} />)}
           </span>
@@ -91,8 +95,18 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; m
           <span className="min-w-0 truncate" title={d.sdrName ? `Repassado por ${d.sdrName}` : undefined}>
             {d.sellerName ? <b className="font-semibold text-ink">{d.sellerId === meId ? "Você" : d.sellerName}</b> : "Sem vendedor"}
             {open && <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px]"><Clock size={10} aria-hidden />{ago(touch)}</span>}
+            {open && <span title="Há quanto tempo está nesta etapa" className={`figure ml-1.5 text-[11px] font-semibold ${stageTone}`}>· {inStage === 0 ? "hoje na etapa" : `${inStage} d na etapa`}</span>}
           </span>
           <span className="flex shrink-0 items-center gap-2">{d.mainCents ? <b className="figure rounded-full px-2.5 py-0.5 text-sm text-on-accent shadow-sm" style={{ background: iconTile(hex) }}>{fmtBRL(d.mainCents)}</b> : null}</span>
+        </div>
+      )}
+      {onMove && open && !!d.sellerId && (
+        <div className={`relative z-10 ${tight ? "px-3 pb-2" : "px-4 pb-3"}`}>
+          <label className="flex items-center gap-2 text-[11px] font-semibold text-muted">Mover para
+            <select aria-label={`Mover ${d.company} para outra etapa`} value={d.stage === "negociacao" ? "cotacao" : d.stage} onChange={(e) => onMove(d.id, e.target.value as DealStage)} className="min-h-7 flex-1 rounded-lg border border-line bg-panel px-2 text-xs font-medium text-ink">
+              {OPEN_STAGES.map((st) => <option key={st} value={st}>{STAGE_META[st].label}</option>)}
+            </select>
+          </label>
         </div>
       )}
       {!d.sellerId && canClaim && open && (
@@ -104,7 +118,7 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; m
 
 const GRID = "grid items-stretch gap-3 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]";
 
-export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWithExtra[]; meId: number; canClaim: boolean; team: boolean; opts: FilterOpts }) {
+export function DealBoard({ deals, meId, canClaim, team, opts, staleDays, probs }: { deals: DealWithExtra[]; meId: number; canClaim: boolean; team: boolean; opts: FilterOpts; staleDays: number; /** Chance de fechar (%) por etapa, para a previsão ponderada */ probs: Record<string, number> }) {
   const [f, setF] = useState<DF>(NO_FILTER);
   const set = (p: Partial<DF>) => setF((x) => ({ ...x, ...p }));
   const [prefs] = useDealPrefs();
@@ -114,6 +128,7 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
   const [overKey, setOverKey] = useState<string | null>(null);
   const dragging = dragId == null ? null : deals.find((x) => x.id === dragId) ?? null;
   const dropTo = (key: string) => { setOverKey(null); const d = dragging; setDragId(null); if (!d) return; const target = key as "novo" | "contato" | "cotacao"; if (d.stage === target) return; run(() => setStageAction(d.id, target)); };
+  const moveTo = (id: number, to: DealStage) => { const d = deals.find((x) => x.id === id); if (!d || d.stage === to || (d.stage === "negociacao" && to === "cotacao")) return; run(() => setStageAction(id, to)); };
   useEffect(() => { try { const v = localStorage.getItem("neg-view"); if (v === "blocos" || v === "planilha") setView(v); } catch { /* sem armazenamento: fica no quadro */ } }, []);
   const pick = (v: View) => { setView(v); try { localStorage.setItem("neg-view", v); } catch { /* ignora */ } };
 
@@ -122,17 +137,17 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
   /** Última coluna do quadro: o que foi faturado neste mês. */
   const month = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
   const billedMonth = (d: DealWithExtra) => d.stage === "ganho" && (d.closedOn ?? d.closedAt ?? "").slice(0, 7) === month;
-  const counts: Record<Scope, number> = { todas: open.length, minhas: open.filter((d) => d.sellerId === meId).length, grupo: open.filter((d) => !d.sellerId).length, avisos: open.filter((d) => d.alerts.length).length, fechadas: closed.length };
+  const counts: Record<Scope, number> = { todas: open.length, minhas: open.filter((d) => d.sellerId === meId).length, hoje: open.filter((d) => d.sellerId === meId && urgency(d) !== null).length, grupo: open.filter((d) => !d.sellerId).length, avisos: open.filter((d) => d.alerts.length).length, fechadas: closed.length };
 
   /** Base de cada atalho: "Encerradas" mostra as fechadas; escolher etapas no filtro avançado olha tudo; senão, as abertas (+ faturadas no mês, no quadro). */
   const pool = f.stages.length ? deals : f.scope === "fechadas" ? closed : open;
   const billedExtra = !f.stages.length && (f.scope === "todas" || f.scope === "minhas") ? deals.filter(billedMonth) : [];
-  const shown = useMemo(() => sortDeals(pool.filter((d) => matches(d, f, meId)), f.sort), [pool, f, meId]);
+  const shown = useMemo(() => { const l = pool.filter((d) => matches(d, f, meId)); return f.scope === "hoje" && f.sort === "recentes" ? byUrgency(l) : sortDeals(l, f.sort); }, [pool, f, meId]);
   const billedShown = useMemo(() => sortDeals(billedExtra.filter((d) => matches(d, { ...f, scope: f.scope === "minhas" ? "minhas" : "todas" }, meId)), f.sort), [billedExtra, f, meId]);
   const all = f.scope === "todas" || f.scope === "minhas" ? [...shown, ...billedShown.filter((b) => !shown.includes(b))] : shown;
   const n = activeCount(f);
   const chips = filterChips(f, set, opts);
-  const shortcuts: [Scope, string][] = [["todas", team ? "Todas abertas" : "Abertas"], ["minhas", "Minhas"], ["grupo", "Sem vendedor"], ["avisos", "Com aviso"], ["fechadas", "Encerradas"]];
+  const shortcuts: [Scope, string][] = [["hoje", "Meu dia"], ["todas", team ? "Todas abertas" : "Abertas"], ["minhas", "Minhas"], ["grupo", "Sem vendedor"], ["avisos", "Com aviso"], ["fechadas", "Encerradas"]];
   const sortLabel = SORTS.find(([k]) => k === f.sort)?.[1];
 
   return (
@@ -159,9 +174,9 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
         ))}
       </div>
 
-      {view === "planilha" ? <DealSheet deals={all} meId={meId} canClaim={canClaim} />
-      : view === "blocos" || f.scope === "fechadas" || f.scope === "avisos" || f.scope === "grupo" || f.stages.length ? (
-        all.length ? <ul className={GRID}>{all.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} />)}</ul> : <Empty text={n ? "Nenhuma negociação com esses filtros." : "Nenhuma negociação aqui."} clear={n ? () => setF(NO_FILTER) : undefined} />
+      {view === "planilha" ? <DealSheet deals={all} meId={meId} canClaim={canClaim} probs={probs} staleDays={staleDays} />
+      : view === "blocos" || f.scope === "fechadas" || f.scope === "avisos" || f.scope === "hoje" || f.scope === "grupo" || f.stages.length ? (
+        all.length ? <ul className={GRID}>{all.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} staleDays={staleDays} onMove={moveTo} />)}</ul> : <Empty text={n ? "Nenhuma negociação com esses filtros." : "Nenhuma negociação aqui."} clear={n ? () => setF(NO_FILTER) : undefined} />
       ) : all.length === 0 ? <Empty text={n ? "Nenhuma negociação com esses filtros." : "Nenhuma negociação aberta."} clear={n ? () => setF(NO_FILTER) : undefined} /> : (
         <div className="space-y-2"><p className="px-1 text-xs text-muted">Arraste um cartão para mudar de etapa. Para faturar ou marcar como perdida, abra a negociação.</p>
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(14.5rem,1fr))]">
@@ -173,8 +188,8 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
                   <span className="whitespace-nowrap text-sm font-extrabold text-white">{STAGE_META[key].label}</span>
                   <span className="figure whitespace-nowrap rounded-full bg-black/25 px-2 text-sm font-bold text-white">{col.length}</span>
                 </header>
-                {col.some((x) => x.mainCents) && <p className="figure -mt-1 px-1.5 text-xs font-semibold text-muted">{fmtBRL(col.reduce((a, x) => a + (x.mainCents ?? 0), 0))}</p>}
-                <ul className="space-y-2.5">{col.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} onDrag={setDragId} />)}{col.length === 0 && <li className="rounded-xl border border-dashed border-line p-5 text-center text-xs text-muted">Vazio</li>}</ul>
+                {col.some((x) => x.mainCents) && <p className="figure -mt-1 px-1.5 text-xs font-semibold text-muted">{fmtBRL(col.reduce((a, x) => a + (x.mainCents ?? 0), 0))}{key !== "ganho" && <span title="Valor × chance de fechar da etapa (definida em Admin → Parâmetros)" className="ml-1.5 font-medium">· previsto {fmtBRL(Math.round(col.reduce((a, x) => a + (x.mainCents ?? 0) * ((probs[x.stage] ?? 0) / 100), 0)))}</span>}</p>}
+                <ul className="space-y-2.5">{col.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} staleDays={staleDays} onDrag={setDragId} onMove={moveTo} />)}{col.length === 0 && <li className="rounded-xl border border-dashed border-line p-5 text-center text-xs text-muted">Vazio</li>}</ul>
               </section>
             );
           })}

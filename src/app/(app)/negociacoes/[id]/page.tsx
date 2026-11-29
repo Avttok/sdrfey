@@ -13,6 +13,7 @@ import { requirePerm } from "@/modules/auth/guard";
 import { getClientHistory } from "@/modules/deals/history";
 import { getLeadCommercial } from "@/modules/deals/lead-commercial";
 import { getDeal, listDeals } from "@/modules/deals/queries";
+import { getSettings } from "@/modules/settings/get";
 
 export const metadata: Metadata = { title: "Negociação" };
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/negociacoes" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeft size={15} aria-hidden /> Negociações</Link><DealPrefsMenu scope="negociacao" /></div>
-      <DealPanel goal={goal} runs={runs} people={people} deal={row} events={extra.events} quotes={extra.quotes} tags={extra.tags} terms={extra.terms} extraPct={extra.extraPct} icmsPct={extra.icmsPct} icmsRatePct={extra.icmsRatePct} canDelete={!!me.permissions["deals.delete"]} phones={extra.phones} meId={me.id} team={team} canClaim={me.roles.includes("seller") || team} sellers={sellers} visits={commercial.visits} clientEvents={commercial.events} history={history} />
+      <DealPanel chaseMax={(await getSettings()).deal_chase_max} tasks={extra.tasks} goal={goal} runs={runs} people={people} deal={row} events={extra.events} quotes={extra.quotes} tags={extra.tags} terms={extra.terms} extraPct={extra.extraPct} icmsPct={extra.icmsPct} icmsRatePct={extra.icmsRatePct} canDelete={!!me.permissions["deals.delete"]} phones={extra.phones} meId={me.id} team={team} canClaim={me.roles.includes("seller") || team} sellers={sellers} visits={commercial.visits} clientEvents={commercial.events} history={history} />
     </div>
   );
 }

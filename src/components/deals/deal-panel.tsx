@@ -7,7 +7,7 @@ import { MARKER_BY_KEY } from "@/config/markers";
 import { PrefDetail, useDealPrefs } from "./deal-prefs";
 import { chatproUrl } from "@/lib/format";
 import { RoteiroLink } from "@/components/roteiro-link";
-import { SlidersHorizontal, Building2, Plus, Package, Trash2, Tags, CalendarClock, Check, FileText, Link2, Mail, MessageCircle, NotebookPen, Phone, PhoneCall, RotateCcw, Trophy, Undo2, UserPlus, XCircle } from "lucide-react";
+import { ListChecks, Copy, SlidersHorizontal, Building2, Plus, Package, Trash2, Tags, CalendarClock, Check, FileText, Link2, Mail, MessageCircle, NotebookPen, Phone, PhoneCall, RotateCcw, Trophy, Undo2, UserPlus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -16,7 +16,8 @@ import { TagChip } from "@/components/tag-chip";
 import { SectionCard } from "@/components/section-card";
 import { useRun } from "@/components/use-run";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
-import { fmtBRL, STAGE_META } from "@/config/deals";
+import { chaseMessage, fmtBRL, LOST_OTHER, LOST_REASONS, STAGE_META } from "@/config/deals";
+import { TASK_KINDS, type TaskKind } from "@/config/tasks";
 import type { DealStage } from "@/db/schema";
 import { MailAction, PhoneActions } from "@/components/channel-actions";
 import { fmtDateTime } from "@/lib/format";
@@ -43,7 +44,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 const brl = (c: number | null) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct = null, icmsRatePct = null, canDelete, phones, meId, team, canClaim, sellers, visits, clientEvents, history, runs, people, goal }: { goal: DealGoal; runs: ScriptRunView[]; people: DealPerson[]; clientEvents: CommEvent[]; history: ClientHistory | null; visits: CommVisit[]; deal: DealRow; events: Ev[]; quotes: QuoteView[]; tags: { group: string; label: string; color: string }[]; terms: string[]; extraPct: number; icmsPct?: number | null; icmsRatePct?: number | null; canDelete: boolean; phones: { value: string; label: string | null }[]; meId: number; team: boolean; canClaim: boolean; sellers: { id: number; name: string }[] }) {
+export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, extraPct, icmsPct = null, icmsRatePct = null, canDelete, phones, meId, team, canClaim, sellers, visits, clientEvents, history, runs, people, goal }: { chaseMax: number; tasks: { id: number; kind: string; title: string; dueAt: string | null; by: string | null }[]; goal: DealGoal; runs: ScriptRunView[]; people: DealPerson[]; clientEvents: CommEvent[]; history: ClientHistory | null; visits: CommVisit[]; deal: DealRow; events: Ev[]; quotes: QuoteView[]; tags: { group: string; label: string; color: string }[]; terms: string[]; extraPct: number; icmsPct?: number | null; icmsRatePct?: number | null; canDelete: boolean; phones: { value: string; label: string | null }[]; meId: number; team: boolean; canClaim: boolean; sellers: { id: number; name: string }[] }) {
   const { run, pending } = useRun();
   const closed = deal.stage === "ganho" || deal.stage === "perdido";
   const mine = deal.sellerId === meId || team;
@@ -60,6 +61,8 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
   const [nextAt, setNextAt] = useState("");
   const [nextNote, setNextNote] = useState("");
   const [reason, setReason] = useState("");
+  const [lostKey, setLostKey] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
   const [confirmLost, setConfirmLost] = useState(false);
   const [f, setF] = useState({
     freight: deal.freight ?? "", sapCode: deal.sapCode ?? "", orderNumber: deal.orderNumber ?? "", quoteNumber: deal.quoteNumber ?? "", quoteDate: deal.quoteDate ?? "",
@@ -225,8 +228,16 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
 
               {lostOpen && !closed && (
                 <div className="space-y-2 rounded-xl border border-danger/40 bg-danger/5 p-3">
-                  <textarea className={`${inputCls} min-h-20`} aria-label="Motivo da perda" placeholder="O que aconteceu?" value={reason} onChange={(e) => setReason(e.target.value)} />
-                  <div className="flex flex-wrap gap-1.5">{["Preço", "Fechou com concorrente", "Sem interesse", "Sem resposta", "Prazo de entrega"].map((r) => <button key={r} type="button" onClick={() => setReason(r)} className="rounded-full border border-line px-3 py-1 text-xs font-medium text-muted transition hover:border-accent hover:text-accent">{r}</button>)}</div>
+                  <Field label="Por que a negociação foi perdida?">
+                    <select className={inputCls} aria-label="Motivo da perda" value={lostKey} onChange={(e) => setLostKey(e.target.value)}>
+                      <option value="">Escolha o motivo…</option>
+                      <optgroup label="Fora do nosso controle">{LOST_REASONS.filter((r) => r.kind === "externo").map((r) => <option key={r.label} value={r.label}>{r.label}</option>)}</optgroup>
+                      <optgroup label="Do nosso lado">{LOST_REASONS.filter((r) => r.kind === "interno").map((r) => <option key={r.label} value={r.label}>{r.label}</option>)}</optgroup>
+                      <option value={LOST_OTHER}>{LOST_OTHER}</option>
+                    </select>
+                    {LOST_REASONS.find((r) => r.label === lostKey) && <span className="text-[11px] text-muted">{LOST_REASONS.find((r) => r.label === lostKey)?.hint}</span>}
+                  </Field>
+                  <textarea className={`${inputCls} min-h-16`} aria-label="Observação da perda" placeholder={lostKey === LOST_OTHER ? "Conte o que aconteceu (obrigatório)" : "Observação (opcional): quem ganhou, preço, prazo…"} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </div>
               )}
 
@@ -236,7 +247,7 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
                   <>
                     <button type="button" className={`${btnPrimary} ml-auto`} disabled={pending} onClick={() => run(() => closeDealAction(deal.id, { won: true, quoteId: pick, value: f.closedValue || (pickQuote?.totalCents ? brl(pickQuote.totalCents) : ""), closedOn: f.closedOn || null, data: closeData }))}><Trophy size={16} aria-hidden /> Faturar{pickQuote ? ` ${pickQuote.number ?? "cotação"}` : ""}</button>
                     {lostOpen
-                      ? <button type="button" className={`${btnGhost} !border-danger text-danger`} disabled={pending || !reason.trim()} onClick={() => setConfirmLost(true)}><XCircle size={16} aria-hidden /> Confirmar perda</button>
+                      ? <button type="button" className={`${btnGhost} !border-danger text-danger`} disabled={pending || !lostKey || (lostKey === LOST_OTHER && !reason.trim())} onClick={() => setConfirmLost(true)}><XCircle size={16} aria-hidden /> Confirmar perda</button>
                       : <button type="button" className={`${btnGhost} !border-danger text-danger`} disabled={pending} onClick={() => setLostOpen(true)}><XCircle size={16} aria-hidden /> Perdida</button>}
                   </>
                 )}
@@ -245,6 +256,48 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
           </SectionCard>
         )}
         </div>
+
+        {mine && deal.sellerId && !closed && (
+          <SectionCard icon={ListChecks} title="Próximos passos">
+            <div className="space-y-3 text-sm">
+              {deal.nextActionAt && (() => { const late = new Date(deal.nextActionAt).getTime() <= Date.now(); return <p className={`flex items-start gap-2 rounded-xl px-3 py-2 ${late ? "bg-danger/10 text-danger" : "bg-sunk/60"}`}><CalendarClock size={16} aria-hidden className="mt-0.5 shrink-0" /><span><b>{late ? "Retorno vencido" : "Retorno marcado"}</b> · {fmtDateTime(deal.nextActionAt)}{deal.nextActionNote ? ` · ${deal.nextActionNote}` : ""}</span></p>; })()}
+              {tasks.length > 0 && (
+                <ul className="space-y-1.5">
+                  {tasks.map((t, n) => { const late = !!t.dueAt && new Date(t.dueAt).getTime() < Date.now(); return (
+                    <li key={t.id} className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border px-3 py-2 ${n === 0 ? "border-accent/50 bg-accent/5" : "border-line/70"}`}>
+                      {n === 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-on-accent">Próxima</span>}
+                      <span className="rounded-full bg-sunk px-2 py-0.5 text-[11px] font-semibold text-muted">{TASK_KINDS[t.kind as TaskKind]?.short ?? "Tarefa"}</span>
+                      <span className="min-w-0 flex-1 font-medium">{t.title}</span>
+                      <span className={`figure text-xs ${late ? "font-bold text-danger" : "text-muted"}`}>{t.dueAt ? `${late ? "atrasada · " : ""}${fmtDateTime(t.dueAt)}` : "sem prazo"}</span>
+                    </li>
+                  ); })}
+                </ul>
+              )}
+              {!deal.nextActionAt && tasks.length === 0 && <p className="rounded-xl bg-warn/10 px-3 py-2 text-warn">Sem próxima ação: marque um retorno ou crie uma tarefa para esta negociação não esfriar.</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <TaskForLead lead={{ id: deal.leadId, name: deal.company }} area="vendas" kind="ligar" links={{ dealId: deal.id }} title={`Retornar: ${deal.company}`} label="Nova tarefa" className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} />
+                {tasks.length > 0 && <Link href="/tarefas-vendas" className="text-xs font-semibold text-accent hover:underline">Ver em Tarefas de Vendas</Link>}
+              </div>
+              {(deal.stage === "cotacao" || deal.stage === "negociacao") && !!deal.quoteSentAt && (() => {
+                const silent = deal.chases >= chaseMax;
+                const text = msg ?? chaseMessage(deal.chases, { name: deal.contactName, quote: lastQuote?.number ?? deal.quoteNumber, seller: deal.sellerName });
+                return (
+                  <div className="space-y-2 rounded-xl border border-line/70 bg-sunk/40 p-3">
+                    <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted"><MessageCircle size={14} aria-hidden /> Cobrança da cotação · {silent ? `${deal.chases} feitas, sem resposta` : `${deal.chases + 1}ª de ${chaseMax}`}</p>
+                    {silent && <p className="rounded-lg bg-warn/10 px-3 py-2 text-warn">O cliente não respondeu a {deal.chases} cobranças. Dê uma pausa e retome mais adiante, ou encerre como perdida por “Sem resposta do cliente”.</p>}
+                    <textarea aria-label="Mensagem de cobrança" className={`${inputCls} min-h-24`} value={text} onChange={(e) => setMsg(e.target.value)} />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} onClick={() => { void navigator.clipboard?.writeText(text); }}><Copy size={14} aria-hidden /> Copiar</button>
+                      {waDigits.length >= 10 && <a href={chatproUrl(waDigits)} target="_blank" rel="noreferrer" onClick={() => { void navigator.clipboard?.writeText(text); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /> Copiar e abrir WhatsApp</a>}
+                      {silent && <button type="button" className={`${btnGhost} !min-h-9 !border-danger !px-3.5 !text-sm text-danger`} onClick={() => { setLostKey("Sem resposta do cliente"); setLostOpen(true); }}><XCircle size={14} aria-hidden /> Dar como perdida</button>}
+                    </div>
+                    <p className="text-[11px] text-muted">Depois de falar com o cliente, registre o contato abaixo para a próxima cobrança contar.</p>
+                  </div>
+                );
+              })()}
+            </div>
+          </SectionCard>
+        )}
 
         {mine && deal.sellerId && prefs.detail.cotacoes && (
           <SectionCard icon={FileText} title={`Cotações${quotes.length ? ` (${quotes.length})` : ""}`}>
@@ -287,8 +340,8 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
             <input className={inputCls} placeholder="Motivo (opcional)" maxLength={300} value={returnWhy} onChange={(e) => setReturnWhy(e.target.value)} aria-label="Motivo da devolução" /></span>
         ) : "As cotações e o histórico serão apagados e a negociação volta ao início. Um registro completo fica na auditoria do admin."}
       </ConfirmDialog>
-      <ConfirmDialog open={confirmLost} tone="danger" icon={XCircle} title="Marcar como perdida?" confirmLabel="Sim, perdida" busy={pending} onCancel={() => setConfirmLost(false)} onConfirm={() => { setConfirmLost(false); run(() => closeDealAction(deal.id, { won: false, reason }), undefined, () => setLostOpen(false)); }}>
-        A negociação com {deal.company} será encerrada. Você pode reabri-la depois.
+      <ConfirmDialog open={confirmLost} tone="danger" icon={XCircle} title="Marcar como perdida?" confirmLabel="Sim, perdida" busy={pending} onCancel={() => setConfirmLost(false)} onConfirm={() => { setConfirmLost(false); run(() => closeDealAction(deal.id, { won: false, lostKey, reason }), undefined, () => setLostOpen(false)); }}>
+        A negociação com {deal.company} será encerrada como perdida por “{lostKey}”. Você pode reabri-la depois.
       </ConfirmDialog>
     </div>
   );
