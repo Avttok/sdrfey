@@ -1,3 +1,4 @@
+import { completeLeadTasks } from "@/modules/tasks/sync";
 import { nearestRep } from "@/modules/reps/nearest";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { attendanceSessions, db, interactions, leadChannels, leads, leadTags, tags, tasks, visits } from "@/db";
@@ -88,6 +89,7 @@ export async function saveAttendance(userId: number, input: SaveInput): Promise<
     if (visitCode) {
       const rep = toSellers ? null : await nearestRep(lead.city, lead.uf);
       await tx.insert(visits).values({ leadId: lead.id, userId, code: visitCode, visitDate, link: visitLink, isPublic: !!input.visitPublic, ...(toSellers ? { kind: "seller" as const, sellerId: input.handoff?.sellerId ?? null } : repSnapshot(rep)) });
+      await completeLeadTasks(tx, userId, lead.id, "visita");
       await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "agendou visita", field: "Agenda", oldValue: null, newValue: visitCode, meta: { dataDaVisita: visitDate, modalidade: toSellers ? "Vendedores SDR" : "Representante", representante: rep?.repName ?? null, km: rep?.km ?? null } });
     }
 

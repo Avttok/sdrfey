@@ -1,9 +1,10 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db, tasks } from "@/db";
+import { db, leads, tasks } from "@/db";
+import { isSellerOnly } from "@/config/roles";
 import { TASK_KEYS, dueFromDays, fromLocalInput } from "@/config/tasks";
 import { logAudit } from "@/modules/audit/log";
 import { requireUser } from "@/modules/auth/guard";
@@ -23,6 +24,7 @@ export async function createTaskAction(raw: unknown): Promise<{ ok: boolean; mes
   const d = p.data;
   const due = dueOf(d.due);
   if (due === null && d.due) return { ok: false, message: "Data inválida." };
+  if (d.leadId != null) { const [l] = await db.select({ id: leads.id }).from(leads).where(eq(leads.id, d.leadId)); if (!l) return { ok: false, message: "Lead não encontrado." }; }
   await db.insert(tasks).values({ area: d.area, userId: me.id, leadId: d.leadId ?? null, kind: d.kind, title: d.title, note: d.note || null, dueAt: due ?? null });
   await logAudit(db, { userId: me.id, leadId: d.leadId ?? null, entity: "task", action: "criou tarefa", field: d.kind, newValue: d.title, meta: { prazo: due?.toISOString() ?? null } });
   refresh();
@@ -73,4 +75,19 @@ export async function runTasksAction(runId: string): Promise<TaskRow[]> {
   const me = await requireUser();
   if (!z.string().uuid().safeParse(runId).success) return [];
   return runTasks(me.id, runId);
+}
+
+export type TaskLeadHit = { id: number; name: string; city: string | null; uf: string | null };
+/** Procura leads (nome, fantasia, CNPJ ou telefone) para ligar a uma tarefa. Vendedor puro só enxerga os leads das próprias negociações. */
+export async function searchTaskLeadsAction(q: string): Promise<TaskLeadHit[]> {
+  const me = await requireUser();
+  const t = String(q ?? "").trim().slice(0, 60);
+  if (t.length < 2) return [];
+  const digits = t.replace(/\D/g, "");
+  const like = `%${t.replace(/[%_]/g, "")}%`;
+  const rows = await db.select({ id: leads.id, company: leads.company, tradeName: leads.tradeName, city: leads.city, uf: leads.uf }).from(leads)
+    .where(and(eq(leads.isTest, false), or(ilike(leads.company, like), ilike(leads.tradeName, like), digits.length >= 4 ? ilike(leads.cnpj, `%${digits}%`) : undefined, digits.length >= 6 ? sql`exists (select 1 from unnest(${leads.phones}) p where regexp_replace(p, '\\D', '', 'g') like ${`%${digits}%`})` : undefined),
+      isSellerOnly(me.roles) ? sql`exists (select 1 from deals d where d.lead_id = ${leads.id} and d.seller_id = ${me.id})` : undefined))
+    .limit(8);
+  return rows.map((r) => ({ id: r.id, name: r.tradeName || r.company, city: r.city, uf: r.uf }));
 }

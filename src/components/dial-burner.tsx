@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BurnerPhone } from "@/components/burner-phone";
 import { Portal } from "@/components/portal";
+import { TaskForLead } from "@/components/task-for-lead";
 import { glass, Mark, tile, Tile } from "@/components/theme-kit";
 import { useToast } from "@/components/toast";
 import { useVocall } from "@/components/vocall-provider";
@@ -264,6 +265,7 @@ export function DialBurner({ area }: { area: BurnArea }) {
                 <div key={lead.id} className="card-in card-surface space-y-1 rounded-3xl p-4">
                   <p className="flex items-center gap-2 text-lg font-bold leading-tight"><Building2 size={18} className="shrink-0 text-accent" aria-hidden /> {lead.company}</p>
                   <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">{lead.city && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden /> {lead.city}/{lead.uf}</span>}{lead.contactName && <span>{lead.contactName}{lead.roleTitle ? ` (${lead.roleTitle})` : ""}</span>}</p>
+                  <div className="pt-1"><TaskForLead lead={{ id: lead.id, name: name ?? lead.company }} area={lead.area} kind="ligar" title={`Ligar de novo: ${name ?? lead.company}`} label="Tarefa para depois" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-sunk px-2.5 text-xs font-semibold hover:bg-accent/10" /></div>
                   <div className="flex flex-wrap gap-1.5 pt-1">{lead.phones.map((p, k) => <span key={p.value} className={`figure rounded-full px-2.5 py-0.5 text-xs transition ${k === pi ? "bg-accent text-on-accent font-bold" : k < pi ? "bg-sunk text-muted line-through" : "bg-sunk"}`}>{fmtPhone(p.value)}</span>)}</div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">

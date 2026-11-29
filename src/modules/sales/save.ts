@@ -1,3 +1,4 @@
+import { completeLeadTasks } from "@/modules/tasks/sync";
 import { leaveLists } from "@/modules/lists/queries";
 import { and, eq, sql } from "drizzle-orm";
 import { db, interactions, leads, leadTags, sellerShuffles, tags, visits } from "@/db";
@@ -49,6 +50,7 @@ export async function saveSalesWork(userId: number, shuffleId: number, input: Sa
     if (already) await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "marcou visita já agendada", field: "Agenda", oldValue: null, newValue: "já agendada", meta: { modalidade: "Vendedor (lead inativo)" } });
     if (final === "visit" && !already) {
       await tx.insert(visits).values({ leadId: lead.id, userId, code: visitCode!, visitDate: input.visitDate!, link, isPublic: !!input.visitPublic, kind: "seller" as const, sellerId: userId });
+      await completeLeadTasks(tx, userId, lead.id, "visita");
       await logAudit(tx, { userId, leadId: lead.id, entity: "visit", action: "agendou visita", field: "Agenda", oldValue: null, newValue: visitCode, meta: { dataDaVisita: input.visitDate, modalidade: "Vendedor (lead inativo)" } });
     }
     if (final === "visit") dealId = await createDealTx(tx, { leadId: lead.id, sdrId: userId, sellerId: userId, note: input.note ?? null, isTest: lead.isTest });

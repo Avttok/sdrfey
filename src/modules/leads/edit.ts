@@ -1,5 +1,6 @@
 "use server";
 
+import { completeLeadTasks } from "@/modules/tasks/sync";
 import { cleanVisitLink, repSnapshot, resetLead } from "@/modules/leads/attend";
 import { nearestRep } from "@/modules/reps/nearest";
 import { and, eq } from "drizzle-orm";
@@ -126,6 +127,7 @@ export async function addVisitAction(leadId: number, input: { code: string; visi
   const rep = await nearestRep(lead.city, lead.uf);
   await db.transaction(async (tx) => {
     await tx.insert(visits).values({ leadId, userId: me.id, code: p.data.code, visitDate: p.data.visitDate, link, ...repSnapshot(rep) });
+    await completeLeadTasks(tx, me.id, leadId, "visita");
     await logAudit(tx, { userId: me.id, leadId, entity: "visit", action: "agendou visita", field: "Agenda", oldValue: null, newValue: p.data.code, meta: { dataDaVisita: p.data.visitDate, representante: rep?.repName ?? null, km: rep?.km ?? null } });
   });
   revalidatePath(`/leads/${leadId}`);
