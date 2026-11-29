@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Portal } from "@/components/portal";
 import { Clock, Database, Sparkles, LayoutDashboard, ShieldCheck, MessageCircle, PanelTop, Shuffle } from "lucide-react";
 import { useState } from "react";
@@ -95,9 +96,9 @@ export function SettingsForm({ initial }: { initial: Record<SettingKey, number> 
                   {f.kind === "toggle" ? (
                     <button type="button" id={`p-${f.key}`} role="switch" aria-checked={v[f.key] === 1} aria-label={f.label} onClick={() => set(f.key, v[f.key] === 1 ? 0 : 1)} className={`relative h-7 w-12 shrink-0 rounded-full transition ${v[f.key] === 1 ? "bg-grad" : "border border-line bg-sunk"}`}><span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${v[f.key] === 1 ? "left-[1.45rem]" : "left-0.5"}`} /></button>
                   ) : f.kind === "choice" ? (
-                    <select id={`p-${f.key}`} className={`${inputCls} !w-64`} value={v[f.key]} onChange={(e) => set(f.key, Number(e.target.value))}>{f.options!.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
+                    <Select id={`p-${f.key}`} className={`${inputCls} !w-64`} value={v[f.key]} onChange={(e) => set(f.key, Number(e.target.value))}>{f.options!.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</Select>
                   ) : f.kind === "period" ? (
-                    <select id={`p-${f.key}`} className={`${inputCls} !w-36`} value={v[f.key]} onChange={(e) => set(f.key, Number(e.target.value))}><option value={1}>Hoje</option><option value={7}>7 dias</option><option value={30}>30 dias</option></select>
+                    <Select id={`p-${f.key}`} className={`${inputCls} !w-36`} value={v[f.key]} onChange={(e) => set(f.key, Number(e.target.value))}><option value={1}>Hoje</option><option value={7}>7 dias</option><option value={30}>30 dias</option></Select>
                   ) : (
                     <span className="flex items-center gap-2"><input id={`p-${f.key}`} type="number" min={f.min ?? 0} className={`${inputCls} !w-24 text-center`} value={v[f.key]} onChange={(e) => set(f.key, Number(e.target.value))} /><span className="w-14 text-xs text-muted">{f.unit}</span></span>
                   )}

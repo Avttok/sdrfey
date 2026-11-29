@@ -85,12 +85,12 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
           <h2 className="display leading-none" style={{ fontSize: "clamp(2.25rem, min(8.5vw, 11dvh), 7.5rem)", backgroundImage: `linear-gradient(90deg,#fff,${c.c},${c.a})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>DIAL BURNER</h2>
         </div>
 
-        <div className="grid w-full min-h-0 items-center justify-items-center gap-6 lg:w-[min(94vw,90rem)] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-10 lg:justify-items-stretch">
-          <ol aria-label="Como o Dial Burner trabalha" className="hidden gap-3 text-left lg:grid">
+        <div className="grid w-full min-h-0 items-center justify-items-center gap-6 lg:w-[min(94vw,90rem)] lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-10 lg:justify-items-stretch">
+          <ol aria-label="Como o Dial Burner trabalha" className="hidden gap-2 text-left lg:grid">
             {STEPS.map(([I, t, d], n) => (
-              <li key={t} className="sh-rise flex items-start gap-4 rounded-3xl border border-white/15 bg-black/30 p-4 backdrop-blur-md" style={{ "--d": `${0.1 + n * 0.12}s` } as React.CSSProperties}>
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg" style={{ background: `linear-gradient(135deg,${c.a},${c.b})` }}><I size={22} aria-hidden /></span>
-                <span className="min-w-0"><span className="figure text-[11px] font-bold uppercase tracking-[.25em] text-white/50">Passo {n + 1}</span><b className="mt-0.5 block text-lg leading-tight">{t}</b><span className="mt-1 block text-sm leading-snug text-white/70">{d}</span></span>
+              <li key={t} className="sh-rise flex items-start gap-3 rounded-2xl border border-white/10 bg-black/25 p-3 backdrop-blur-md" style={{ "--d": `${0.1 + n * 0.12}s` } as React.CSSProperties}>
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-md" style={{ background: `linear-gradient(135deg,${c.a},${c.b})` }}><I size={17} aria-hidden /></span>
+                <span className="min-w-0"><span className="figure text-[10px] font-bold uppercase tracking-[.25em] text-white/45">Passo {n + 1}</span><b className="block text-sm leading-tight">{t}</b><span className="mt-0.5 block text-xs leading-snug text-white/60">{d}</span></span>
               </li>
             ))}
           </ol>

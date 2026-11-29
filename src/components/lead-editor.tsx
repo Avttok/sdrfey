@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { PersonBubble } from "@/components/person-bubble";
 import { RoteiroLink } from "@/components/roteiro-link";
 
@@ -85,7 +86,7 @@ export function LeadEditor({ tagCounts, touchCounts, adminDelete, taskButton, kp
       <SectionCard icon={Pencil} title="Editar dados">
         <div className="grid gap-3 sm:grid-cols-2">
           {input("company", "Razão social", true)}{input("tradeName", "Nome fantasia")}{input("city", "Cidade")}{input("uf", "UF")}
-          {!sellerView && (<label className="block text-sm"><span className="mb-1 block text-muted">Responsável</span><select className={inputCls} disabled={!canEdit} value={f.ownerId ?? ""} onChange={(e) => setF({ ...f, ownerId: e.target.value ? Number(e.target.value) : null })}><option value="">Sem responsável</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>)}
+          {!sellerView && (<label className="block text-sm"><span className="mb-1 block text-muted">Responsável</span><Select className={inputCls} disabled={!canEdit} value={f.ownerId ?? ""} onChange={(e) => setF({ ...f, ownerId: e.target.value ? Number(e.target.value) : null })}><option value="">Sem responsável</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></label>)}
           <label className="block text-sm sm:col-span-2"><span className="mb-1 block text-muted">Observação</span><textarea className={`${inputCls} min-h-24`} disabled={!canEdit} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
         </div>
         <p className="text-xs text-muted">Situação cadastral: {lead.registrationStatus ?? "sem informação"}{lead.enrichedAt ? ` · consultada em ${fmtDate(lead.enrichedAt)}` : ""}</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
@@ -28,8 +29,8 @@ export function AuditFilters({ people, types }: { people: { id: number; name: st
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <L t="De"><DateInput label="De" value={sp.get("from") ?? ""} onChange={(v) => set("from", v)} /></L>
         <L t="Até"><DateInput label="Até" value={sp.get("to") ?? ""} onChange={(v) => set("to", v)} /></L>
-        <L t="Usuário"><select className={inputCls} value={sp.get("user") ?? ""} onChange={(e) => set("user", e.target.value)}><option value="">Todos</option><option value="sistema">Sistema (automático)</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></L>
-        <L t="Tipo"><select className={inputCls} value={sp.get("type") ?? ""} onChange={(e) => set("type", e.target.value)}><option value="">Todos</option>{types.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L>
+        <L t="Usuário"><Select className={inputCls} value={sp.get("user") ?? ""} onChange={(e) => set("user", e.target.value)}><option value="">Todos</option><option value="sistema">Sistema (automático)</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></L>
+        <L t="Tipo"><Select className={inputCls} value={sp.get("type") ?? ""} onChange={(e) => set("type", e.target.value)}><option value="">Todos</option>{types.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></L>
       </div>
     </FilterBar>
   );

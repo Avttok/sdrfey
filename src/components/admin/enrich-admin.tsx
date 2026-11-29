@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Activity, CheckCircle2, Clock, DatabaseZap, ExternalLink, History as HistoryIcon, ListOrdered, Loader2, Mail, Pause, Phone, Play, RotateCcw, Search, ShieldCheck, Sparkles, TriangleAlert, XCircle, Zap } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
@@ -49,8 +50,8 @@ function History() {
     <section className={`${panelCls} overflow-hidden`}>
       <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <label className="min-w-48 flex-1 text-sm"><span className="mb-1 block text-muted">Buscar empresa ou CNPJ</span><input className={inputCls} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></label>
-        <label className="text-sm"><span className="mb-1 block text-muted">Resultado</span><select className={inputCls} value={result} onChange={(e) => { setResult(e.target.value as "all"); setPage(1); }}><option value="all">Todos</option><option value="ok">Deu certo</option><option value="fail">Falhou</option></select></label>
-        <label className="text-sm"><span className="mb-1 block text-muted">Origem</span><select className={inputCls} value={origin} onChange={(e) => { setOrigin(e.target.value); setPage(1); }}><option value="">Todas</option>{Object.entries(ORIGIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="text-sm"><span className="mb-1 block text-muted">Resultado</span><Select className={inputCls} value={result} onChange={(e) => { setResult(e.target.value as "all"); setPage(1); }}><option value="all">Todos</option><option value="ok">Deu certo</option><option value="fail">Falhou</option></Select></label>
+        <label className="text-sm"><span className="mb-1 block text-muted">Origem</span><Select className={inputCls} value={origin} onChange={(e) => { setOrigin(e.target.value); setPage(1); }}><option value="">Todas</option>{Object.entries(ORIGIN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
         {busy && <Loader2 size={18} className="mb-3 animate-spin text-muted" aria-hidden />}
       </div>
       <ul className="divide-y divide-line/70">{data?.rows.map((r) => <LogLine key={r.id} r={r} now={now} />)}{data && !data.rows.length && <li className="p-8 text-center text-sm text-muted">Nenhuma consulta com esses filtros.</li>}{!data && <li className="p-8 text-center text-sm text-muted">Carregando…</li>}</ul>

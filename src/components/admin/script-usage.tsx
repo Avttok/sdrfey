@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -46,8 +47,8 @@ export function UsageView({ data, days, userId, withTests }: { data: Usage; days
   return (
     <div className="space-y-4">
       <section className={`${panelCls} flex flex-wrap items-center gap-2 p-3`}>
-        <select aria-label="Período" className={sel} value={days ?? 0} onChange={(e) => go({ dias: Number(e.target.value) || null })}><option value={0}>Todo o período</option><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option></select>
-        <select aria-label="Pessoa" className={sel} value={userId ?? 0} onChange={(e) => go({ user: Number(e.target.value) || null })}><option value={0}>Todas as pessoas</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+        <Select aria-label="Período" className={sel} value={days ?? 0} onChange={(e) => go({ dias: Number(e.target.value) || null })}><option value={0}>Todo o período</option><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option></Select>
+        <Select aria-label="Pessoa" className={sel} value={userId ?? 0} onChange={(e) => go({ user: Number(e.target.value) || null })}><option value={0}>Todas as pessoas</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={withTests} onChange={(e) => go({ testes: e.target.checked })} /> Incluir testes</label>
         <span className="flex-1" />
         <a href={csv} className={`${sel} inline-flex items-center gap-1.5 hover:border-accent/50`}><Download size={15} aria-hidden /> Baixar CSV</a>

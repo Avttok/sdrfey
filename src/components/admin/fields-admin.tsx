@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Lightbulb, PlusCircle, Sparkles, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { useRun } from "@/components/use-run";
@@ -62,9 +63,9 @@ export function FieldsAdmin({ defs, stats, suggestions }: { defs: FieldDefView[]
           <h2 className="text-base font-bold">{edit.key ? "Editar campo" : "Novo campo"}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-medium">Nome<input className={inputCls} value={edit.label} maxLength={60} onChange={(e) => setEdit({ ...edit, label: e.target.value })} /></label>
-            <label className="space-y-1 text-sm font-medium">Tipo<select className={inputCls} value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as FieldKind })}>{Object.entries(FIELD_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="space-y-1 text-sm font-medium">Vale para<select className={inputCls} value={edit.scope} onChange={(e) => setEdit({ ...edit, scope: e.target.value as "lead" | "person" })}><option value="lead">A empresa</option><option value="person">O contato com quem se fala</option></select></label>
-            <label className="space-y-1 text-sm font-medium">Grupo<select className={inputCls} value={edit.groupName} onChange={(e) => setEdit({ ...edit, groupName: e.target.value })}>{FIELD_GROUPS.map((g) => <option key={g}>{g}</option>)}</select></label>
+            <label className="space-y-1 text-sm font-medium">Tipo<Select className={inputCls} value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as FieldKind })}>{Object.entries(FIELD_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></label>
+            <label className="space-y-1 text-sm font-medium">Vale para<Select className={inputCls} value={edit.scope} onChange={(e) => setEdit({ ...edit, scope: e.target.value as "lead" | "person" })}><option value="lead">A empresa</option><option value="person">O contato com quem se fala</option></Select></label>
+            <label className="space-y-1 text-sm font-medium">Grupo<Select className={inputCls} value={edit.groupName} onChange={(e) => setEdit({ ...edit, groupName: e.target.value })}>{FIELD_GROUPS.map((g) => <option key={g}>{g}</option>)}</Select></label>
             <label className="space-y-1 text-sm font-medium">Confirmar de novo depois de (dias)<input className={inputCls} type="number" min={7} max={1500} value={edit.ttlDays ?? ""} placeholder="Nunca vence" onChange={(e) => setEdit({ ...edit, ttlDays: e.target.value ? Number(e.target.value) : null })} /></label>
             <label className="space-y-1 text-sm font-medium">Prioridade (1 a 99)<input className={inputCls} type="number" min={1} max={99} value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: Number(e.target.value) || 50 })} /></label>
           </div>

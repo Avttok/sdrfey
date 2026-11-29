@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { TaskForLead } from "@/components/task-for-lead";
 import { ClientIds } from "@/components/client-ids";
 import { SocialLink } from "@/components/brand-icons";
@@ -219,8 +220,8 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
                 <Field label="Valor real (R$)"><input className={inputCls} inputMode="decimal" placeholder="Opcional" value={f.realValue} onChange={(e) => set("realValue", e.target.value)} /></Field>
                 <Field label="Nº do pedido"><input className={inputCls} value={f.orderNumber} onChange={(e) => set("orderNumber", e.target.value)} /></Field>
                 <Field label="Data do faturamento"><DateInput label="Data do faturamento" value={f.closedOn} onChange={(v) => set("closedOn", v)} /></Field>
-                <Field label="Frete"><select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></select></Field>
-                <Field label="Condição de pagamento"><select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...termList])].map((t) => <option key={t}>{t}</option>)}</select></Field>
+                <Field label="Frete"><Select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></Select></Field>
+                <Field label="Condição de pagamento"><Select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...termList])].map((t) => <option key={t}>{t}</option>)}</Select></Field>
                 <Field label="Código SAP"><input className={inputCls} value={f.sapCode} onChange={(e) => set("sapCode", e.target.value)} /></Field>
                 <Field label="Valor sem impostos (R$)"><input className={inputCls} inputMode="decimal" value={f.netValue} onChange={(e) => set("netValue", e.target.value)} /></Field>
                 <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={f.isReactivation} onChange={(e) => set("isReactivation", e.target.checked)} /> Cliente reativado</label>
@@ -229,12 +230,12 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
               {lostOpen && !closed && (
                 <div className="space-y-2 rounded-xl border border-danger/40 bg-danger/5 p-3">
                   <Field label="Por que a negociação foi perdida?">
-                    <select className={inputCls} aria-label="Motivo da perda" value={lostKey} onChange={(e) => setLostKey(e.target.value)}>
+                    <Select className={inputCls} aria-label="Motivo da perda" value={lostKey} onChange={(e) => setLostKey(e.target.value)}>
                       <option value="">Escolha o motivo…</option>
                       <optgroup label="Fora do nosso controle">{LOST_REASONS.filter((r) => r.kind === "externo").map((r) => <option key={r.label} value={r.label}>{r.label}</option>)}</optgroup>
                       <optgroup label="Do nosso lado">{LOST_REASONS.filter((r) => r.kind === "interno").map((r) => <option key={r.label} value={r.label}>{r.label}</option>)}</optgroup>
                       <option value={LOST_OTHER}>{LOST_OTHER}</option>
-                    </select>
+                    </Select>
                     {LOST_REASONS.find((r) => r.label === lostKey) && <span className="text-[11px] text-muted">{LOST_REASONS.find((r) => r.label === lostKey)?.hint}</span>}
                   </Field>
                   <textarea className={`${inputCls} min-h-16`} aria-label="Observação da perda" placeholder={lostKey === LOST_OTHER ? "Conte o que aconteceu (obrigatório)" : "Observação (opcional): quem ganhou, preço, prazo…"} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -316,10 +317,10 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
             <div className="flex flex-wrap items-end gap-3">
               {team && !closed && (
                 <label className="block min-w-[14rem] flex-1 text-xs font-medium text-muted">Vendedor responsável
-                  <select aria-label="Trocar vendedor" className={`${inputCls} mt-1`} value={deal.sellerId ?? ""} disabled={pending} onChange={(e) => run(() => reassignDealAction(deal.id, e.target.value ? Number(e.target.value) : null))}>
+                  <Select aria-label="Trocar vendedor" className={`${inputCls} mt-1`} value={deal.sellerId ?? ""} disabled={pending} onChange={(e) => run(() => reassignDealAction(deal.id, e.target.value ? Number(e.target.value) : null))}>
                     <option value="">Devolver ao grupo</option>
                     {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
               )}
               <div className="flex flex-wrap gap-2">

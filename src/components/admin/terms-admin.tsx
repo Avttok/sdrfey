@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Lightbulb, Plus, Search, Tags, Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SectionCard } from "@/components/section-card";
@@ -20,7 +21,7 @@ function TermForm({ init, onDone }: { init: { id?: number; code: string; meaning
     <div className="flex flex-wrap items-end gap-2">
       <label className="text-xs text-muted">Sigla<input aria-label="Sigla" className={`${inputCls} !w-24 uppercase`} maxLength={8} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>
       <label className="min-w-40 flex-1 text-xs text-muted">Significado<input aria-label="Significado" className={inputCls} maxLength={60} value={f.meaning} onChange={(e) => setF({ ...f, meaning: e.target.value })} /></label>
-      <label className="text-xs text-muted">Grupo<select aria-label="Grupo" className={inputCls} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{TERM_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+      <label className="text-xs text-muted">Grupo<Select aria-label="Grupo" className={inputCls} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{TERM_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></label>
       <button type="button" className={btnPrimary} disabled={pending || !f.code || f.meaning.trim().length < 2} onClick={save}>{init.id ? "Salvar" : <><Plus size={15} aria-hidden /> Adicionar</>}</button>
     </div>
   );

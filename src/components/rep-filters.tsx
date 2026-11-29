@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { ListFilter, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -34,7 +35,7 @@ export function RepFilters({ ufs, teams, managers }: { ufs: string[]; teams: str
   const on = KEYS.filter((k) => sp.get(k));
   const status = sp.get("status") ?? "";
   const select = (k: "uf" | "team" | "manager", label: string, all: string, opts: string[]) => (
-    <label className="block text-xs text-muted">{label}<select className={`${inputCls} mt-1`} value={sp.get(k) ?? ""} onChange={(e) => set(k, e.target.value)}><option value="">{all}</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
+    <label className="block text-xs text-muted">{label}<Select className={`${inputCls} mt-1`} value={sp.get(k) ?? ""} onChange={(e) => set(k, e.target.value)}><option value="">{all}</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</Select></label>
   );
   const valueOf = (k: (typeof KEYS)[number]) => { const v = sp.get(k)!; return k === "status" ? (v === "ativo" ? "só ativos" : "só inativos") : k === "sort" ? SORT[v] ?? v : k === "q" ? `“${v}”` : v; };
   const chips = on.length ? (

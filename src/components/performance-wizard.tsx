@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { useBusyWhile } from "@/components/toast";
 import { Calendar, Check, Phone, MessageCircle, Mail, TrendingUp, Clock, MapPin, ListChecks, BarChart3, Handshake, Receipt, Footprints, Target, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, Layers, Loader2, Users } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -147,7 +148,7 @@ export function PerformanceWizard({ kind, sections, people, team }: { kind: Kind
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-muted"><span>ou todas as abas em</span><button type="button" onClick={() => dl("pdf")} className="rounded-xl border border-line px-4 py-2 font-semibold text-fg transition hover:border-accent/60">Baixar PDF</button></div>
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-muted">
               <span>ou só uma aba em CSV:</span>
-              <select value={sheet} onChange={(e) => setSheet(e.target.value)} className="rounded-xl border border-line bg-bg px-3 py-2">{sel.map((id) => <option key={id} value={id}>{sections.find((s) => s.id === id)?.label ?? id}</option>)}</select>
+              <Select value={sheet} onChange={(e) => setSheet(e.target.value)} className="rounded-xl border border-line bg-bg px-3 py-2">{sel.map((id) => <option key={id} value={id}>{sections.find((s) => s.id === id)?.label ?? id}</option>)}</Select>
               <button type="button" onClick={() => dl("csv")} className="rounded-xl border border-line px-4 py-2 font-semibold text-fg transition hover:border-accent/60">Baixar CSV</button>
             </div>
           </div>

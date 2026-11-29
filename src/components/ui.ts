@@ -25,3 +25,7 @@ export const btnSm = "inline-flex h-9 shrink-0 items-center justify-center gap-1
 export const btnSmPrimary = `${btnSm} bg-grad text-on-accent hover:brightness-110`;
 export const btnSmGhost = `${btnSm} border-2 border-line text-ink hover:border-accent/50 hover:bg-sunk`;
 export const btnSmAccent = `${btnSm} border-2 border-accent/50 text-accent hover:bg-accent/10`;
+
+/** Menus e listas suspensas (portal): o cartão de vidro e cada item. Usados pelo Select e pelos menus de contato. */
+export const menuPanelCls = "card-surface rounded-xl border border-line p-1.5 text-ink shadow-xl";
+export const menuItemCls = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition hover:bg-accent/10";

@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Database, Flame, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -64,9 +65,9 @@ export function PurgeCategories({ counts }: { counts: Counts }) {
                     <div className="flex flex-wrap items-end gap-3">
                       {c.test && (
                         <label className="block min-w-36 flex-1 text-xs"><span className="mb-1 block text-muted">O que apagar</span>
-                          <select className={inputCls} value={sc} onChange={(e) => setScope((p) => ({ ...p, [c.key]: e.target.value as "all" | "test" }))}>
+                          <Select className={inputCls} value={sc} onChange={(e) => setScope((p) => ({ ...p, [c.key]: e.target.value as "all" | "test" }))}>
                             <option value="all">Tudo</option><option value="test">Só dados de teste</option>
-                          </select></label>
+                          </Select></label>
                       )}
                       {c.time && (
                         <label className="block min-w-40 flex-1 text-xs"><span className="mb-1 block text-muted">Só anteriores a (opcional)</span>

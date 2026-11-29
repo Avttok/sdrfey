@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { ImportEditor } from "@/components/import-editor";
 import { needsMapping } from "@/modules/import/fields";
 import { AlertTriangle, CircleHelp, FileText, Upload } from "lucide-react";
@@ -54,7 +55,7 @@ export function DealImportForm({ sellers, terms = [] }: { sellers: { id: number;
         <ImportExample headers={DEAL_TEMPLATE_HEADERS} rows={DEAL_TEMPLATE_ROWS} required={["CNPJ"]} fileName="modelo-negociacoes.csv" guide={DEAL_GUIDE} extra={{ "CONDICAO DE PAGAMENTO": terms }} />
         {sellers && (
           <label className="block max-w-xs text-sm"><span className="mb-1 block text-muted">Importar para o vendedor</span>
-            <select className={inputCls} value={seller} onChange={(e) => { setSeller(Number(e.target.value)); setPrev(null); }}>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <Select className={inputCls} value={seller} onChange={(e) => { setSeller(Number(e.target.value)); setPrev(null); }}>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
         )}
       </section>
 

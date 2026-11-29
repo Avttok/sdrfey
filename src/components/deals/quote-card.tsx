@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { BrandLink } from "@/components/brand-icons";
 import { Check, ChevronDown, ChevronUp, FileText, FileUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
@@ -107,9 +108,9 @@ export function QuoteEditor({ dealId, quote, terms, extraPct, icmsPct = null, ic
       <div className="grid gap-x-3 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <label className={lab}>Nº da cotação<input className={inputCls} value={f.number} onChange={(e) => set("number", e.target.value)} /></label>
         <div className={lab}>Data da cotação<DateInput label="Data da cotação" value={f.date} onChange={(v) => set("date", v)} /></div>
-        <label className={lab}>Frete<select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></select></label>
+        <label className={lab}>Frete<Select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></Select></label>
         <label className={lab}>Condição de pagamento
-          <select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...terms])].map((t) => <option key={t}>{t}</option>)}</select></label>
+          <Select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...terms])].map((t) => <option key={t}>{t}</option>)}</Select></label>
         <label className={lab}>Validade (dias)<input className={inputCls} inputMode="numeric" value={f.validity} onChange={(e) => set("validity", e.target.value.replace(/\D/g, ""))} /></label>
         <label className={lab}>Frete negociado (R$)<input className={inputCls} inputMode="decimal" value={f.freightValue} onChange={(e) => set("freightValue", e.target.value)} /></label>
         <label className={lab}>Peso total (kg)<input className={inputCls} inputMode="decimal" placeholder="Ex.: 423,94" value={f.weight} onChange={(e) => set("weight", e.target.value)} /></label>

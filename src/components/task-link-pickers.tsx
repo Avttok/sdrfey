@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { useEffect, useState } from "react";
 import { inputCls } from "@/components/ui";
 import { taskLinkOptionsAction, type TaskLinkOptions } from "@/modules/tasks/actions";
@@ -22,9 +23,9 @@ export function TaskLinkPickers({ leadId, value, onChange, active = true }: { le
   if (!o || (!o.people.length && !o.deals.length && !o.visits.length)) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      {o.people.length > 0 && <label className="block text-sm font-medium">Pessoa<select className={inputCls} value={value.personId} onChange={(e) => onChange({ ...value, personId: e.target.value })}><option value="">—</option>{o.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}</select></label>}
-      {o.deals.length > 0 && <label className="block text-sm font-medium">Negociação<select className={inputCls} value={value.dealId} onChange={(e) => onChange({ ...value, dealId: e.target.value })}><option value="">—</option>{o.deals.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>}
-      {o.visits.length > 0 && <label className="block text-sm font-medium">Visita<select className={inputCls} value={value.visitId} onChange={(e) => onChange({ ...value, visitId: e.target.value })}><option value="">—</option>{o.visits.map((v) => <option key={v.id} value={v.id}>{v.code}{v.date ? ` · ${v.date}` : ""}</option>)}</select></label>}
+      {o.people.length > 0 && <label className="block text-sm font-medium">Pessoa<Select className={inputCls} value={value.personId} onChange={(e) => onChange({ ...value, personId: e.target.value })}><option value="">—</option>{o.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}</Select></label>}
+      {o.deals.length > 0 && <label className="block text-sm font-medium">Negociação<Select className={inputCls} value={value.dealId} onChange={(e) => onChange({ ...value, dealId: e.target.value })}><option value="">—</option>{o.deals.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</Select></label>}
+      {o.visits.length > 0 && <label className="block text-sm font-medium">Visita<Select className={inputCls} value={value.visitId} onChange={(e) => onChange({ ...value, visitId: e.target.value })}><option value="">—</option>{o.visits.map((v) => <option key={v.id} value={v.id}>{v.code}{v.date ? ` · ${v.date}` : ""}</option>)}</Select></label>}
     </div>
   );
 }

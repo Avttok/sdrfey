@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Building2, Layers, ListFilter, Search, Tag, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -85,7 +86,7 @@ export function LeadFilters({ catalog, people, ufs, sellerView, batches = [] }: 
             <Section icon={Layers} title="Tipo e origem">
               <div className="grid gap-x-6 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
                 <FilterGroup title="Tipo de lead"><div className="flex flex-wrap gap-1.5">{([["", "Todos"], ["prospect", "Prospecção (novos)"], ["inativo", "Inativos (já clientes)"]] as const).map(([k, l]) => <Pill key={k} on={(sp.get("tipo") ?? "") === k} onClick={() => set("tipo", k)}>{l}</Pill>)}</div></FilterGroup>
-                <FilterGroup title="Importação" hint="de qual planilha veio"><select aria-label="Importação" className={inputCls} value={sp.get("lote") ?? ""} onChange={(e) => set("lote", e.target.value)}><option value="">Todas</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select></FilterGroup>
+                <FilterGroup title="Importação" hint="de qual planilha veio"><Select aria-label="Importação" className={inputCls} value={sp.get("lote") ?? ""} onChange={(e) => set("lote", e.target.value)}><option value="">Todas</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</Select></FilterGroup>
                 <FilterGroup title="Situação no sistema"><div className="space-y-2">
                   <Tri3 label="Já atendido" v={({ "1": "sim", "0": "nao" } as Record<string, Tri>)[sp.get("servido") ?? ""] ?? ""} set={(t) => set("servido", t === "sim" ? "1" : t === "nao" ? "0" : "")} labels={["Tudo", "Sim", "Nunca"]} />
                   <Tri3 label="Código EOX" v={({ "1": "sim", "0": "nao" } as Record<string, Tri>)[sp.get("eox") ?? ""] ?? ""} set={(t) => set("eox", t === "sim" ? "1" : t === "nao" ? "0" : "")} />
@@ -98,8 +99,8 @@ export function LeadFilters({ catalog, people, ufs, sellerView, batches = [] }: 
           <Section icon={Building2} title="Empresa e contato">
             <div className="grid gap-x-6 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
               <FilterGroup title="Situação cadastral" span="md:col-span-2 xl:col-span-2"><div className="flex flex-wrap gap-1.5">{["", "ATIVA", "BAIXADA", "INAPTA", "SUSPENSA", "NULA"].map((st) => <Pill key={st} on={(sp.get("status") ?? "") === st} onClick={() => set("status", st)}>{st ? st[0] + st.slice(1).toLowerCase() : "Todas"}</Pill>)}</div></FilterGroup>
-              {!sellerView && <FilterGroup title="Responsável"><select aria-label="Responsável" className={inputCls} value={sp.get("owner") ?? ""} onChange={(e) => set("owner", e.target.value)}><option value="">Todos</option><option value="-">Sem responsável</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></FilterGroup>}
-              <FilterGroup title="Onde fica"><div className="grid gap-2 sm:grid-cols-[7rem_1fr]">{field("Estado", <select className={inputCls} value={sp.get("uf") ?? ""} onChange={(e) => set("uf", e.target.value)}><option value="">Todos</option>{ufs.map((u) => <option key={u}>{u}</option>)}</select>)}{field("Cidade", <input className={inputCls} placeholder="Parte do nome" defaultValue={sp.get("city") ?? ""} onBlur={(e) => set("city", e.target.value.trim())} />)}</div></FilterGroup>
+              {!sellerView && <FilterGroup title="Responsável"><Select aria-label="Responsável" className={inputCls} value={sp.get("owner") ?? ""} onChange={(e) => set("owner", e.target.value)}><option value="">Todos</option><option value="-">Sem responsável</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FilterGroup>}
+              <FilterGroup title="Onde fica"><div className="grid gap-2 sm:grid-cols-[7rem_1fr]">{field("Estado", <Select className={inputCls} value={sp.get("uf") ?? ""} onChange={(e) => set("uf", e.target.value)}><option value="">Todos</option>{ufs.map((u) => <option key={u}>{u}</option>)}</Select>)}{field("Cidade", <input className={inputCls} placeholder="Parte do nome" defaultValue={sp.get("city") ?? ""} onBlur={(e) => set("city", e.target.value.trim())} />)}</div></FilterGroup>
               <FilterGroup title="Contatos" span="md:col-span-2 xl:col-span-1"><div className="space-y-2">
                 <Tri3 label="Telefone" v={({ "1": "sim", "0": "nao" } as Record<string, Tri>)[sp.get("phone") ?? ""] ?? ""} set={(t) => set("phone", t === "sim" ? "1" : t === "nao" ? "0" : "")} />
                 <Tri3 label="E-mail" v={({ "1": "sim", "0": "nao" } as Record<string, Tri>)[sp.get("email") ?? ""] ?? ""} set={(t) => set("email", t === "sim" ? "1" : t === "nao" ? "0" : "")} />

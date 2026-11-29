@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { invalidReq } from "@/components/invalid-confirm";
 import { Ban, Copy, Mail, Phone, Plus, SearchCheck, Trash2, UserRound, Users } from "lucide-react";
 import { useState } from "react";
@@ -70,7 +71,7 @@ export function LeadContacts({ lead, canEdit }: { lead: LeadView; canEdit: boole
               <UserRound size={16} aria-hidden className="text-accent" />
               <span className="min-w-0 flex-1 text-sm font-bold">{x.name}{x.roleTitle ? <span className="font-normal text-muted"> · {x.roleTitle}</span> : null}{x.status !== "ativo" && <span className="ml-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-semibold">{STATUS[x.status]}</span>}</span>
               {canEdit && <>
-                <select aria-label={`Situação de ${x.name}`} className="rounded-lg border border-line bg-surface px-2 py-1 text-xs" value={x.status} onChange={(e) => run(() => setPersonStatusAction(lead.id, x.id, e.target.value as "ativo" | "saiu" | "invalido"))}><option value="ativo">Ativo</option><option value="saiu">Não trabalha mais lá</option><option value="invalido">Contato inválido</option></select>
+                <Select aria-label={`Situação de ${x.name}`} className="rounded-lg border border-line bg-surface px-2 py-1 text-xs" value={x.status} onChange={(e) => run(() => setPersonStatusAction(lead.id, x.id, e.target.value as "ativo" | "saiu" | "invalido"))}><option value="ativo">Ativo</option><option value="saiu">Não trabalha mais lá</option><option value="invalido">Contato inválido</option></Select>
                 <button type="button" aria-label="Remover pessoa" title="Remover pessoa" onClick={() => ask({ title: "Remover esta pessoa?", body: `${x.name} será removida deste lead. Os telefones e e-mails dela continuam no lead, sem pessoa.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removePersonAction(lead.id, x.id)) })}><Trash2 size={15} /></button>
               </>}
             </div>
@@ -86,7 +87,7 @@ export function LeadContacts({ lead, canEdit }: { lead: LeadView; canEdit: boole
           {solo.map((c) => (
             <div key={c.id} className="space-y-1">
               {row(c)}
-              {canEdit && lead.people.length > 0 && <label className="flex items-center gap-2 pl-7 text-xs text-muted">Pertence a<select aria-label="Ligar a uma pessoa" className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink" value="" onChange={(e) => e.target.value && run(() => setChannelPersonAction(lead.id, c.id, Number(e.target.value)))}><option value="">escolher pessoa…</option>{lead.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+              {canEdit && lead.people.length > 0 && <label className="flex items-center gap-2 pl-7 text-xs text-muted">Pertence a<Select aria-label="Ligar a uma pessoa" className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink" value="" onChange={(e) => e.target.value && run(() => setChannelPersonAction(lead.id, c.id, Number(e.target.value)))}><option value="">escolher pessoa…</option>{lead.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>}
             </div>
           ))}
           {solo.length === 0 && <li className="text-xs text-muted">Todos os contatos já têm dono.</li>}

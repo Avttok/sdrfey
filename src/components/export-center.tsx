@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Calendar, ListChecks, Contact, Download, FileSpreadsheet, Handshake, Loader2, MapPin, Package, Phone, Play, Radar, ScrollText, Search, ShieldCheck, Users, X } from "lucide-react";
 import { EX_FORMATS, type ExDataset, type ExFilter, type ExFormat } from "@/config/export-spec";
@@ -132,7 +133,7 @@ export function ExportCenter({ datasets, canPackage }: { datasets: ExDataset[]; 
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <label className="space-y-1"><span className="block text-sm">Ordenar por</span>
-                <select value={sort?.key ?? ""} onChange={(e) => setSort(e.target.value ? { key: e.target.value, dir: sort?.dir ?? "asc" } : null)} className={inputCls}><option value="">Padrão</option>{ds.columns.filter((c) => cols.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
+                <Select value={sort?.key ?? ""} onChange={(e) => setSort(e.target.value ? { key: e.target.value, dir: sort?.dir ?? "asc" } : null)} className={inputCls}><option value="">Padrão</option>{ds.columns.filter((c) => cols.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</Select></label>
               {sort && <Segmented label="Sentido" value={sort.dir} onChange={(dir) => setSort({ ...sort, dir })} options={[["asc", "A → Z"], ["desc", "Z → A"]]} />}
               <label className="space-y-1"><span className="block text-sm">Limite de linhas</span><input type="number" min={1} inputMode="numeric" placeholder="Todas" value={limit} onChange={(e) => setLimit(e.target.value)} className={`${inputCls} !w-32`} /></label>
             </div>

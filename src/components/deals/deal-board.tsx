@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { FilterBar } from "@/components/filter-bar";
 import { Building2, MessageCircle, CalendarCheck, CalendarClock, Clock, FileText, LayoutGrid, MapPin, Phone, PhoneCall, Rows3, ScrollText, Search, Columns3, UserPlus, UserRound, X } from "lucide-react";
 import Link from "next/link";
@@ -103,9 +104,9 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag, staleDays, onMove }: { 
       {onMove && open && !!d.sellerId && (
         <div className={`relative z-10 ${tight ? "px-3 pb-2" : "px-4 pb-3"}`}>
           <label className="flex items-center gap-2 text-[11px] font-semibold text-muted">Mover para
-            <select aria-label={`Mover ${d.company} para outra etapa`} value={d.stage === "negociacao" ? "cotacao" : d.stage} onChange={(e) => onMove(d.id, e.target.value as DealStage)} className="min-h-7 flex-1 rounded-lg border border-line bg-panel px-2 text-xs font-medium text-ink">
+            <Select aria-label={`Mover ${d.company} para outra etapa`} value={d.stage === "negociacao" ? "cotacao" : d.stage} onChange={(e) => onMove(d.id, e.target.value as DealStage)} className="min-h-7 flex-1 rounded-lg border border-line bg-panel px-2 text-xs font-medium text-ink">
               {OPEN_STAGES.map((st) => <option key={st} value={st}>{STAGE_META[st].label}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
       )}

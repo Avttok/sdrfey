@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Bold, Eraser, ImagePlus, Italic, Link2, Underline } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useToast } from "@/components/toast";
@@ -64,12 +65,12 @@ export function RichEditor({ value, onChange, img = DEFAULT_IMG }: { value: stri
         <button type="button" className={btn} aria-label="Negrito" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("bold")}><Bold size={15} /></button>
         <button type="button" className={btn} aria-label="Itálico" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("italic")}><Italic size={15} /></button>
         <button type="button" className={btn} aria-label="Sublinhado" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("underline")}><Underline size={15} /></button>
-        <select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Fonte" defaultValue="" onChange={(e) => { if (e.target.value) cmd("fontName", e.target.value); e.target.value = ""; }}>
+        <Select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Fonte" defaultValue="" onChange={(e) => { if (e.target.value) cmd("fontName", e.target.value); e.target.value = ""; }}>
           <option value="">Fonte</option>{FONTS.map((f) => <option key={f}>{f}</option>)}
-        </select>
-        <select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Tamanho" defaultValue="" onChange={(e) => { if (e.target.value) cmd("fontSize", e.target.value); e.target.value = ""; }}>
+        </Select>
+        <Select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Tamanho" defaultValue="" onChange={(e) => { if (e.target.value) cmd("fontSize", e.target.value); e.target.value = ""; }}>
           <option value="">Tamanho</option>{SIZES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-        </select>
+        </Select>
         <label className="flex items-center gap-1 text-xs text-muted">Cor <input type="color" aria-label="Cor do texto" className="size-8 cursor-pointer rounded border border-line bg-transparent" onChange={(e) => cmd("foreColor", e.target.value)} /></label>
         <button type="button" className={btn} aria-label="Link" onMouseDown={(e) => e.preventDefault()} onClick={() => { const u = prompt("Endereço do link (https://…)"); if (u && /^(https?:|mailto:)/i.test(u)) cmd("createLink", u); }}><Link2 size={15} /></button>
         <button type="button" className={btn} aria-label="Imagem" title="Inserir imagem (do computador ou por endereço)" onMouseDown={(e) => e.preventDefault()} onClick={() => {
@@ -77,9 +78,9 @@ export function RichEditor({ value, onChange, img = DEFAULT_IMG }: { value: stri
           if (u && /^https:\/\//i.test(u)) cmd("insertImage", u); else if (u === "") file.current?.click();
         }}><ImagePlus size={15} /></button>
         <button type="button" className={btn} aria-label="Limpar formatação" onMouseDown={(e) => e.preventDefault()} onClick={() => cmd("removeFormat")}><Eraser size={15} /></button>
-        <select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Inserir variável" defaultValue="" onChange={(e) => { if (e.target.value) cmd("insertText", `{${e.target.value}}`); e.target.value = ""; }}>
+        <Select className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Inserir variável" defaultValue="" onChange={(e) => { if (e.target.value) cmd("insertText", `{${e.target.value}}`); e.target.value = ""; }}>
           <option value="">+ Variável</option>{TEMPLATE_VARIABLES.map((v) => <option key={v} value={v}>{`{${v}}`}</option>)}
-        </select>
+        </Select>
         <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
           try { const d = await shrink(f, img); if (d.length > img.kb * 1024 * 1.5) toast("warn", "Imagem pesada demais. Escolha uma menor."); else cmd("insertImage", d); } catch { toast("warn", "Não consegui ler essa imagem."); }

@@ -1,3 +1,4 @@
+import { Select } from "@/components/select";
 import { FilterBar } from "@/components/filter-bar";
 import { db } from "@/db";
 import { Pagination } from "@/components/pagination";
@@ -95,9 +96,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <div className="text-sm"><span className="mb-1 block text-muted">De</span><DateField name="from" label="De" defaultValue={f.from} /></div>
         <div className="text-sm"><span className="mb-1 block text-muted">Até</span><DateField name="to" label="Até" defaultValue={f.to} /></div>
         <label className="text-sm"><span className="mb-1 block text-muted">Qualificação</span>
-          <select name="qual" defaultValue={f.qual ?? ""} className={inputCls}>
+          <Select name="qual" defaultValue={f.qual ?? ""} className={inputCls}>
             <option value="">Todas</option><option value="qualificado">Qualificado</option><option value="desqualificado">Desqualificado</option><option value="sem">Sem qualificação</option>
-          </select>
+          </Select>
         </label>
         <div className="flex items-end gap-2">
           <label className="flex items-center gap-1.5 pb-2.5 text-sm"><input type="checkbox" name="visit" value="1" defaultChecked={!!f.visit} className="size-4" /> Só com visita</label>

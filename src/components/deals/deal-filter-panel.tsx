@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { FilterGroup as Group, Pill, Tri3 } from "@/components/filter-ui";
 import { DateInput } from "@/components/date-input";
 import { inputCls } from "@/components/ui";
@@ -23,18 +24,18 @@ export function DealFilterPanel({ f, set, opts }: { f: DF; set: (p: Partial<DF>)
         <div className="flex flex-wrap gap-1.5">{STAGES.map((s) => <Pill key={s} on={f.stages.includes(s)} color={STAGE_META[s].color} onClick={() => set({ stages: toggle(f.stages, s) })}>{STAGE_META[s].label}</Pill>)}</div>
       </Group>
       <Group title="Ordenar por">
-        <select aria-label="Ordenar por" className={inputCls} value={f.sort} onChange={(e) => set({ sort: e.target.value as DF["sort"] })}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Select aria-label="Ordenar por" className={inputCls} value={f.sort} onChange={(e) => set({ sort: e.target.value as DF["sort"] })}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </Group>
 
       <Group title="Responsáveis">
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block text-xs text-muted">Vendedor<select className={`${inputCls} mt-1`} value={f.seller} onChange={(e) => set({ seller: e.target.value })}><option value="">Todos</option><option value="0">Sem vendedor</option>{opts.sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label className="block text-xs text-muted">SDR que repassou<select className={`${inputCls} mt-1`} value={f.sdr} onChange={(e) => set({ sdr: e.target.value })}><option value="">Todos</option>{opts.sdrs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="block text-xs text-muted">Vendedor<Select className={`${inputCls} mt-1`} value={f.seller} onChange={(e) => set({ seller: e.target.value })}><option value="">Todos</option><option value="0">Sem vendedor</option>{opts.sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
+          <label className="block text-xs text-muted">SDR que repassou<Select className={`${inputCls} mt-1`} value={f.sdr} onChange={(e) => set({ sdr: e.target.value })}><option value="">Todos</option>{opts.sdrs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></label>
         </div>
       </Group>
       <Group title="Onde fica">
         <div className="grid gap-2 sm:grid-cols-[7rem_1fr]">
-          <label className="block text-xs text-muted">Estado<select className={`${inputCls} mt-1`} value={f.uf} onChange={(e) => set({ uf: e.target.value })}><option value="">Todos</option>{opts.ufs.map((u) => <option key={u}>{u}</option>)}</select></label>
+          <label className="block text-xs text-muted">Estado<Select className={`${inputCls} mt-1`} value={f.uf} onChange={(e) => set({ uf: e.target.value })}><option value="">Todos</option>{opts.ufs.map((u) => <option key={u}>{u}</option>)}</Select></label>
           <label className="block text-xs text-muted">Cidade<input className={`${inputCls} mt-1`} placeholder="Parte do nome" value={f.city} onChange={(e) => set({ city: e.target.value })} /></label>
         </div>
       </Group>
@@ -49,7 +50,7 @@ export function DealFilterPanel({ f, set, opts }: { f: DF; set: (p: Partial<DF>)
         <div className="grid grid-cols-2 gap-2"><DateInput label="Aberta a partir de" value={f.from} onChange={(v) => set({ from: v })} /><DateInput label="Aberta até" value={f.to} onChange={(v) => set({ to: v })} /></div>
       </Group>
       <Group title="Sem contato há" hint="(só abertas)">
-        <select aria-label="Sem contato há" className={inputCls} value={f.idle} onChange={(e) => set({ idle: e.target.value })}>{IDLE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Select aria-label="Sem contato há" className={inputCls} value={f.idle} onChange={(e) => set({ idle: e.target.value })}>{IDLE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </Group>
       <Group title="Tipo de aviso">
         <div className="flex flex-wrap gap-1.5">{ALERTS.map((a) => <Pill key={a} on={f.alerts.includes(a)} onClick={() => set({ alerts: toggle(f.alerts, a) })}>{ALERT_LABEL[a]}</Pill>)}</div>

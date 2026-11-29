@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Floating } from "@/components/floating";
 import { ArrowDown, ArrowUp, FolderPlus, RotateCcw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -66,10 +67,10 @@ export function NavCustomForm({ scope, initial, base, tree: tree0, hadTree }: { 
       <li key={href} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-panel/70 px-3 py-2 transition hover:border-accent/40">
         <IconPick value={own.icon ?? inh.icon} fallback={(inh.icon && NAV_ICONS[inh.icon]) || n.icon} onChange={(k) => setItem(href, { icon: k })} />
         <input className={`${inputCls} !h-10 min-w-[8rem] flex-1`} maxLength={24} placeholder={`${n.group ? `${n.group} · ` : ""}${inh.label ?? n.label}`} value={own.label ?? ""} onChange={(e) => setItem(href, { label: e.target.value })} aria-label={`Nome de ${n.label}`} />
-        <select aria-label={`Pasta de ${n.label}`} value={current} onChange={(e) => moveTo(href, e.target.value)} className="h-10 rounded-lg border border-line bg-panel px-2 text-xs">
+        <Select aria-label={`Pasta de ${n.label}`} value={current} onChange={(e) => moveTo(href, e.target.value)} className="h-10 rounded-lg border border-line bg-panel px-2 text-xs">
           <option value="">Solta (sem pasta)</option>
           {folders.map((f) => <option key={f.id} value={f.id}>Pasta: {f.label}</option>)}
-        </select>
+        </Select>
         <button type="button" className="rounded-md p-2 text-muted hover:bg-line hover:text-ink disabled:opacity-30" disabled={!c.items[href]} aria-label={`Restaurar ${n.label}`} title={`Restaurar nome e ícone (padrão: ${n.label})`} onClick={() => resetItem(href)}><RotateCcw size={15} /></button>
         <button type="button" aria-label={`Subir ${n.label}`} disabled={pos === 0} onClick={() => onMove(-1)} className="rounded-md p-1.5 hover:bg-line disabled:opacity-30"><ArrowUp size={15} /></button>
         <button type="button" aria-label={`Descer ${n.label}`} disabled={pos === len - 1} onClick={() => onMove(1)} className="rounded-md p-1.5 hover:bg-line disabled:opacity-30"><ArrowDown size={15} /></button>

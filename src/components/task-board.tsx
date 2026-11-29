@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { AlarmClock, CalendarClock, Check, ChevronDown, ExternalLink, Link2, ListChecks, Phone, Plus, RotateCcw, Trash2, UserRound, X } from "lucide-react";
 import { RoteiroLink } from "@/components/roteiro-link";
 import Link from "next/link";
@@ -56,9 +57,9 @@ export function TaskBoard({ area, open, done, people, viewing, meId, otherName }
     <div className="space-y-4">
       {people.length > 1 && (
         <label className="flex flex-wrap items-center gap-2 text-sm"><UserRound size={16} aria-hidden className="text-muted" /> <span className="font-medium">Tarefas de</span>
-          <select className={`${inputCls} !w-auto`} value={viewing} onChange={(e) => router.push(`?u=${e.target.value}`)}>
+          <Select className={`${inputCls} !w-auto`} value={viewing} onChange={(e) => router.push(`?u=${e.target.value}`)}>
             {people.map((p) => <option key={p.id} value={p.id}>{p.id === meId ? `${p.name} (você)` : p.name}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {otherName && <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">Você está vendo as tarefas de <b className="text-ink">{otherName}</b>. Só quem criou consegue concluir ou mudar.</p>}

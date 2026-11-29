@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { callNumber } from "@/components/call-number";
 import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { outcomeOf } from "@/config/touches";
@@ -617,7 +618,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                       );
                     })}
                   </ul>
-                  <label className="block text-sm font-medium">Modelo<select className={inputCls} value={tplId} onChange={(e) => setTplId(Number(e.target.value))}>{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+                  <label className="block text-sm font-medium">Modelo<Select className={inputCls} value={tplId} onChange={(e) => setTplId(Number(e.target.value))}>{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></label>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={btnPrimary} onClick={copyAndOpen}><Send size={16} aria-hidden /> Copiar e abrir e-mail</button>
                     <button type="button" className={btnGhost} onClick={copyFormatted}><Copy size={16} aria-hidden /> Só copiar</button>

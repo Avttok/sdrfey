@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Calculator, Clock, FileUp, MapPin, Pencil, Plus, Search, Trash2, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -40,8 +41,8 @@ function Editor({ d, setD, onClose, onDelete }: { d: Draft; setD: (d: Draft) => 
         <Block title="Quem e onde" icon={MapPin}>
           <div className="grid gap-3 sm:grid-cols-3">
             {f("name", "Transportadora")}
-            <label className="block text-sm"><span className="mb-1 block text-muted">Tipo de frete</span><select className={inputCls} value={d.mode} onChange={(e) => setD({ ...d, mode: e.target.value as FreightMode })}>{Object.entries(FREIGHT_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            {d.id ? <label className="block text-sm"><span className="mb-1 block text-muted">Estado</span><select className={inputCls} value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></label> : null}
+            <label className="block text-sm"><span className="mb-1 block text-muted">Tipo de frete</span><Select className={inputCls} value={d.mode} onChange={(e) => setD({ ...d, mode: e.target.value as FreightMode })}>{Object.entries(FREIGHT_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
+            {d.id ? <label className="block text-sm"><span className="mb-1 block text-muted">Estado</span><Select className={inputCls} value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></label> : null}
           </div>
           {!d.id && (
             <div className="mt-3 text-sm">
@@ -152,14 +153,14 @@ export function CarriersView({ rows, canEdit }: { rows: CarrierRow[]; canEdit: b
         <div className="grid gap-x-6 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
           <FilterGroup title="Tipo de frete"><div className="flex flex-wrap gap-1.5"><Pill on={mode === ""} onClick={() => setMode("")}>Todos</Pill>{(Object.keys(FREIGHT_MODES) as FreightMode[]).map((m) => <Pill key={m} on={mode === m} onClick={() => setMode(mode === m ? "" : m)} color={MODE_HEX[m]}>{m}</Pill>)}</div></FilterGroup>
           <FilterGroup title="Situação"><div className="flex flex-wrap gap-1.5">{([["", "Todas"], ["ativa", "Só ativas"], ["inativa", "Só inativas"]] as const).map(([k, l]) => <Pill key={k} on={status === k} onClick={() => setStatus(k)}>{l}</Pill>)}</div></FilterGroup>
-          <FilterGroup title="Estado"><select aria-label="Estado" className={inputCls} value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Todos os estados</option>{ufsWith.map((u) => <option key={u}>{u}</option>)}</select></FilterGroup>
+          <FilterGroup title="Estado"><Select aria-label="Estado" className={inputCls} value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Todos os estados</option>{ufsWith.map((u) => <option key={u}>{u}</option>)}</Select></FilterGroup>
           <FilterGroup title="Ordenar por" span="md:col-span-2 xl:col-span-3"><div className="flex flex-wrap gap-1.5">{(Object.keys(SORTS) as SortKey[]).map((k) => <Pill key={k} on={sort === k} onClick={() => setSort(k)}>{SORTS[k]}</Pill>)}</div></FilterGroup>
         </div>
       </FilterBar>
 
       <Panel icon={Calculator} hex={HEX} title="Frete estimado" hint="Escolha um estado nos filtros, digite o valor do pedido e veja da mais barata para a mais cara.">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          <label className="block text-sm"><span className="mb-1 block text-muted">Estado</span><select aria-label="Estado da calculadora" className={`${inputCls} !w-36`} value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Escolher…</option>{ufsWith.map((u) => <option key={u}>{u}</option>)}</select></label>
+          <label className="block text-sm"><span className="mb-1 block text-muted">Estado</span><Select aria-label="Estado da calculadora" className={`${inputCls} !w-36`} value={uf} onChange={(e) => setUf(e.target.value)}><option value="">Escolher…</option>{ufsWith.map((u) => <option key={u}>{u}</option>)}</Select></label>
           <label className="block text-sm"><span className="mb-1 block text-muted">Valor do pedido (R$)</span><input className={`${inputCls} !w-44 text-right`} inputMode="decimal" placeholder="12.500,00" value={calcValue} onChange={(e) => setCalcValue(e.target.value)} /></label>
           <div className="flex flex-wrap items-center gap-1.5 pb-0.5">{(Object.keys(REGIONS) as Region[]).map((r) => <Pill key={r} on={region === r} onClick={() => setRegion(r)}>{REGIONS[r]}</Pill>)}</div>
         </div>

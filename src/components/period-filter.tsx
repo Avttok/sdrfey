@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
@@ -30,9 +31,9 @@ export function PeriodFilter({ kind, value, max }: { kind: "day" | "month"; valu
       <button type="button" className={btn} aria-label={kind === "day" ? "Dia anterior" : "Mês anterior"} onClick={() => go(prev)}><ChevronLeft size={16} aria-hidden /></button>
       {kind === "day"
         ? <div className="w-40"><DateInput label="Dia das metas" value={value} onChange={(d) => d && d <= max && go(d)} /></div>
-        : <select aria-label="Mês das metas" className="h-9 rounded-lg border border-line bg-panel px-3 text-sm" value={value} onChange={(e) => go(e.target.value)}>
+        : <Select aria-label="Mês das metas" className="h-9 rounded-lg border border-line bg-panel px-3 text-sm" value={value} onChange={(e) => go(e.target.value)}>
             {months.map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5)) - 1]} de {m.slice(0, 4)}</option>)}
-          </select>}
+          </Select>}
       <button type="button" className={btn} aria-label={kind === "day" ? "Próximo dia" : "Próximo mês"} disabled={next > max} onClick={() => go(next)}><ChevronRight size={16} aria-hidden /></button>
       {value !== max && <button type="button" className="h-9 rounded-lg border border-line bg-panel px-3 text-sm font-medium transition hover:text-accent" onClick={() => go(max)}>{kind === "day" ? "Hoje" : "Mês atual"}</button>}
     </div>

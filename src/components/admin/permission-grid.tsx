@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { PERMISSIONS } from "@/config/permissions";
 
 const GROUPS = ["Abas", "Painel", "Funções"] as const;
@@ -20,7 +21,7 @@ export function PermissionGrid({ mode, value, onChange }: { mode: "role" | "user
               ) : (
                 <label key={p.key} className="flex items-center justify-between gap-2 rounded-lg bg-sunk px-3 py-2 text-sm">
                   <span>{p.label}</span>
-                  <select
+                  <Select
                     aria-label={p.label}
                     className="rounded-md border border-line bg-panel px-1.5 py-1 text-xs"
                     value={p.key in value ? (value[p.key] ? "1" : "0") : ""}
@@ -34,7 +35,7 @@ export function PermissionGrid({ mode, value, onChange }: { mode: "role" | "user
                     <option value="">Padrão do cargo</option>
                     <option value="1">Liberar</option>
                     <option value="0">Bloquear</option>
-                  </select>
+                  </Select>
                 </label>
               ),
             )}

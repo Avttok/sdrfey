@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronDown, ExternalLink, Link2, Mail, MessageCircle, Phone, StickyNote, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useMemo, useRef, useState } from "react";
@@ -83,7 +84,7 @@ function Line({ d, meId, canClaim, probs, staleDays }: { d: DealWithExtra; meId:
           <Link href={`/negociacoes/${d.id}`} className="block truncate font-semibold hover:text-accent hover:underline" title={d.company}>{d.company}</Link>
           <p className="truncate text-xs text-muted">{[d.city && `${d.city}/${d.uf}`, d.contactName, d.phone && fmtPhone(d.phone)].filter(Boolean).join(" · ") || "Sem dados de contato"}</p>
         </td>
-        <td className="px-2 py-2">{editable ? <select aria-label={`Etapa de ${d.company}`} disabled={pending || !d.sellerId} value={d.stage} onChange={(e) => run(() => setStageAction(d.id, e.target.value as DealStage))} className={`${inputCls} !w-auto !py-1 !text-xs font-semibold`} style={{ borderColor: STAGE_META[d.stage].color }}>{stageList.map((s) => <option key={s} value={s}>{STAGE_META[s].label}</option>)}</select> : <StageChip stage={d.stage} />}</td>
+        <td className="px-2 py-2">{editable ? <Select aria-label={`Etapa de ${d.company}`} disabled={pending || !d.sellerId} value={d.stage} onChange={(e) => run(() => setStageAction(d.id, e.target.value as DealStage))} className={`${inputCls} !w-auto !py-1 !text-xs font-semibold`} style={{ borderColor: STAGE_META[d.stage].color }}>{stageList.map((s) => <option key={s} value={s}>{STAGE_META[s].label}</option>)}</Select> : <StageChip stage={d.stage} />}</td>
         <td className="whitespace-nowrap px-2 py-2 text-xs">{d.sellerName ? <b className="font-semibold">{d.sellerId === meId ? "Você" : d.sellerName}</b> : canClaim && editable ? <button type="button" disabled={pending} onClick={() => run(() => claimDealAction(d.id))} className={`${btnPrimary} !px-2.5 !py-1 !text-xs`}><UserPlus size={12} aria-hidden /> Assumir</button> : <span className="text-muted">Sem vendedor</span>}</td>
         <td className="figure whitespace-nowrap px-2 py-2 text-right font-bold">{d.mainCents ? fmtBRL(d.mainCents) : <span className="font-normal text-muted">—</span>}</td>
         <td className="figure whitespace-nowrap px-2 py-2 text-right text-xs text-muted">{editable && d.mainCents ? fmtBRL(Math.round(d.mainCents * ((probs[d.stage] ?? 0) / 100))) : "—"}</td>

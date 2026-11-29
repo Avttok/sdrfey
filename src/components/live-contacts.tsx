@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { AtSign, Check, NotebookPen, Pencil, Phone, Plus, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
@@ -108,10 +109,10 @@ export function LiveContacts({ onNote, leadId, people, channels, talkingId, onTa
         <div className="mt-3 space-y-3 rounded-xl bg-sunk p-3">
           {people.length > 0 && (
             <label className="block text-xs font-semibold text-muted">Anotar para
-              <select className={`${inputCls} mt-1`} value={String(target)} onChange={(e) => setTarget(e.target.value === "new" ? "new" : Number(e.target.value))}>
+              <Select className={`${inputCls} mt-1`} value={String(target)} onChange={(e) => setTarget(e.target.value === "new" ? "new" : Number(e.target.value))}>
                 <option value="new">Uma pessoa nova</option>
                 {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.roleTitle ? ` · ${p.roleTitle}` : ""}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           <div className="grid gap-3 sm:grid-cols-2">

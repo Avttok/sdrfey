@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Check, FileUp, Loader2, History, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -162,9 +163,9 @@ export function NewDeal({ terms }: { terms: string[] }) {
             <label className="block"><span className="mb-1 block text-muted">CEP</span><input className={inputCls} inputMode="numeric" value={f.zip} onChange={(e) => set("zip", e.target.value)} /></label>
             <label className="block"><span className="mb-1 block text-muted">Cidade / UF</span><span className="flex gap-2"><input className={inputCls} aria-label="Cidade" value={f.city} onChange={(e) => set("city", e.target.value)} /><input className={`${inputCls} !w-16 uppercase`} aria-label="UF" maxLength={2} value={f.uf} onChange={(e) => set("uf", e.target.value)} /></span></label>
             <label className="block"><span className="mb-1 block text-muted">Inscrição estadual</span><input className={inputCls} value={f.stateReg} onChange={(e) => set("stateReg", e.target.value)} /></label>
-            <label className="block"><span className="mb-1 block text-muted">Frete</span><select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></select></label>
+            <label className="block"><span className="mb-1 block text-muted">Frete</span><Select className={inputCls} value={f.freight} onChange={(e) => set("freight", e.target.value)}><option value="">—</option><option>CIF</option><option>FOB</option><option>RED</option></Select></label>
             <label className="block"><span className="mb-1 block text-muted">Código SAP</span><input className={inputCls} value={f.sapCode} onChange={(e) => set("sapCode", e.target.value)} /></label>
-            <label className="block"><span className="mb-1 block text-muted">Condição de pagamento</span><select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...terms])].map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label className="block"><span className="mb-1 block text-muted">Condição de pagamento</span><Select className={inputCls} value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)}><option value="">—</option>{[...new Set([...(f.paymentTerms ? [f.paymentTerms] : []), ...terms])].map((t) => <option key={t}>{t}</option>)}</Select></label>
             <label className="block"><span className="mb-1 block text-muted">Nº da cotação</span><input className={inputCls} value={f.quoteNumber} onChange={(e) => set("quoteNumber", e.target.value)} /></label>
             <div><span className="mb-1 block text-muted">Data da cotação</span><DateInput label="Data da cotação" value={f.quoteDate} onChange={(v) => set("quoteDate", v)} /></div>
             <label className="block"><span className="mb-1 block text-muted">Valor da cotação (R$)</span><input className={inputCls} inputMode="decimal" value={f.quoteValue} onChange={(e) => set("quoteValue", e.target.value)} /></label>

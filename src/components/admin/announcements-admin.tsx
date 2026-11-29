@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { Megaphone, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AnnouncementCard } from "@/components/announcement-host";
@@ -31,7 +32,7 @@ export function AnnouncementsAdmin({ rows }: { rows: AnnRow[] }) {
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-sm sm:col-span-2">Título<input className={inputCls} maxLength={90} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Ex.: Sistema em manutenção às 18h" /></label>
           <label className="text-sm sm:col-span-2">Texto (opcional)<textarea className={inputCls} rows={2} maxLength={400} value={d.body} onChange={(e) => setD({ ...d, body: e.target.value })} /></label>
-          <label className="text-sm">Efeito ao chegar<select className={inputCls} value={d.effect} onChange={(e) => setD({ ...d, effect: e.target.value as AnnEffect })}><option value="auto">Automático (do tipo)</option>{Object.entries(ANN_EFFECTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="text-sm">Efeito ao chegar<Select className={inputCls} value={d.effect} onChange={(e) => setD({ ...d, effect: e.target.value as AnnEffect })}><option value="auto">Automático (do tipo)</option>{Object.entries(ANN_EFFECTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
           <label className="text-sm">Fica no ar por (horas)<input className={inputCls} inputMode="numeric" value={d.hours} onChange={(e) => setD({ ...d, hours: e.target.value })} placeholder="vazio = até desligar" /></label>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Quem vê:</span>{ROLES.map(([k, l]) => <button key={k} type="button" aria-pressed={d.roles.includes(k)} onClick={() => setD({ ...d, roles: d.roles.includes(k) ? d.roles.filter((x) => x !== k) : [...d.roles, k] })} className={`rounded-full border px-3 py-1 transition ${d.roles.includes(k) ? "border-accent bg-accent/15 font-semibold text-accent" : "border-line bg-sunk/60 text-muted"}`}>{l}</button>)}<span className="text-xs text-muted">{d.roles.length ? "" : "(ninguém marcado = todos)"}</span></div>

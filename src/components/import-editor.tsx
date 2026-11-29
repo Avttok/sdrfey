@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import Papa from "papaparse";
 import { Check, ChevronLeft, ChevronRight, CircleHelp, EyeOff, Pencil, RotateCcw, Search, Sparkles, Trash2, TriangleAlert, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -146,11 +147,11 @@ export function ImportEditor({ file, kind, busy, onApply }: { file: File; kind: 
                             <th key={c} className="min-w-48 p-1.5 align-top font-normal">
                               <div className={`space-y-1.5 rounded-xl border-2 bg-panel p-2 text-left ${tone}`}>
                                 <p className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-muted"><span>Coluna {colLetter(c)}</span><span className="max-w-32 truncate normal-case" title={orig?.headers[c]}>{orig?.headers[c] || "(sem título)"}</span></p>
-                                <select aria-label={`O que é a coluna ${colLetter(c)}`} className={`${inputCls} !min-h-9 !py-1 text-sm font-semibold`} value={i.ignored ? "__ignore" : i.field?.key ?? ""} onChange={(e) => pick(c, e.target.value)}>
+                                <Select aria-label={`O que é a coluna ${colLetter(c)}`} className={`${inputCls} !min-h-9 !py-1 text-sm font-semibold`} value={i.ignored ? "__ignore" : i.field?.key ?? ""} onChange={(e) => pick(c, e.target.value)}>
                                   <option value="">{i.field || i.ignored ? "Voltar ao nome do arquivo" : "Escolha o que é…"}</option>
                                   <optgroup label="Campos do sistema">{FIELDS[kind].map((f: FieldInfo) => <option key={f.key} value={f.key}>{f.label}{f.required ? " *" : ""}{usedKeys.has(f.key) && i.field?.key !== f.key ? " (já usada)" : ""}</option>)}</optgroup>
                                   <option value="__ignore">Ignorar esta coluna</option>
-                                </select>
+                                </Select>
                                 {i.ignored ? <p className="flex items-center gap-1 text-xs text-muted"><EyeOff size={12} aria-hidden /> Não será importada</p>
                                   : i.field ? <p className="flex items-start gap-1 text-xs text-ok"><Check size={12} className="mt-0.5 shrink-0" aria-hidden /> <span className="font-normal text-muted">{i.field.hint}</span></p>
                                   : sug ? <button type="button" onClick={() => pick(c, sug.key)} className="flex w-full items-center gap-1.5 rounded-lg bg-accent/15 px-2 py-1 text-left text-xs font-semibold text-accent transition hover:bg-accent/25"><Sparkles size={12} className="shrink-0" aria-hidden /> Parece ser {sug.label}. Usar</button>

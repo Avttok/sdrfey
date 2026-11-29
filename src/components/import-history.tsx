@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/select";
 import { History, Pencil, Undo2, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -37,7 +38,7 @@ export function ImportHistory({ rows }: { rows: BatchRow[] }) {
                   <label className="block text-xs font-semibold text-muted">Nome da importação<input className={`${inputCls} mt-1`} value={f.name} maxLength={160} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
                   {(r.kind === "leads" || r.kind === "inativos") && (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="block text-xs font-semibold text-muted">Tipo de todos os leads desta importação<select className={`${inputCls} mt-1`} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">Não mudar</option><option value="prospect">Prospecção (novos)</option><option value="inativo">Inativo (já clientes)</option></select></label>
+                      <label className="block text-xs font-semibold text-muted">Tipo de todos os leads desta importação<Select className={`${inputCls} mt-1`} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">Não mudar</option><option value="prospect">Prospecção (novos)</option><option value="inativo">Inativo (já clientes)</option></Select></label>
                       <label className="block text-xs font-semibold text-muted">Origem dos leads (campo “source”)<input className={`${inputCls} mt-1`} placeholder="Não mudar" value={f.source} maxLength={80} onChange={(e) => setF({ ...f, source: e.target.value, changeSource: true })} /></label>
                     </div>
                   )}
