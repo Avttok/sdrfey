@@ -86,7 +86,7 @@ function Card({ d, meId, canClaim, i = 0, prefs, onDrag, staleDays, onMove }: { 
       </Link>
       {c.quick && (digits.length >= 10 || siteUrl) && (
         <div className={`relative z-10 flex flex-wrap items-center gap-1.5 ${tight ? "px-3 pb-2" : "px-4 pb-3"}`}>
-          {digits.length >= 10 && <a href={chatproUrl(digits)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: d.leadId, channel: "whatsapp", target: digits, label: d.company })} className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={13} aria-hidden /> WhatsApp</a>}
+          {digits.length >= 10 && <a href={d.chatLink || chatproUrl(digits)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: d.leadId, channel: "whatsapp", target: digits, label: d.company })} className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={13} aria-hidden /> WhatsApp</a>}
           {siteUrl && <SocialLink kind="site" href={siteUrl} />}
         </div>
       )}

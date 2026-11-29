@@ -44,7 +44,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 const brl = (c: number | null) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, extraPct, icmsPct = null, icmsRatePct = null, canDelete, phones, meId, team, canClaim, sellers, visits, clientEvents, history, runs, people, goal }: { chaseMax: number; tasks: { id: number; kind: string; title: string; dueAt: string | null; by: string | null }[]; goal: DealGoal; runs: ScriptRunView[]; people: DealPerson[]; clientEvents: CommEvent[]; history: ClientHistory | null; visits: CommVisit[]; deal: DealRow; events: Ev[]; quotes: QuoteView[]; tags: { group: string; label: string; color: string }[]; terms: string[]; extraPct: number; icmsPct?: number | null; icmsRatePct?: number | null; canDelete: boolean; phones: { value: string; label: string | null }[]; meId: number; team: boolean; canClaim: boolean; sellers: { id: number; name: string }[] }) {
+export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, extraPct, icmsPct = null, icmsRatePct = null, canDelete, phones, meId, team, canClaim, sellers, visits, clientEvents, history, runs, people, goal }: { chaseMax: number; tasks: { id: number; kind: string; title: string; dueAt: string | null; by: string | null }[]; goal: DealGoal; runs: ScriptRunView[]; people: DealPerson[]; clientEvents: CommEvent[]; history: ClientHistory | null; visits: CommVisit[]; deal: DealRow; events: Ev[]; quotes: QuoteView[]; tags: { group: string; label: string; color: string }[]; terms: string[]; extraPct: number; icmsPct?: number | null; icmsRatePct?: number | null; canDelete: boolean; phones: { id: number; value: string; label: string | null; chatLink: string | null }[]; meId: number; team: boolean; canClaim: boolean; sellers: { id: number; name: string }[] }) {
   const { run, pending } = useRun();
   const closed = deal.stage === "ganho" || deal.stage === "perdido";
   const mine = deal.sellerId === meId || team;
@@ -100,7 +100,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
           {(marks.length > 0 || net.length > 0 || waDigits.length >= 10) && (
             <div className="relative flex flex-wrap items-center gap-1.5">
               {marks.map((k) => { const m = MARKER_BY_KEY.get(k); return m ? <span key={k} title={m.hint} className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: `color-mix(in srgb, ${m.color} 16%, transparent)`, color: `color-mix(in srgb, ${m.color} 72%, var(--ink))` }}>{m.label}</span> : null; })}
-              {waDigits.length >= 10 && <a href={chatproUrl(waDigits)} target="_blank" rel="noreferrer" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={13} aria-hidden /> WhatsApp</a>}
+              {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={13} aria-hidden /> WhatsApp</a>}
               {net.map(([k, u]) => <SocialLink key={k} kind={k} href={u} />)}
             </div>
           )}
@@ -113,7 +113,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
               <p className="text-xs font-medium text-muted">Telefones</p>
               {list.length === 0 && <p className="text-muted">Nenhum telefone.</p>}
               {list.map((p) => (
-                <p key={p}><PhoneActions lead={{ id: deal.leadId, eoxUrl: deal.eoxUrl }} value={p} label={deal.company} /></p>
+                <p key={p}><PhoneActions lead={{ id: deal.leadId, eoxUrl: deal.eoxUrl }} value={p} label={deal.company} chat={(() => { const c = phones.find((x) => x.value === p); return c ? { channelId: c.id, link: c.chatLink } : undefined; })()} /></p>
               ))}
               {deal.email && <p className="pt-1"><MailAction leadId={deal.leadId} email={deal.email} label={deal.company} /></p>}
             </div>
@@ -288,7 +288,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
                     <textarea aria-label="Mensagem de cobrança" className={`${inputCls} min-h-24`} value={text} onChange={(e) => setMsg(e.target.value)} />
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} onClick={() => { void navigator.clipboard?.writeText(text); }}><Copy size={14} aria-hidden /> Copiar</button>
-                      {waDigits.length >= 10 && <a href={chatproUrl(waDigits)} target="_blank" rel="noreferrer" onClick={() => { void navigator.clipboard?.writeText(text); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /> Copiar e abrir WhatsApp</a>}
+                      {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" onClick={() => { void navigator.clipboard?.writeText(text); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /> Copiar e abrir WhatsApp</a>}
                       {silent && <button type="button" className={`${btnGhost} !min-h-9 !border-danger !px-3.5 !text-sm text-danger`} onClick={() => { setLostKey("Sem resposta do cliente"); setLostOpen(true); }}><XCircle size={14} aria-hidden /> Dar como perdida</button>}
                     </div>
                     <p className="text-[11px] text-muted">Depois de falar com o cliente, registre o contato abaixo para a próxima cobrança contar.</p>

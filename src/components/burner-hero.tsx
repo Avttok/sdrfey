@@ -29,6 +29,7 @@ function Fire({ a, b, c }: { a: string; b: string; c: string }) {
   );
 }
 
+const STEPS = [[Shuffle, "Sorteia", "O próximo lead sai sozinho, com os números em ordem."], [PhoneCall, "Liga em sequência", "Não atendeu, caixa postal ou URA: registra e segue."], [Zap, "Atendeu? Atende", "Ligação → E-mail → WhatsApp → Finalizar. Depois, volta aqui."]] as const;
 const ORBIT = [Phone, PhoneCall, Voicemail, Headset, PhoneIncoming, Zap] as const;
 
 /**
@@ -58,8 +59,8 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
       {help && (
         <div role="dialog" aria-label="Como funciona o Dial Burner" className="fixed right-4 top-[8.25rem] z-[3] max-h-[calc(100dvh-10rem)] w-[min(24rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-3xl border border-white/15 bg-black/60 p-4 text-left text-white backdrop-blur-xl">
           <p className="text-sm text-white/80">Sorteia, liga em sequência e só te chama quando alguém atende. O resto vira registro e o próximo já sai.</p>
-          <ol className="space-y-2">
-            {([[Shuffle, "Sorteia", "O próximo lead sai sozinho, com os números em ordem."], [PhoneCall, "Liga em sequência", "Não atendeu, caixa postal ou URA: registra e segue."], [Zap, "Atendeu? Atende", "Ligação → E-mail → WhatsApp → Finalizar. Depois, volta aqui."]] as const).map(([I, t, d]) => (
+          <ol className="space-y-2 lg:hidden">
+            {STEPS.map(([I, t, d]) => (
               <li key={t} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[.06] p-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl shadow" style={{ background: `linear-gradient(135deg,${c.a},${c.b})` }}><I size={17} aria-hidden /></span>
                 <span><b className="block leading-tight">{t}</b><span className="text-xs text-white/65">{d}</span></span>
@@ -84,7 +85,17 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
           <h2 className="display leading-none" style={{ fontSize: "clamp(2.25rem, min(8.5vw, 11dvh), 7.5rem)", backgroundImage: `linear-gradient(90deg,#fff,${c.c},${c.a})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>DIAL BURNER</h2>
         </div>
 
-        <div className="sh-rise relative grid place-items-center" style={{ "--d": ".2s", "--s": "clamp(15rem, min(58dvh, 80vw), 42rem)", "--is": "clamp(2.25rem, calc(var(--s) * .11), 3.5rem)", width: "var(--s)", height: "var(--s)" } as React.CSSProperties}>
+        <div className="grid w-full min-h-0 items-center justify-items-center gap-6 lg:w-[min(94vw,90rem)] lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-10 lg:justify-items-stretch">
+          <ol aria-label="Como o Dial Burner trabalha" className="hidden gap-3 text-left lg:grid">
+            {STEPS.map(([I, t, d], n) => (
+              <li key={t} className="sh-rise flex items-start gap-4 rounded-3xl border border-white/15 bg-black/30 p-4 backdrop-blur-md" style={{ "--d": `${0.1 + n * 0.12}s` } as React.CSSProperties}>
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg" style={{ background: `linear-gradient(135deg,${c.a},${c.b})` }}><I size={22} aria-hidden /></span>
+                <span className="min-w-0"><span className="figure text-[11px] font-bold uppercase tracking-[.25em] text-white/50">Passo {n + 1}</span><b className="mt-0.5 block text-lg leading-tight">{t}</b><span className="mt-1 block text-sm leading-snug text-white/70">{d}</span></span>
+              </li>
+            ))}
+          </ol>
+          <div className="flex min-w-0 justify-center">
+        <div className="sh-rise relative grid shrink-0 place-items-center [--s:clamp(15rem,min(58dvh,80vw),42rem)] lg:[--s:clamp(15rem,min(58dvh,42vw),42rem)]" style={{ "--d": ".2s", "--is": "clamp(2.25rem, calc(var(--s) * .11), 3.5rem)", width: "var(--s)", height: "var(--s)" } as React.CSSProperties}>
           {[0, 1.2, 2.4].map((d) => <span key={d} aria-hidden className="burn-ripple absolute rounded-full border-2" style={{ width: "calc(var(--s) * .3)", height: "calc(var(--s) * .3)", borderColor: mix(c.a, 60), "--d": `${d}s` } as React.CSSProperties} />)}
           <div aria-hidden className="burn-orbit absolute inset-0" style={{ "--t": "34s" } as React.CSSProperties}>
             {ORBIT.map((I, i) => { const ang = (i / ORBIT.length) * 360; return (
@@ -94,6 +105,8 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
           <button type="button" style={{ width: "calc(var(--s) * .52)", height: "calc(var(--s) * .52)" }} onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid place-items-center">
             <Fire a={c.a} b={c.b} c={c.c} />
           </button>
+        </div>
+          </div>
         </div>
 
         {running && <p className="sh-rise text-sm font-bold uppercase tracking-[.3em]" style={{ color: c.c }}>Rodada em andamento</p>}

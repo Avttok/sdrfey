@@ -1,8 +1,16 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronDown, ExternalLink, Mail, MessageCircle, Phone, StickyNote, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronDown, ExternalLink, Link2, Mail, MessageCircle, Phone, StickyNote, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { callNumber } from "@/components/call-number";
+import { ChatLinkInput } from "@/components/attend-final";
+import { Floating } from "@/components/floating";
+import { useToast } from "@/components/toast";
+import { useVocall } from "@/components/vocall-provider";
+import { trackTouch } from "@/lib/touch-bus";
+import { setChatLinkAction } from "@/modules/leads/actions";
 import { useRun } from "@/components/use-run";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { fmtBRL, OPEN_STAGES, STAGE_META } from "@/config/deals";
@@ -20,6 +28,39 @@ type SortKey = "company" | "stage" | "seller" | "value" | "forecast" | "days" | 
 const DAY = 86400_000;
 const daysIn = (d: DealWithExtra) => Math.max(0, Math.floor((Date.now() - new Date(d.stageSince).getTime()) / DAY));
 const ago = (iso: string) => { const h = (Date.now() - new Date(iso).getTime()) / 3600_000; return h < 1 ? "agora" : h < 24 ? `${Math.floor(h)} h` : h < 48 ? "ontem" : `${Math.floor(h / 24)} d`; };
+
+/** Botão verde do contato: abre um menu com WhatsApp (no chat que já existe, se houver link salvo), Ligar, E-mail e o link do chat. */
+function ContactMenu({ d }: { d: DealWithExtra }) {
+  const [open, setOpen] = useState(false);
+  const [editLink, setEditLink] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+  const vocall = useVocall();
+  const router = useRouter();
+  const digits = d.phone?.replace(/\D/g, "") ?? "";
+  const close = () => { setOpen(false); setEditLink(false); };
+  const saveLink = async (v: string) => {
+    if (d.chatChannelId == null) return;
+    const r = await setChatLinkAction(d.leadId, d.chatChannelId, v);
+    toast(r.ok ? "ok" : "warn", r.message ?? (r.ok ? (v ? "Link do chat salvo." : "Link do chat removido.") : "Não consegui salvar."));
+    if (r.ok) { close(); router.refresh(); }
+  };
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition hover:bg-accent/10";
+  return (
+    <>
+      <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Falar com ${d.company}`} title="Falar com o cliente" onClick={() => setOpen(!open)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /><ChevronDown size={12} aria-hidden className={`transition ${open ? "rotate-180" : ""}`} /></button>
+      <Floating anchor={btn} open={open} onClose={close} align="right" width={288} role="menu" label={`Falar com ${d.company}`} className="card-surface rounded-xl border border-line p-1.5 text-ink shadow-xl">
+        {digits.length >= 10 && <a role="menuitem" href={d.chatLink || chatproUrl(digits)} target="_blank" rel="noreferrer" onClick={() => { void trackTouch({ leadId: d.leadId, channel: "whatsapp", target: digits, label: d.company }); close(); }} className={item}><MessageCircle size={16} aria-hidden className="text-ok" /><span className="min-w-0 flex-1">Enviar WhatsApp<span className="block truncate text-xs font-normal text-muted">{d.chatLink ? "Abre o chat que já existe" : fmtPhone(d.phone ?? "")}</span></span></a>}
+        {digits.length >= 10 && <button role="menuitem" type="button" disabled={vocall.configured && vocall.ready === false} onClick={() => { void callNumber(digits, d.company, toast, vocall, { id: d.leadId, eoxUrl: d.eoxUrl }, null); close(); }} className={item}><Phone size={16} aria-hidden className="text-accent" /><span className="min-w-0 flex-1">Ligar<span className="block truncate text-xs font-normal text-muted">{fmtPhone(d.phone ?? "")}</span></span></button>}
+        {d.email && <a role="menuitem" href={`mailto:${d.email}`} onClick={() => { void trackTouch({ leadId: d.leadId, channel: "email", target: d.email!, label: d.company }); close(); }} className={item}><Mail size={16} aria-hidden className="text-muted" /><span className="min-w-0 flex-1">Enviar e-mail<span className="block truncate text-xs font-normal text-muted">{d.email}</span></span></a>}
+        {d.chatChannelId != null && (editLink
+          ? <div className="p-2"><ChatLinkInput initial={d.chatLink ?? ""} onSave={(v) => void saveLink(v)} /></div>
+          : <button role="menuitem" type="button" onClick={() => setEditLink(true)} className={item}><Link2 size={16} aria-hidden className="text-muted" /><span className="min-w-0 flex-1">{d.chatLink ? "Trocar link do chat" : "Adicionar link do chat"}<span className="block text-xs font-normal text-muted">Conversa já aberta no ChatPro</span></span></button>)}
+        {digits.length < 10 && !d.email && <p className="px-3 py-2 text-xs text-muted">Sem telefone nem e-mail neste cliente.</p>}
+      </Floating>
+    </>
+  );
+}
 
 function Line({ d, meId, canClaim, probs, staleDays }: { d: DealWithExtra; meId: number; canClaim: boolean; probs: Record<string, number>; staleDays: number }) {
   const { run, pending } = useRun();
@@ -52,14 +93,14 @@ function Line({ d, meId, canClaim, probs, staleDays }: { d: DealWithExtra; meId:
         <td className="min-w-44 px-2 py-2">{d.alerts.length ? <span className="flex flex-wrap gap-1">{d.alerts.slice(0, 2).map((a) => <AlertChip key={a.kind} a={a} />)}</span> : <span className="text-xs text-muted">{editable ? "Em dia" : d.stage === "perdido" && d.lostReason ? d.lostReason : "—"}</span>}</td>
         <td className="whitespace-nowrap px-2 py-2 pr-3">
           <span className="flex items-center justify-end gap-1">
-            {digits.length >= 10 && editable && <a href={chatproUrl(digits)} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${d.company}`} title="WhatsApp" className="grid size-8 place-items-center rounded-lg text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /></a>}
+            {(digits.length >= 10 || d.email) && editable && <ContactMenu d={d} />}
             {editable && d.sellerId && <button type="button" aria-expanded={open} aria-label={`Registrar contato com ${d.company}`} title="Registrar contato" onClick={() => setOpen(!open)} className={`${btnGhost} !min-h-8 !px-2 !py-1`}><StickyNote size={14} aria-hidden /><ChevronDown size={12} aria-hidden className={`transition ${open ? "rotate-180" : ""}`} /></button>}
             <Link href={`/negociacoes/${d.id}`} aria-label={`Abrir negociação de ${d.company}`} title="Abrir negociação" className={`${hasDanger ? btnPrimary : btnGhost} !min-h-8 !px-2 !py-1`}><ExternalLink size={14} aria-hidden /></Link>
           </span>
         </td>
       </tr>
       {open && (
-        <tr className="bg-sunk/40"><td colSpan={9} className="card-in px-3 py-2.5">
+        <tr className="bg-sunk/40"><td colSpan={10} className="card-in px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {KINDS.map(([k, l, Icon]) => <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => setKinds(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${kinds.includes(k) ? "border-accent bg-accent/15 text-accent" : "border-line bg-panel text-muted"}`}><Icon size={13} aria-hidden />{l}</button>)}
             <input aria-label="Anotação" className={`${inputCls} !w-auto min-w-48 flex-1`} placeholder="O que foi falado?" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />

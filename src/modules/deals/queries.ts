@@ -26,6 +26,8 @@ export type DealRow = {
   alerts: DealAlert[];
   /** Quando entrou na etapa atual (para “X dias na etapa”). */
   stageSince: string;
+  /** Link da conversa no ChatPro já salvo para um telefone do cliente (abre direto o chat que já existe) e o contato dono dele. */
+  chatLink: string | null; chatChannelId: number | null;
   /** Contatos feitos depois de enviar a cotação (cobranças já feitas). */
   chases: number;
   /** Tarefas abertas ligadas à negociação, a próxima com prazo e a primeira já atrasada. */
@@ -98,6 +100,8 @@ export async function listDeals(meId: number, team: boolean, opts: { includeTest
     .select({
       d: deals, company: leads.company, city: leads.city, uf: leads.uf, contactName: leads.contactName, phones: leads.phones, email: leads.email, address: leads.address, neighborhood: leads.neighborhood, zip: leads.zip, stateReg: leads.stateReg,
       sfId: leads.sfId, eoxId: leads.eoxId, eoxCode: leads.eoxCode, leadSap: leads.sapCode, leadCnpj: leads.cnpj, site: leads.site, instagram: leads.instagram, facebook: leads.facebook, linkedin: leads.linkedin, markers: sql<string[]>`${markerKeysExpr(["site", "redes", "celular", "email", "ativo", "mei", "eox", "cliente"])}`, sellerName: seller.name, sdrName: sdr.name,
+      chatLink: sql<string | null>`(select c.chat_link from lead_channels c where c.lead_id = ${deals.leadId} and c.kind = 'phone' and not c.wrong and c.chat_link is not null order by c.id limit 1)`,
+      chatChannelId: sql<number | null>`(select c.id from lead_channels c where c.lead_id = ${deals.leadId} and c.kind = 'phone' and not c.wrong order by (c.chat_link is null), c.id limit 1)`,
       stageSince: sql<Date>`coalesce((select max(e.at) from deal_events e where e.deal_id = ${deals.id} and e.kind in ('etapa','criado','reaberto','cotacao')), ${deals.createdAt})`,
       chases: sql<number>`(select count(*)::int from deal_events e where e.deal_id = ${deals.id} and ${deals.quoteSentAt} is not null and e.at > ${deals.quoteSentAt} and e.kind in ('ligacao','whatsapp','email'))`,
       pendingTasks: sql<number>`(select count(*)::int from tasks t where t.deal_id = ${deals.id} and t.done_at is null)`,
@@ -124,7 +128,7 @@ export async function listDeals(meId: number, team: boolean, opts: { includeTest
     const open = d.stage !== "ganho" && d.stage !== "perdido";
     const pendingTasks = Number(x.pendingTasks ?? 0), chases = Number(x.chases ?? 0);
     const extra = {
-      stageSince: new Date(x.stageSince).toISOString(), chases, pendingTasks, nextTaskAt: x.nextTaskAt ? new Date(x.nextTaskAt).toISOString() : null, overdueTask: x.overdueTask ?? null,
+      stageSince: new Date(x.stageSince).toISOString(), chatLink: x.chatLink ?? null, chatChannelId: x.chatChannelId == null ? null : Number(x.chatChannelId), chases, pendingTasks, nextTaskAt: x.nextTaskAt ? new Date(x.nextTaskAt).toISOString() : null, overdueTask: x.overdueTask ?? null,
       noNext: open && !!d.sellerId && d.stage !== "novo" && !d.nextActionAt && pendingTasks === 0,
     };
     return { ...row, ...extra, alerts: dealAlerts({ ...row, chases, overdueTask: extra.overdueTask }, Date.now(), rules) };
@@ -140,7 +144,7 @@ export async function getDeal(id: number) {
   const events = await db
     .select({ id: dealEvents.id, kind: dealEvents.kind, note: dealEvents.note, valueCents: dealEvents.valueCents, at: dealEvents.at, by: users.name })
     .from(dealEvents).leftJoin(users, eq(users.id, dealEvents.userId)).where(eq(dealEvents.dealId, id)).orderBy(desc(dealEvents.at), desc(dealEvents.id));
-  const phones = await db.select({ value: leadChannels.value, label: leadChannels.label }).from(leadChannels)
+  const phones = await db.select({ id: leadChannels.id, value: leadChannels.value, label: leadChannels.label, chatLink: leadChannels.chatLink }).from(leadChannels)
     .innerJoin(deals, eq(deals.leadId, leadChannels.leadId)).where(and(eq(deals.id, id), eq(leadChannels.kind, "phone"), eq(leadChannels.wrong, false)));
   const [quoteRows, items, tagRows, terms, taskRows] = await Promise.all([
     db.select().from(dealQuotes).where(eq(dealQuotes.dealId, id)).orderBy(desc(dealQuotes.id)),
