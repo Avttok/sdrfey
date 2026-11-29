@@ -449,10 +449,12 @@ html[data-copy-guard="on"] input, html[data-copy-guard="on"] textarea, html[data
 .script-bounce { animation: script-bounce 1.8s ease-in-out infinite; }
 @keyframes script-shake { 0%, 100% { transform: none; } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 .script-shake { animation: script-shake .9s ease-in-out infinite; }
+@keyframes ans-hit { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 80%, transparent); transform: scale(1); } 35% { transform: scale(.97); } 100% { box-shadow: 0 0 0 16px transparent; transform: scale(1); } }
+.ans-hit { animation: ans-hit .7s ease-out; }
 .script-ans { transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
 .script-ans:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 24px -12px var(--c); }
 .script-ans:active:not(:disabled) { transform: scale(.98); }
-@media (prefers-reduced-motion: reduce) { .script-pop, .script-ring, .script-bounce, .script-shake { animation: none; } .script-ans { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .script-pop, .script-ring, .script-bounce, .script-shake { animation: none; } .script-ans { transition: none; } .ans-hit { animation: none; } }
 
 /* Douradovo: brilho e balanço leve */
 .egg-gold { filter: drop-shadow(0 0 6px rgb(251 191 36 / .85)) drop-shadow(0 2px 3px rgb(0 0 0 / .35)); animation: egg-wobble 3.2s ease-in-out infinite; transform-origin: 50% 90%; }

@@ -3,6 +3,7 @@
 import { Ban, Check, ChevronDown, Clock, ClipboardCheck, MessageSquareOff, MailX, PhoneForwarded, PhoneMissed, UserCheck, Voicemail, SearchCheck, Eye, EyeOff, Reply } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CHANNELS, type Outcome, type TouchChannel } from "@/config/touches";
 
 const ICON: Record<string, typeof Check> = {
@@ -19,7 +20,8 @@ export type ResultPick = { outcome: string; personId: number | null; retryDays: 
  * mais "Com quem?" e "Tentar de novo". Um toque em um resultado já registra. Depois da ação feita e sem resultado,
  * o botão pulsa para lembrar de dizer como foi; com resultado, mostra qual foi.
  */
-export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, current, pulse, suggest, people = [], linkedId = null, disabled }: {
+export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, current, pulse, suggest, people = [], linkedId = null, disabled, target }: {
+  /** Número/e-mail do contato (aparece na confirmação de "inválido"). */ target?: string;
   channel: TouchChannel; onPick: (p: ResultPick) => void; /** Marca o e-mail/número como inválido (aparece no fim do menu). */ onInvalid?: () => void; /** Resultado já registrado (chave). */ current?: string | null; /** A ação foi feita e falta dizer como foi. */ pulse?: boolean;
   /** Resultado sugerido (ex.: pela duração da ligação). */ suggest?: string | null; people?: { id: number; name: string; role?: string | null }[]; linkedId?: number | null; disabled?: boolean;
   /** "Conferir número": marca para revisar sem invalidar (liga/desliga). */ onCheck?: () => void; checked?: boolean;
@@ -30,6 +32,7 @@ export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, curre
   const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
   const [retry, setRetry] = useState(0);
   const [who, setWho] = useState<number | null>(linkedId);
+  const [confirmWrong, setConfirmWrong] = useState<(() => void) | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -84,7 +87,7 @@ export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, curre
           {cfg.outcomes.filter((o) => o !== wrongOut).map((o) => {
             const I = ICON[o.key] ?? Check;
             return (
-              <button key={o.key} type="button" role="menuitem" onClick={() => { setOpen(false); onPick({ outcome: o.key, personId: o.reached ? who : null, retryDays: !o.reached && !o.wrong && retry ? retry : null }); }}
+              <button key={o.key} type="button" role="menuitem" onClick={() => { setOpen(false); const go = () => onPick({ outcome: o.key, personId: o.reached ? who : null, retryDays: !o.reached && !o.wrong && retry ? retry : null }); if (o.wrong && current !== o.key) setConfirmWrong(() => go); else go(); }}
                 className={`flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent/10 ${current === o.key ? "bg-accent/10" : ""}`}>
                 <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-sunk ${TONE[o.tone]}`}><I size={16} aria-hidden /></span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight">{o.label}{suggest === o.key && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 text-[10px] font-bold text-accent">sugerido</span>}</span>{o.hint && <span className="block text-[11px] leading-snug text-muted">{o.hint}</span>}</span>
@@ -100,13 +103,16 @@ export function ResultMenu({ channel, onPick, onInvalid, onCheck, checked, curre
             </button>
           )}
           {onInvalid && (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); if (wrongOut) onPick({ outcome: wrongOut.key, personId: null, retryDays: null }); else onInvalid(); }} className="flex w-full items-center gap-3 border-t border-line px-3 py-2 text-left hover:bg-danger/10">
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); const go = () => { if (wrongOut) onPick({ outcome: wrongOut.key, personId: null, retryDays: null }); else onInvalid(); }; if (wrongOut && current === wrongOut.key) go(); else setConfirmWrong(() => go); }} className="flex w-full items-center gap-3 border-t border-line px-3 py-2 text-left hover:bg-danger/10">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-danger/10 text-danger"><Ban size={16} aria-hidden /></span>
               <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-danger">Inválido</span><span className="block text-[11px] leading-snug text-muted">{channel === "email" ? "O e-mail voltou ou não existe: marca como inválido" : "Marca este número como inválido"}</span></span>
               {wrongOut && current === wrongOut.key && <Check size={15} className="shrink-0 text-danger" aria-hidden />}
             </button>
           )}
         </div>, host)}
+      <ConfirmDialog open={!!confirmWrong} tone="warn" icon={Ban} title={`Marcar ${channel === "email" ? "o e-mail" : "o número"} como inválido?`} confirmLabel="Sim, marcar como inválido" onCancel={() => setConfirmWrong(null)} onConfirm={() => { const g = confirmWrong; setConfirmWrong(null); g?.(); }}>
+        <span className="block space-y-2">{target && <b className="block text-ink">{target}</b>}<span className="block">{channel === "email" ? "O e-mail" : "O número"} <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações (atendimentos, discador e Dial Burner).</span><span className="block">Dá para desmarcar depois na ficha do lead.</span></span>
+      </ConfirmDialog>
     </div>
   );
 }

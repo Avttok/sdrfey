@@ -1,9 +1,10 @@
 "use client";
 
-import { Building2, Flame, Info, Loader2, MapPin, PhoneCall, PhoneOff, Shuffle, SkipForward, Voicemail, X, Zap } from "lucide-react";
+import { Ban, Building2, Flame, Info, Loader2, MapPin, PhoneCall, PhoneOff, Shuffle, SkipForward, Voicemail, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BurnerPhone } from "@/components/burner-phone";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Portal } from "@/components/portal";
 import { TaskForLead } from "@/components/task-for-lead";
 import { glass, Mark, tile, Tile } from "@/components/theme-kit";
@@ -41,6 +42,7 @@ export function DialBurner({ area }: { area: BurnArea }) {
   const [waitMsg, setWaitMsg] = useState("");
   const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [wrongAsk, setWrongAsk] = useState(false);
   const [tally, setTally] = useState<Tally>(ZERO);
   const [msg, setMsg] = useState("");
   // referências para o laço assíncrono ver sempre o valor mais novo
@@ -184,9 +186,10 @@ export function DialBurner({ area }: { area: BurnArea }) {
   useEffect(() => {
     if (!running) return;
     const h = (e: KeyboardEvent) => {
+      if (wrongAsk) return;
       if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? "")) return;
       const k = e.key.toLowerCase();
-      if (k === "a") bite(); else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") void miss("wrong"); else if (k === "p") void skip();
+      if (k === "a") bite(); else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") setWrongAsk(true); else if (k === "p") void skip();
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,7 +276,7 @@ export function DialBurner({ area }: { area: BurnArea }) {
                   <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${btn} bg-sunk hover:bg-accent/10`}><Voicemail size={18} aria-hidden /> Caixa postal <kbd className={kbd}>C</kbd></button>
                   <button type="button" disabled={busy} onClick={() => void miss("ura")} className={`${btn} bg-sunk hover:bg-accent/10`}>URA / menu <kbd className={kbd}>U</kbd></button>
                   <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${btn} bg-sunk hover:bg-accent/10`}><PhoneOff size={18} aria-hidden /> Não atendeu <kbd className={kbd}>N</kbd></button>
-                  <button type="button" disabled={busy} onClick={() => void miss("wrong")} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => setWrongAsk(true)} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
                   <button type="button" disabled={busy} onClick={() => void skip()} className={`${btn} border border-dashed border-line text-sm font-semibold text-muted hover:bg-sunk sm:col-span-2`}><SkipForward size={16} aria-hidden /> Pular este lead <kbd className={kbd}>P</kbd></button>
                 </div>
                 {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
@@ -281,6 +284,9 @@ export function DialBurner({ area }: { area: BurnArea }) {
             )}
           </div>
         </main>
+        <ConfirmDialog open={wrongAsk} tone="warn" icon={Ban} title="Marcar o número como inválido?" confirmLabel="Sim, marcar como inválido" onCancel={() => setWrongAsk(false)} onConfirm={() => { setWrongAsk(false); void miss("wrong"); }}>
+          <span className="block space-y-2"><b className="block text-ink">{phone ? fmtPhone(phone.value) : ""}</b><span className="block">O número <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações (atendimentos, discador e Dial Burner).</span></span>
+        </ConfirmDialog>
         <footer className="grid grid-cols-5 gap-px border-t border-line bg-line text-center text-xs">
           {([["Ligações", tally.calls], ["Atendidas", tally.bites], ["Não atendeu", tally.none], ["Caixa postal", tally.voicemail], ["URA", tally.ura]] as const).map(([l, n]) => <div key={l} className="bg-panel py-2"><b key={n} className="figure burn-pop block text-lg">{n}</b><span className="text-muted">{l}</span></div>)}
         </footer>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Building2, Check, CheckCircle2, CircleHelp, ClipboardList, GitCompareArrows, History, Sparkles } from "lucide-react";
+import { Brain, Building2, Check, CheckCircle2, CircleHelp, ClipboardList, GitCompareArrows, History, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
@@ -23,6 +23,9 @@ export type FactsApi = {
   conflict: Conflict | null;
   resolve: (mode: Exclude<FactMode, "auto"> | "cancel") => Promise<void>;
   personId: number | null;
+  /** Chaves sendo gravadas agora e a última gravada (some sozinha): a tela mostra que o sistema está registrando. */
+  saving: string[];
+  saved: string | null;
 };
 
 /** Guarda as respostas do lead e cuida do "revisar durante a chamada" (escolha da pessoa, lembrada no navegador). */
@@ -31,6 +34,8 @@ export function useLeadFacts({ leadId, defs, initial, isTest, personId }: { lead
   const [current, setCurrent] = useState<FactView[]>(initial);
   const [review, setReviewState] = useState(false);
   const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [saving, setSaving] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string | null>(null);
   const runId = useRef<string>("");
   useEffect(() => { runId.current = crypto.randomUUID(); try { setReviewState(localStorage.getItem("facts_review") === "1"); } catch { /* sem armazenamento */ } }, []);
   useEffect(() => { setCurrent(initial); setConflict(null); }, [leadId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -43,10 +48,13 @@ export function useLeadFacts({ leadId, defs, initial, isTest, personId }: { lead
   const record = useCallback(async (key: string, value: string, who?: number | null, mode: FactMode = "auto"): Promise<FactResult> => {
     const personIdFor = who === undefined ? pid : who;
     let r: FactResult;
+    setSaving((l) => [...l, key]);
     try { r = await recordFactAction({ leadId, key, value, personId: personIdFor, mode, review, runId: runId.current, isTest }); } catch { r = { ok: false, message: "Não consegui guardar agora." }; }
+    finally { setSaving((l) => { const i = l.indexOf(key); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; }); }
     if (!r.ok) { toast("warn", r.message); return r; }
     if (r.state === "conflict") { setConflict({ key, value: r.value, old: r.old, personId: personIdFor }); return r; }
     merge(r.fact);
+    setSaved(key); setTimeout(() => setSaved((k) => (k === key ? null : k)), 1800);
     if (r.state === "replaced" || r.state === "merged") toast("info", `${label(key)} atualizado.`);
     return r;
   }, [leadId, review, isTest, pid, merge, toast]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,7 +68,7 @@ export function useLeadFacts({ leadId, defs, initial, isTest, personId }: { lead
   }, [conflict, leadId, isTest, merge, toast]);
 
   const event = useCallback((key: string, e: "asked" | "skipped" | "unknown") => { void fieldEventsAction([{ key, leadId, event: e, isTest }]).catch(() => {}); }, [leadId, isTest]);
-  return { defs, current, record, event, review, setReview, conflict, resolve, personId: pid };
+  return { defs, current, record, event, review, setReview, conflict, resolve, personId: pid, saving, saved };
 }
 
 /* ───────────── Peças de tela ───────────── */
@@ -87,6 +95,18 @@ function TextPick({ def, value, onChange, compact }: { def: FieldDefView; value:
       <input className={`${inputCls} ${compact ? "!min-h-9" : ""}`} aria-label={def.label} inputMode={def.kind === "numero" ? "decimal" : undefined} maxLength={120} value={text} onChange={(e) => setText(e.target.value)} placeholder={def.kind === "numero" ? "Só o número" : "Digite o que o cliente disse"} />
       <button type="submit" disabled={!text.trim()} className={`${btnPrimary} !min-h-9 !px-3.5 !text-sm`}>Guardar</button>
     </form>
+  );
+}
+
+/** Envolve um campo: enquanto grava, escurece, mostra a barra correndo e "Guardando…"; ao terminar, "Guardado" aparece com um estalo. */
+export function SaveShell({ facts, k, children }: { facts: FactsApi; k: string; children: React.ReactNode }) {
+  const busy = facts.saving.includes(k); const ok = !busy && facts.saved === k;
+  return (
+    <div className="relative" aria-busy={busy}>
+      <div className={`transition ${busy ? "pointer-events-none opacity-60" : ""}`}>{children}</div>
+      {busy && <span aria-hidden className="absolute inset-x-0 -bottom-1 h-1 overflow-hidden rounded-full bg-accent/15"><span className="burn-sweep absolute inset-y-0 w-1/3 rounded-full bg-accent" /></span>}
+      {(busy || ok) && <p role="status" className={`mt-1.5 inline-flex items-center gap-1 text-xs font-semibold ${busy ? "text-accent" : "script-pop text-ok"}`}>{busy ? <><Loader2 size={12} className="animate-spin" aria-hidden /> Guardando…</> : <><CheckCircle2 size={12} aria-hidden /> Guardado</>}</p>}
+    </div>
   );
 }
 
@@ -120,7 +140,7 @@ export function FactAsk({ facts, ask, nodeId }: { facts: FactsApi; ask: { key: s
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Já sabemos: <b className="text-ink">{valueLabel(cur.value)}</b>{stale ? " (já faz tempo)" : ""}.</span>
                 <button type="button" className="rounded-full border border-ok/50 px-2.5 py-0.5 font-semibold text-ok transition hover:bg-ok/10" onClick={async () => { const r = await facts.record(d.key, cur.value); if (r.ok) setDone((x) => ({ ...x, [d.key]: cur.value })); }}>Ele confirmou</button></p>
             )}
-            <FieldInput def={d} value={shown} onChange={async (v) => { const r = await facts.record(d.key, v); if (r.ok) setDone((x) => ({ ...x, [d.key]: r.state === "conflict" ? (x[d.key] ?? "") : v })); }} compact />
+            <SaveShell facts={facts} k={d.key}><FieldInput def={d} value={shown} onChange={async (v) => { const r = await facts.record(d.key, v); if (r.ok) setDone((x) => ({ ...x, [d.key]: r.state === "conflict" ? (x[d.key] ?? "") : v })); }} compact /></SaveShell>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               {done[d.key] !== undefined && done[d.key] !== "" && <span className="inline-flex items-center gap-1 font-semibold text-ok"><CheckCircle2 size={13} aria-hidden /> Guardado: {valueLabel(done[d.key])}</span>}
               {done[d.key] === undefined && <button type="button" className="inline-flex items-center gap-1 text-muted underline-offset-2 hover:text-ink hover:underline" onClick={() => { facts.event(d.key, "unknown"); setDone((x) => ({ ...x, [d.key]: "" })); }}><CircleHelp size={12} aria-hidden /> Ele não soube dizer</button>}
@@ -199,7 +219,7 @@ export function LeadKnowledge({ facts, units, goalIsSales = false, startOpen = f
                     <button type="button" className="ml-auto text-xs text-accent hover:underline" onClick={() => setEdit(edit === fact.key ? null : fact.key)}>{edit === fact.key ? "Fechar" : stale ? "Confirmar ou mudar" : "Mudar"}</button>
                   </div>
                   <p className="text-[11px] text-muted">{fact.by ? `${fact.by} · ` : ""}{new Date(fact.at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
-                  {edit === fact.key && <div className="mt-2 space-y-2"><FieldInput def={def} value={fact.value} compact onChange={async (v) => { const r = await facts.record(fact.key, v, fact.personId, "replace"); if (r.ok) setEdit(null); }} />
+                  {edit === fact.key && <div className="mt-2 space-y-2"><SaveShell facts={facts} k={fact.key}><FieldInput def={def} value={fact.value} compact onChange={async (v) => { const r = await facts.record(fact.key, v, fact.personId, "replace"); if (r.ok) setEdit(null); }} /></SaveShell>
                     <button type="button" className="text-xs font-semibold text-ok hover:underline" onClick={async () => { await facts.record(fact.key, fact.value, fact.personId, "keep"); setEdit(null); }}>Está certo, só confirmar</button></div>}
                 </li>
               );
@@ -213,7 +233,7 @@ export function LeadKnowledge({ facts, units, goalIsSales = false, startOpen = f
           <ul className="space-y-1">{next.map(({ def, why }) => (
             <li key={def.key} className="flex flex-wrap items-center gap-2 text-sm"><span>{def.label}</span>{why === "velho" && <span className="rounded-full bg-warn/15 px-1.5 text-[10px] font-bold text-warn">faz tempo</span>}
               <button type="button" className="ml-auto text-xs text-accent hover:underline" onClick={() => setEdit(edit === `n:${def.key}` ? null : `n:${def.key}`)}>Anotar</button>
-              {edit === `n:${def.key}` && <div className="w-full pt-1"><FieldInput def={def} value={null} compact onChange={async (v) => { const r = await facts.record(def.key, v, null); if (r.ok) setEdit(null); }} /></div>}</li>
+              {edit === `n:${def.key}` && <div className="w-full pt-1"><SaveShell facts={facts} k={def.key}><FieldInput def={def} value={null} compact onChange={async (v) => { const r = await facts.record(def.key, v, null); if (r.ok) setEdit(null); }} /></SaveShell></div>}</li>
           ))}</ul>
         </div>
       )}

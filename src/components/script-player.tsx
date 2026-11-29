@@ -1,7 +1,7 @@
 "use client";
 
 import { FactAsk, FactConflict, type FactsApi } from "@/components/lead-facts";
-import { ArrowLeft, MessageCircle, Ear, Flame, Lightbulb, Mic, RotateCcw, ShieldAlert, NotebookPen, ShieldCheck, Sparkles, ThumbsUp, ChevronRight, ChevronDown, Brain, Trophy, Search, X, Wand2 } from "lucide-react";
+import { ArrowLeft, Check, Loader2, MessageCircle, Ear, Flame, Lightbulb, Mic, RotateCcw, ShieldAlert, NotebookPen, ShieldCheck, Sparkles, ThumbsUp, ChevronRight, ChevronDown, Brain, Trophy, Search, X, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fillScript, sayOf, shortCompany, KIND_LABEL, moodOf, postureOf, OUTCOMES, TONE_KEYS, TONES, type ScriptDoc, type ScriptKind, type ScriptTone } from "@/config/scripts";
 import { btnGhost } from "@/components/ui";
@@ -98,12 +98,14 @@ export function ScriptPlayer({ persistKey, hideNoteBox, facts, script, vars, ext
   }, [trail, noted, runId, tone]);
   /** Para onde a resposta leva: o destino do objetivo escolhido, se houver, ou o destino de sempre. */
   const destOf = useCallback((op: ScriptDoc["nodes"][number]["options"][number]) => (objective && op.goto?.[objective]) || op.to, [objective]);
+  const [hit, setHit] = useState<number | null>(null);
   const pick = useCallback((i: number) => {
     const op = node.options[i];
     const to0 = op ? destOf(op) : null;
     const back = to0 === "§voltar" ? [...trail].reverse().find((x) => x.ret)?.ret ?? null : null;
     const to = back ?? to0;
     if (!op || !to || !by.has(to)) return;
+    setHit(i); setTimeout(() => setHit((h) => (h === i ? null : h)), 700);
     if (op.fact && facts) void facts.record(op.fact.key, op.fact.value);
     if (op.note) { onNote?.(op.note); setNoted((l) => (l.includes(op.note!) ? l : [...l, op.note!])); }
     setTrail((t) => [...t, { id: to, kind: op.kind, via: back ? "Voltou ao roteiro" : op.label }]);
@@ -164,6 +166,7 @@ export function ScriptPlayer({ persistKey, hideNoteBox, facts, script, vars, ext
   return (
     <div ref={root} className="space-y-4 max-sm:pr-7">
       {facts ? <FactConflict facts={facts} /> : null}
+      {facts && (facts.saving.length > 0 || facts.saved) && <p role="status" className={`fixed bottom-4 right-4 z-[70] inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white shadow-xl script-pop ${facts.saving.length ? "bg-accent" : "bg-ok"}`}>{facts.saving.length ? <><Loader2 size={15} className="animate-spin" aria-hidden /> Registrando no lead…</> : <><Check size={15} aria-hidden /> Registrado no lead</>}</p>}
       {/* Quem é o lead: nome completo bem pequeno, nome falado em destaque */}
       {vars.empresa && (
         <div className="flex flex-wrap items-end justify-between lg:hidden gap-x-4 gap-y-1 px-1">
@@ -276,10 +279,10 @@ export function ScriptPlayer({ persistKey, hideNoteBox, facts, script, vars, ext
               const k = KIND[op.kind]; const Icon = k.Icon; const dest = destOf(op); const off = !dest || (dest === "§voltar" ? !trail.some((x) => x.ret) : !by.has(dest));
               return (
                 <button key={i} type="button" disabled={off} onClick={() => pick(i)} style={{ ...tint(k.hex, 9, 45), ["--c" as string]: `color-mix(in srgb, ${k.hex} 55%, transparent)` }}
-                  className="script-ans flex min-h-14 items-center gap-3 lg:min-h-[3.5rem] rounded-2xl border-2 px-3 py-2.5 text-left font-medium disabled:opacity-50">
+                  className={`script-ans relative flex min-h-14 items-center gap-3 lg:min-h-[3.5rem] rounded-2xl border-2 px-3 py-2.5 text-left font-medium disabled:opacity-50 ${hit === i ? "ans-hit" : ""}`}>
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: k.hex }}><Icon size={19} aria-hidden /></span>
                   <span className="flex-1 text-[15px] leading-snug">{op.label}<span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: k.hex }}>{KIND_LABEL[op.kind]}</span></span>
-                  <kbd className="hidden size-6 shrink-0 place-items-center rounded-md border border-line bg-panel text-xs font-bold text-muted sm:grid">{i + 1}</kbd>
+                  {hit === i ? <span aria-hidden className="script-pop grid size-6 shrink-0 place-items-center rounded-full bg-ok text-white"><Check size={14} /></span> : <kbd className="hidden size-6 shrink-0 place-items-center rounded-md border border-line bg-panel text-xs font-bold text-muted sm:grid">{i + 1}</kbd>}
                 </button>
               );
             })}

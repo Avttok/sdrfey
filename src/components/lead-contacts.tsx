@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidReq } from "@/components/invalid-confirm";
 import { Ban, Copy, Mail, Phone, Plus, SearchCheck, Trash2, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -43,7 +44,7 @@ export function LeadContacts({ lead, canEdit }: { lead: LeadView; canEdit: boole
       <button type="button" aria-label="Copiar" title="Copiar" onClick={() => copy(c.value)}><Copy size={15} /></button>
       {canEdit && <>
         {c.kind === "phone" && !c.wrong && <button type="button" aria-label={c.check ? "Tirar marca de conferir" : "Conferir número"} title={c.check ? "Tirar marca de conferir" : "Conferir número"} className={c.check ? "text-warn" : ""} onClick={() => run(() => markCheckAction(lead.id, c.id, !c.check))}><SearchCheck size={15} /></button>}
-        <button type="button" aria-label={c.wrong ? "Desmarcar como inválido" : "Marcar como inválido"} title={c.wrong ? "Desmarcar como inválido" : "Marcar como inválido"} onClick={() => run(() => markWrongAction(lead.id, c.id, !c.wrong))}><Ban size={15} /></button>
+        <button type="button" aria-label={c.wrong ? "Desmarcar como inválido" : "Marcar como inválido"} title={c.wrong ? "Desmarcar como inválido" : "Marcar como inválido"} onClick={() => (c.wrong ? run(() => markWrongAction(lead.id, c.id, false)) : ask(invalidReq(c.kind === "phone" ? fmtPhone(c.value) : c.value, c.kind === "phone" ? "phone" : "email", () => run(() => markWrongAction(lead.id, c.id, true), "Marcado como inválido."))))}><Ban size={15} /></button>
         <button type="button" aria-label="Remover" title="Remover" onClick={() => ask({ title: "Remover este contato?", body: `${c.kind === "phone" ? fmtPhone(c.value) : c.value} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, c.id), "Contato removido.") })}><Trash2 size={15} /></button>
       </>}
     </li>

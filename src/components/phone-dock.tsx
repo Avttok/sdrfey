@@ -1,7 +1,7 @@
 "use client";
 
 import { causeLabel } from "@/modules/vocall/call-info";
-import { TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
+import { Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";
@@ -20,6 +20,7 @@ import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions"
 import { chatproUrl, fmtPhone } from "@/lib/format";
 import { CallStage } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
 import { lookupPhoneAction, type PhoneLead } from "@/modules/vocall/lookup";
@@ -289,6 +290,7 @@ export function PhoneDock() {
     await newCall();
     await saved;
   };
+  const [wrongAsk, setWrongAsk] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const claimNow = async () => {
     if (claiming) return;
@@ -337,6 +339,7 @@ export function PhoneDock() {
         </div>
       )}
 
+      <ConfirmDialog open={!!wrongAsk} tone="warn" icon={Ban} title="Marcar o número como inválido?" confirmLabel="Sim, marcar como inválido" onCancel={() => setWrongAsk(null)} onConfirm={() => { const k = wrongAsk; setWrongAsk(null); if (k) void pickRes(k); }}><span className="block space-y-2"><b className="block text-ink">{fmtPhone(callDigits)}</b><span className="block">O número <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações (atendimentos, discador e Dial Burner).</span></span></ConfirmDialog>
       {open && (
         <section role="dialog" aria-label="SDR Phone" className={`card-in fixed z-[66] flex overflow-hidden rounded-[1.75rem] card-edge card-surface shadow-2xl ${wide ? "inset-x-5 bottom-5 top-5" : "bottom-5 left-5 max-h-[min(46rem,calc(100dvh-2.5rem))] w-[24rem] max-w-[calc(100vw-2.5rem)]"}`}>
           <div className={`flex min-h-0 max-w-full shrink-0 flex-col ${wide ? "w-[22rem]" : "w-[24rem]"}`}>
@@ -399,7 +402,7 @@ export function PhoneDock() {
                       <div className="space-y-1.5">
                         <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
                         <div className="grid grid-cols-2 gap-1.5">
-                          {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => void pickRes(o.key)} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+                          {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => (o.wrong && chosen !== o.key ? setWrongAsk(o.key) : void pickRes(o.key))} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
                         </div>
                       </div>
                       {autoLeft != null && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
