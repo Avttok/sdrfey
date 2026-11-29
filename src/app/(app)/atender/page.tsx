@@ -15,8 +15,7 @@ import { startAction } from "@/modules/leads/actions";
 import { peekNextSeller } from "@/modules/deals/handoff";
 import { getSettings } from "@/modules/settings/get";
 import { effectiveGoals } from "@/modules/settings/goals";
-import { startSdrListAction } from "@/modules/lists/actions";
-import { activeList, myLists } from "@/modules/lists/queries";
+import { myLists } from "@/modules/lists/queries";
 import { recosForLead } from "@/modules/recommendations/data";
 import { listScriptsFor } from "@/modules/scripts/list";
 import { guessSegment } from "@/config/scripts";
@@ -53,12 +52,11 @@ export default async function AttendPage() {
   const goals = effectiveGoals(me, settings);
   const needExtra = goals.calls.on || goals.converted.on;
   // o que sobra também roda junto: cada ida ao banco em fila soma o tempo de rede
-  const [extraRows, available, al, myL, picked] = await Promise.all([
+  const [extraRows, available, myL, picked] = await Promise.all([
     needExtra ? db.execute<{ calls: number; converted: number }>(sql`select
       (select count(*) from interactions i where i.user_id = ${me.id} and not i.is_test and i.channel = 'ligacao' and i.at >= ${today})::int as calls,
       (select count(*) from deals d where d.sdr_id = ${me.id} and not d.is_test and d.created_at >= ${today})::int as converted`) : Promise.resolve([]),
     lead ? Promise.resolve(true) : hasAvailable(me.id, { skipRelease: true }),
-    !lead && (me.permissions["tab.lista_flow"] || me.isAdmin) ? activeList(me.id, "sdr") : Promise.resolve(null),
     !lead && (me.permissions["tab.lista_flow"] || me.isAdmin) ? myLists(me.id, "sdr") : Promise.resolve(null),
     lead ? suggestGoal(lead.id, "sdr").then(async (g) => ({ g, list: await listScriptsFor(me.id, g, guessSegment(lead.tradeName, lead.company, lead.info?.activity)) })) : Promise.resolve({ g: "sdr" as const, list: [] }),
   ]);
@@ -66,7 +64,7 @@ export default async function AttendPage() {
 
   if (!lead) {
     return (
-      <ShuffleHero aside={myL ? <ListCards href="/lista-flow" kind="sdr" lists={myL.map((l) => ({ id: l.id, name: l.name, count: l.count, active: l.active, total: l.total, filters: l.filters }))} /> : undefined} list={al && al.count > 0 ? { action: startSdrListAction, name: al.name, count: al.count, href: "/lista-flow" } : undefined} avatar={me.avatar} roles={me.shownRoles} action={startAction} empty={available ? undefined : { hint: "Todos os leads já foram trabalhados, estão com outra pessoa ou aguardando a hora de voltar. Avise o time e confira de novo daqui a pouco." }}>
+      <ShuffleHero aside={myL ? <ListCards href="/lista-flow" kind="sdr" lists={myL.map((l) => ({ id: l.id, name: l.name, count: l.count, active: l.active, total: l.total, stats: l.stats, filters: l.filters }))} /> : undefined} avatar={me.avatar} roles={me.shownRoles} action={startAction} empty={available ? undefined : { hint: "Todos os leads já foram trabalhados, estão com outra pessoa ou aguardando a hora de voltar. Avise o time e confira de novo daqui a pouco." }}>
         <GoalTiles items={[
           ...(goals.attended.on ? [{ k: "attended" as const, label: "Atendidos", value: done?.n ?? 0, qty: goals.attended.qty }] : []),
           ...(goals.scheduled.on ? [{ k: "scheduled" as const, label: "Agendados", value: sched?.n ?? 0, qty: goals.scheduled.qty }] : []),

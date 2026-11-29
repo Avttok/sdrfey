@@ -7,9 +7,10 @@ import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary } from "@/components/ui";
 import { describeFilters, type ListFilters } from "@/config/lists";
 import { listIcon } from "@/components/list-visual";
+import type { ListStats } from "@/modules/lists/queries";
 import { startListByIdAction } from "@/modules/lists/actions";
 
-type Item = { id: number; name: string; count: number; active: boolean; total?: number; filters?: ListFilters };
+type Item = { id: number; name: string; count: number; active: boolean; total?: number; stats?: ListStats; filters?: ListFilters };
 
 /** Cartas no canto do Shuffler: sem lista, convida a criar uma; com listas, cada carta é uma lista (até 3). */
 export function ListCards({ href, lists, kind }: { href: string; lists: Item[]; kind: "sdr" | "vendas" }) {
@@ -53,8 +54,16 @@ export function ListCards({ href, lists, kind }: { href: string; lists: Item[]; 
           footer={<><button type="button" className={btnPrimary} disabled={pending || open.count === 0} onClick={() => go(open)}><Play size={16} aria-hidden /> {pending ? "Abrindo…" : "Começar"}</button><button type="button" className={btnGhost} disabled={pending} onClick={() => setOpen(null)}>Agora não</button><Link href={href} className="ml-auto text-sm text-muted underline">Editar listas</Link></>}>
           <div className="grid grid-cols-2 gap-3 text-center">
             <p className="rounded-xl bg-sunk p-3"><b className="figure block text-2xl">{open.count.toLocaleString("pt-BR")}</b><span className="text-xs text-muted">leads para sortear</span></p>
-            <p className="rounded-xl bg-sunk p-3"><b className="figure block text-2xl">{(open.total ?? open.count).toLocaleString("pt-BR")}</b><span className="text-xs text-muted">leads na lista</span></p>
+            <p className="rounded-xl bg-sunk p-3"><b className="figure block text-2xl">{(open.stats?.original ?? open.total ?? open.count).toLocaleString("pt-BR")}</b><span className="text-xs text-muted">leads na lista original</span></p>
           </div>
+          {open.stats && open.stats.original > 0 && (
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+              {([["Já atendidos", open.stats.original - (open.total ?? open.count)], ["Qualificados", open.stats.qualified], ["Descartados", open.stats.discarded], ["Salvos", open.stats.saved], ["Trabalhados", open.stats.worked], ["Devolvidos à fila", open.stats.returned]] as const).filter(([, n]) => n > 0).map(([k, n]) => (
+                <div key={k} className="flex items-baseline justify-between gap-2 border-b border-line/60 pb-1"><dt className="text-muted">{k}</dt><dd className="figure font-semibold">{n.toLocaleString("pt-BR")}</dd></div>
+              ))}
+              {open.total != null && open.total > open.count && <div className="col-span-2 flex items-baseline justify-between gap-2 text-xs text-muted"><dt>Na lista mas indisponíveis agora (em descanso/outro atendimento)</dt><dd className="figure font-semibold">{(open.total - open.count).toLocaleString("pt-BR")}</dd></div>}
+            </dl>
+          )}
           <p className="mt-3 text-sm text-muted">{(open.filters ? describeFilters(open.filters).join(" · ") : "") || "Sem filtros"}</p>
           {open.count === 0 && <p className="mt-3 text-sm font-medium text-warn">Esta lista não tem mais leads livres.</p>}
           {err && <p role="alert" className="mt-3 text-sm font-medium text-danger">{err}</p>}

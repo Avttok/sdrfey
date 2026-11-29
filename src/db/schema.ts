@@ -938,6 +938,19 @@ export const leadListItems = pgTable(
   (t) => [index("lead_list_items_list_idx").on(t.listId)],
 );
 
+/** Quem saiu de cada lista e como (salvo, qualificado, descartado, trabalhado…): base dos números do popup da lista. */
+export const leadListExits = pgTable(
+  "lead_list_exits",
+  {
+    id: serial("id").primaryKey(),
+    listId: integer("list_id").notNull().references(() => leadLists.id, { onDelete: "cascade" }),
+    leadId: integer("lead_id").notNull(),
+    outcome: text("outcome").notNull(), // saved | qualified | discarded | worked | returned
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lead_list_exits_list_idx").on(t.listId)],
+);
+
 /** Transportadoras: por estado e tipo de frete (CIF/FOB/RED), com % de frete e prazo na capital e no interior. */
 export const carriers = pgTable(
   "carriers",

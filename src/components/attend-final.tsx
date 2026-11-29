@@ -14,10 +14,10 @@ export function FlashTag({ label, color, on, onClick, icon, Comp, hint, disabled
   const Icon = Comp ?? TAG_ICONS[icon ?? map[label.toUpperCase()] ?? ""];
   return (
     <button type="button" role="switch" aria-checked={on} onClick={onClick} data-on={on} data-full={!!progress && progress.total > 0 && progress.n >= progress.total} disabled={disabled}
-      className={`ft group relative grid h-full min-h-28 grid-rows-[auto_1fr] items-start gap-2 overflow-hidden rounded-2xl border-2 p-3 text-left transition-all duration-300 hover:-translate-y-0.5 active:scale-[.97] ${disabled ? "cursor-default hover:!translate-y-0" : ""}`}
+      className={`ft group relative grid h-full min-h-28 grid-rows-[auto_1fr] items-start gap-2 overflow-hidden rounded-2xl border-2 p-3 text-left transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 active:scale-[.97] ${disabled ? "cursor-default hover:!translate-y-0" : ""}`}
       style={{ "--cor": color } as React.CSSProperties}>
       <span className="flex w-full items-center justify-between gap-2">
-        <span className="ft-ico grid size-9 shrink-0 place-items-center rounded-xl transition-all duration-300">{Icon ? <Icon size={18} aria-hidden /> : <Check size={18} aria-hidden />}</span>
+        <span className="ft-ico grid size-9 shrink-0 place-items-center rounded-xl">{Icon ? <Icon size={18} aria-hidden /> : <Check size={18} aria-hidden />}</span>
         <span className="ft-pill whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-4 tracking-wider">{progress && progress.total > 0 ? <span className="figure">{progress.n}/{progress.total}</span> : on ? "Ligado" : "Desligado"}</span>
       </span>
       <span className="self-end"><span className="flex flex-wrap items-baseline gap-x-1.5 break-words text-sm font-bold uppercase leading-tight tracking-wide">{label}{times != null && <span className="figure rounded-md bg-[color-mix(in_srgb,var(--cor)_20%,transparent)] px-1.5 py-0.5 text-xs font-extrabold normal-case tracking-normal" title={`${times} ${times === 1 ? "contato feito" : "contatos feitos"} com este lead`}>x{times}</span>}</span>{progress && progress.total > 0 && <span className="mt-0.5 block text-[11px] font-semibold normal-case leading-snug text-muted">{progress.total === 1 ? (progress.n ? "1 contato · feito" : "1 contato · ainda não") : progress.n === 0 ? `Nenhum dos ${progress.total} contatos` : progress.n >= progress.total ? `Todos os ${progress.total} contatos` : `${progress.n} de ${progress.total} contatos`}</span>}{hint && <span className="mt-0.5 block text-[11px] font-normal normal-case leading-snug text-muted">{hint}</span>}</span>
@@ -26,27 +26,17 @@ export function FlashTag({ label, color, on, onClick, icon, Comp, hint, disabled
   );
 }
 
-/** Grupo de tags em cards: o cabeçalho minimiza/expande (com animação) e a escolha fica lembrada neste aparelho. */
+/** Grupo de tags em cards: sempre aberto (minimizar e expandir travava a tela). */
 export function TagDeck({ title, hint, icon: I, children, count, total }: { title: string; hint?: string; icon?: typeof Workflow; children: React.ReactNode; count: number; total: number }) {
-  const key = `fey:tagdeck:${title}`;
-  const [open, setOpen] = useState(false);
-  // sempre começa minimizado; só abre se a pessoa deixou aberto neste aparelho
-  useEffect(() => { try { if (localStorage.getItem(key) === "1") setOpen(true); } catch { /* sem armazenamento: segue minimizado */ } }, [key]);
-  const toggle = () => setOpen((o) => { try { localStorage.setItem(key, o ? "0" : "1"); } catch { /* */ } return !o; });
   return (
     <section className="space-y-2.5">
-      <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 rounded-xl text-left transition hover:bg-sunk/60">
+      <div className="flex w-full flex-wrap items-center gap-2 rounded-xl text-left">
         <span className="grid size-7 place-items-center rounded-lg bg-grad-soft text-accent">{I ? <I size={15} aria-hidden /> : <Workflow size={15} aria-hidden />}</span>
         <h3 className="text-sm font-semibold">{title}</h3>
         {hint && <span className="text-xs text-muted">{hint}</span>}
         <span className="figure ml-auto rounded-full bg-sunk px-2 py-0.5 text-xs font-semibold text-muted">{count}/{total}</span>
-        <ChevronDown size={16} className={`text-muted transition-transform duration-300 ${open ? "" : "-rotate-90"}`} aria-hidden />
-      </button>
-      <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-        <div className={`min-h-0 ${open ? "overflow-visible" : "overflow-hidden"}`}>
-          <div className="grid grid-cols-2 gap-2.5 pb-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{children}</div>
-        </div>
       </div>
+      <div className="grid grid-cols-2 gap-2.5 pb-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{children}</div>
     </section>
   );
 }

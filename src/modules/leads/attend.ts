@@ -142,7 +142,7 @@ export async function discardLead(userId: number, leadId: number, reason?: strin
       .update(attendanceSessions)
       .set({ outcome: "discarded" })
       .where(and(eq(attendanceSessions.userId, userId), eq(attendanceSessions.leadId, leadId), sql`${attendanceSessions.outcome} is null`));
-    await leaveLists(tx, leadId);
+    await leaveLists(tx, leadId, "discarded");
   });
 }
 

@@ -1,4 +1,4 @@
-import { Filter, SearchX, Shuffle } from "lucide-react";
+import { SearchX, Shuffle } from "lucide-react";
 import { Term } from "@/components/terms";
 import { FeyMark } from "@/components/logo";
 import { BrandMark } from "@/components/logo-morph";
@@ -49,12 +49,6 @@ export function ShuffleHero({ action, children, avatar, roles, empty, list, asid
           </div>
           <p className="text-sm font-medium text-muted">Toque para sortear um lead</p>
         </form>
-        {list && (
-          <form action={list.action} className="sh-rise flex flex-col items-center gap-1.5" style={{ "--d": ".7s" } as React.CSSProperties}>
-            <SubmitButton className="glow-pulse !rounded-2xl !px-5 !py-3"><Filter size={18} aria-hidden /> Sortear da lista “{list.name}”</SubmitButton>
-            <p className="text-xs text-muted">{list.count.toLocaleString("pt-BR")} leads na lista · <a href={list.href} className="underline">trocar lista</a></p>
-          </form>
-        )}
       </div>
       )}
     </>

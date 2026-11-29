@@ -4,7 +4,8 @@ import { cleanListFilters, LIST_MAX_LEADS, type ListFilters } from "@/config/lis
 import { listCondition } from "./where";
 
 export type ListKind = "sdr" | "vendas";
-export type ListRow = { id: number; name: string; kind: ListKind; filters: ListFilters; active: boolean; /** leads reservados na lista */ total: number; /** quantos ainda podem ser sorteados */ count: number; shared: boolean };
+export type ListStats = { /** tamanho original da lista */ original: number; saved: number; qualified: number; discarded: number; worked: number; returned: number };
+export type ListRow = { id: number; name: string; kind: ListKind; filters: ListFilters; active: boolean; stats: ListStats; /** leads reservados na lista */ total: number; /** quantos ainda podem ser sorteados */ count: number; shared: boolean };
 export type SharedRow = { id: number; name: string; owner: string; total: number; count: number; sharedAt: string };
 
 /** Regra de quem pode ser sorteado (simplificada) para um lead `l`. */
@@ -45,6 +46,18 @@ async function sizes(kind: ListKind, listId: number, userId: number): Promise<{ 
   return { total: r?.total ?? 0, count: r?.n ?? 0 };
 }
 
+/** Quantos leads a lista tinha e o que aconteceu com os que já saíram dela. */
+export async function listStats(listId: number): Promise<ListStats> {
+  const [r] = await db.execute<{ items: number; saved: number; qualified: number; discarded: number; worked: number; returned: number }>(sql`
+    select (select count(*)::int from lead_list_items where list_id = ${listId}) as items,
+      count(*) filter (where outcome = 'saved')::int as saved, count(*) filter (where outcome = 'qualified')::int as qualified,
+      count(*) filter (where outcome = 'discarded')::int as discarded, count(*) filter (where outcome = 'worked')::int as worked,
+      count(*) filter (where outcome = 'returned')::int as returned
+    from lead_list_exits where list_id = ${listId}`);
+  const x = r ?? { items: 0, saved: 0, qualified: 0, discarded: 0, worked: 0, returned: 0 };
+  return { original: x.items + x.saved + x.qualified + x.discarded + x.worked + x.returned, saved: x.saved, qualified: x.qualified, discarded: x.discarded, worked: x.worked, returned: x.returned };
+}
+
 /** Quantas listas ocupam espaço da pessoa (Prospecção + Vendas): as que têm leads reservados. Lista zerada não ocupa. */
 export async function listsUsed(userId: number): Promise<number> {
   const [r] = await db.execute<{ n: number }>(sql`select count(*)::int as n from lead_lists ll where ll.owner_id = ${userId} and exists (select 1 from lead_list_items i where i.list_id = ll.id)`);
@@ -53,7 +66,7 @@ export async function listsUsed(userId: number): Promise<number> {
 
 export async function myLists(userId: number, kind: ListKind): Promise<ListRow[]> {
   const rows = await db.select().from(leadLists).where(and(eq(leadLists.ownerId, userId), eq(leadLists.kind, kind))).orderBy(desc(leadLists.active), desc(leadLists.id));
-  return Promise.all(rows.map(async (r) => ({ id: r.id, name: r.name, kind, filters: cleanListFilters(r.filters), active: r.active, shared: r.sharedAt != null, ...(await sizes(kind, r.id, userId)) })));
+  return Promise.all(rows.map(async (r) => ({ id: r.id, name: r.name, kind, filters: cleanListFilters(r.filters), active: r.active, shared: r.sharedAt != null, stats: await listStats(r.id), ...(await sizes(kind, r.id, userId)) })));
 }
 
 /** Listas que outras pessoas deixaram para resgatar (da mesma área). */
@@ -76,6 +89,8 @@ export async function activeListId(userId: number, kind: ListKind): Promise<numb
   return r?.id ?? null;
 }
 /** Lead atendido sai da lista (a lista encolhe a cada atendimento). Quem só pulou continua nela. */
-export async function leaveLists(tx: Pick<typeof db, "execute">, leadId: number): Promise<void> {
+export type ListExit = "saved" | "qualified" | "discarded" | "worked" | "returned";
+export async function leaveLists(tx: Pick<typeof db, "execute">, leadId: number, outcome: ListExit = "saved"): Promise<void> {
+  await tx.execute(sql`insert into lead_list_exits (list_id, lead_id, outcome) select list_id, lead_id, ${outcome} from lead_list_items where lead_id = ${leadId}`);
   await tx.execute(sql`delete from lead_list_items where lead_id = ${leadId}`);
 }
