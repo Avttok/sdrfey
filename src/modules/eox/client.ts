@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { EoxConfig } from "./config";
 
 type Fetch = typeof fetch;
-export type EoxSession = { cfg: EoxConfig; session: string; f: Fetch };
+export type EoxSession = { cfg: EoxConfig; session: string; f: Fetch; /** ID da pessoa logada na EOX, no formato da API (ex.: 19x5). */ userId?: string };
 
 const TIMEOUT = 15_000;
 
@@ -25,9 +25,9 @@ export async function eoxLogin(cfg: EoxConfig, f: Fetch = fetch): Promise<EoxSes
   const ch = (await call(f, `${ws}?operation=getchallenge&username=${encodeURIComponent(cfg.username)}`)) as { token?: string };
   if (!ch.token) throw new Error("a EOX não devolveu o desafio de login");
   const accessKey = createHash("md5").update(ch.token + cfg.accessKey).digest("hex");
-  const lg = (await call(f, ws, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ operation: "login", username: cfg.username, accessKey }) })) as { sessionName?: string };
+  const lg = (await call(f, ws, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ operation: "login", username: cfg.username, accessKey }) })) as { sessionName?: string; userId?: string };
   if (!lg.sessionName) throw new Error("login recusado");
-  return { cfg, session: lg.sessionName, f };
+  return { cfg, session: lg.sessionName, f, userId: lg.userId };
 }
 
 /** Sessão guardada em memória (14 min): a conta fica "logada" e as consultas não pedem login a cada ligação. */
@@ -113,4 +113,24 @@ export async function eoxDescribe(s: EoxSession, module: string): Promise<EoxFie
 export async function eoxListTypes(s: EoxSession): Promise<string[]> {
   const r = (await call(s.f, `${s.cfg.baseUrl}/webservice.php?operation=listtypes&sessionName=${encodeURIComponent(s.session)}`)) as { types?: string[] };
   return r.types ?? [];
+}
+
+export type EoxPick = { label: string; value: string };
+export type EoxFieldFull = EoxFieldInfo & { picklist: EoxPick[] };
+/** Campos completos de um módulo (com as opções das listas) e o prefixo dos IDs da API (ex.: "6" em 6x123). */
+export async function eoxDescribeFull(s: EoxSession, module: string): Promise<{ idPrefix: string; fields: EoxFieldFull[] }> {
+  const r = (await call(s.f, `${s.cfg.baseUrl}/webservice.php?operation=describe&sessionName=${encodeURIComponent(s.session)}&elementType=${encodeURIComponent(module)}`)) as { idPrefix?: string; fields?: { name: string; label: string; mandatory?: boolean; type?: { name?: string; refersTo?: string[]; picklistValues?: { label?: string; value?: string }[] } }[] };
+  return {
+    idPrefix: String(r.idPrefix ?? ""),
+    fields: (r.fields ?? []).map((x) => ({ name: x.name, label: x.label, type: x.type?.name ?? "", refersTo: x.type?.refersTo ?? [], mandatory: x.mandatory === true, picklist: (x.type?.picklistValues ?? []).slice(0, 200).map((p) => ({ label: String(p.label ?? p.value ?? ""), value: String(p.value ?? p.label ?? "") })) })),
+  };
+}
+
+/** Cria um registro pela API. Devolve o registro como a EOX o guardou (com o "id"). */
+export async function eoxCreate(s: EoxSession, elementType: string, element: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return (await call(s.f, `${s.cfg.baseUrl}/webservice.php`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ operation: "create", sessionName: s.session, elementType, element: JSON.stringify(element) }) })) as Record<string, unknown>;
+}
+
+export async function eoxDelete(s: EoxSession, id: string): Promise<void> {
+  await call(s.f, `${s.cfg.baseUrl}/webservice.php`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ operation: "delete", sessionName: s.session, id }) });
 }

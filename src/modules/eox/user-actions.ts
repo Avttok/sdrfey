@@ -6,9 +6,9 @@ import { db, users } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
-import { eoxDescribe, eoxListTypes, eoxLogin } from "./client";
+import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, type EoxPick } from "./client";
 import { loadEox } from "./sync";
-import { encryptKey } from "./user-key";
+import { decryptKey, encryptKey } from "./user-key";
 
 const fail = (message: string): ActionResult => ({ ok: false, message });
 
@@ -37,9 +37,12 @@ export async function clearMyEoxKeyAction(): Promise<ActionResult> {
   return { ok: true, message: "Acesso removido." };
 }
 
-export type AtendimentosCheck = { ok: boolean; message: string; modules?: string[]; module?: string; fields?: { name: string; label: string; type: string; mandatory: boolean; refersTo: string[] }[] };
+export type AtendimentosCheck = {
+  ok: boolean; message: string; modules?: string[]; module?: string; userId?: string;
+  fields?: { name: string; label: string; type: string; mandatory?: boolean; refersTo: string[]; picklist: EoxPick[] }[];
+};
 
-/** Só o Adm: a conta da API enxerga o módulo Atendimentos? Quais campos ele pede? (descobre se dá para salvar o Atendimento sem sessão de navegador). */
+/** Só o Adm: a conta da API enxerga o módulo Atendimentos? Quais campos pede e quais opções as listas aceitam? Não grava nada. */
 export async function checkAtendimentosAction(): Promise<AtendimentosCheck> {
   await requireAdmin();
   const cfg = await loadEox();
@@ -50,7 +53,64 @@ export async function checkAtendimentosAction(): Promise<AtendimentosCheck> {
     const mod = types.find((t) => /^atendimentos?$/i.test(t)) ?? types.find((t) => /atend/i.test(t));
     const related = types.filter((t) => /atend|chamad|ligac|ligaç|telefon|qualif/i.test(t));
     if (!mod) return { ok: false, message: "A API não lista nenhum módulo de Atendimentos para esta conta. Então não dá para salvar o Atendimento por ela (só pelo navegador).", modules: related.length ? related : types.slice(0, 60) };
-    const fields = (await eoxDescribe(s, mod)).map((f) => ({ name: f.name, label: f.label, type: f.type, mandatory: !!f.mandatory, refersTo: f.refersTo }));
-    return { ok: true, message: `A API enxerga o módulo "${mod}" (${fields.length} campos). Falta confirmar se ela deixa CRIAR registros nele.`, module: mod, modules: related, fields };
+    const d = await eoxDescribeFull(s, mod);
+    return { ok: true, message: `A API enxerga o módulo "${mod}" (${d.fields.length} campos). Falta confirmar se ela deixa CRIAR registros nele: use o teste abaixo.`, module: mod, modules: related, userId: s.userId, fields: d.fields };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
+}
+
+export type AtendimentoTestInput = { as: "api" | "mine"; record: string; resultado: string; origem: string; summary: string; motivo?: string; description?: string };
+export type AtendimentoTestResult = { ok: boolean; message: string; as?: string; sentAs?: string; sent?: Record<string, unknown>; created?: Record<string, unknown>; id?: string };
+
+/** Só o Adm: CRIA de verdade um Atendimento na EOX (para o teste), com a conta da API ou com a chave pessoal de quem clica. */
+export async function createAtendimentoTestAction(input: AtendimentoTestInput): Promise<AtendimentoTestResult> {
+  const me = await requireAdmin();
+  const record = String(input.record ?? "").replace(/\D/g, "");
+  if (record.length < 5) return { ok: false, message: "Informe o Código do perfil na EOX (o número que aparece em \"Código do perfil\" no teste de cliente)." };
+  const resultado = String(input.resultado ?? "").trim(), origem = String(input.origem ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
+  if (!resultado || !origem || !summary) return { ok: false, message: "Preencha o resultado, a origem e a descrição." };
+  const cfg = await loadEox();
+  if (!cfg.baseUrl) return { ok: false, message: "Configure o endereço da EOX antes." };
+  let use = cfg, label = `conta da API (${cfg.username})`;
+  if (input.as === "mine") {
+    const [u] = await db.select({ n: users.eoxUsername, k: users.eoxKeyEnc }).from(users).where(eq(users.id, me.id));
+    const key = decryptKey(u?.k);
+    if (!u?.n || !key) return { ok: false, message: "Você ainda não guardou o seu acesso à EOX em Minha conta." };
+    use = { ...cfg, username: u.n, accessKey: key }; label = `seu acesso pessoal (${u.n})`;
+  }
+  try {
+    const s = await eoxLogin(use);
+    const acc = await eoxDescribeFull(s, cfg.module);
+    if (!acc.idPrefix) return { ok: false, message: "A EOX não informou o prefixo dos IDs do módulo de clientes." };
+    const element: Record<string, unknown> = {
+      parent_id: `${acc.idPrefix}x${record}`,
+      assigned_user_id: s.userId,
+      summary,
+      origem_atendimento: origem,
+      resultado,
+      ...(input.motivo ? { motivo: input.motivo } : {}),
+      description: (input.description?.trim() || "Teste do SDR Fey: pode apagar.").slice(0, 2000),
+    };
+    try {
+      const created = await eoxCreate(s, "Atendimentos", element);
+      await logAudit(db, { userId: me.id, entity: "setting", action: "criou Atendimento de teste na EOX", field: record, newValue: String(created.id ?? "").slice(0, 60) });
+      return { ok: true, message: `A EOX CRIOU o Atendimento (${String(created.id ?? "sem id")}) usando ${label}.`, as: label, sentAs: s.userId, sent: element, created, id: String(created.id ?? "") };
+    } catch (e) { return { ok: false, message: `A EOX recusou criar: ${e instanceof Error ? e.message : "erro"}.`, as: label, sentAs: s.userId, sent: element }; }
+  } catch (e) { return { ok: false, message: `Não foi possível entrar na EOX: ${e instanceof Error ? e.message : "erro"}.` }; }
+}
+
+/** Só o Adm: apaga um Atendimento de teste criado pelo botão acima. */
+export async function deleteAtendimentoTestAction(id: string, as: "api" | "mine"): Promise<ActionResult> {
+  const me = await requireAdmin();
+  if (!/^\d+x\d+$/.test(id)) return { ok: false, message: "ID inválido." };
+  const cfg = await loadEox();
+  let use = cfg;
+  if (as === "mine") {
+    const [u] = await db.select({ n: users.eoxUsername, k: users.eoxKeyEnc }).from(users).where(eq(users.id, me.id));
+    const key = decryptKey(u?.k);
+    if (!u?.n || !key) return { ok: false, message: "Acesso pessoal não encontrado." };
+    use = { ...cfg, username: u.n, accessKey: key };
+  }
+  try { await eoxDelete(await eoxLogin(use), id); } catch (e) { return { ok: false, message: `A EOX não apagou: ${e instanceof Error ? e.message : "erro"}. Apague pela própria EOX.` }; }
+  await logAudit(db, { userId: me.id, entity: "setting", action: "apagou Atendimento de teste na EOX", field: id, newValue: "apagado" });
+  return { ok: true, message: "Atendimento de teste apagado na EOX." };
 }

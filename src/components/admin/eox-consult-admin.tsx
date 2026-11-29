@@ -8,8 +8,9 @@ import type { EoxPreview } from "@/modules/eox/consult";
 import type { EoxDock } from "@/modules/eox/consult-daemon";
 import { CONSULT_DEFAULT, type ConsultOptions } from "@/modules/eox/consult-options";
 import { saveConsultOptionsAction } from "@/modules/eox/consult-actions";
-import { checkAtendimentosAction, type AtendimentosCheck } from "@/modules/eox/user-actions";
+import { checkAtendimentosAction, createAtendimentoTestAction, deleteAtendimentoTestAction, type AtendimentoTestResult, type AtendimentosCheck } from "@/modules/eox/user-actions";
 import { btnPrimary, inputCls } from "../ui";
+import { Select } from "../select";
 import { useToast } from "../toast";
 import { EOX_STATE, askEox, eoxPreviewApi, eoxStartApi, eoxStopApi, setEox } from "../eox-api";
 import { EOX_HEX, EoxChoice, EoxIcon, EoxResult, LeadLink, eoxVisual } from "../eox-parts";
@@ -41,6 +42,10 @@ export function EoxConsultAdmin({ initial, ready, options: optionsIn }: { initia
   const [pv, setPv] = useState<EoxPreview | null>(null);
   const [at, setAt] = useState<AtendimentosCheck | null>(null);
   const [atBusy, startAt] = useTransition();
+  const [tf, setTf] = useState({ as: "api" as "api" | "mine", record: "", resultado: "", origem: "", motivo: "", summary: "Teste do SDR Fey" });
+  const [tr, setTr] = useState<AtendimentoTestResult | null>(null);
+  const [trBusy, startTr] = useTransition();
+  const pick = (name: string) => at?.fields?.find((x) => x.name === name)?.picklist ?? [];
   const [testing, setTesting] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -150,8 +155,33 @@ export function EoxConsultAdmin({ initial, ready, options: optionsIn }: { initia
             {at.modules && at.modules.length > 0 && <p className="text-xs text-muted">Módulos parecidos na API: <b className="text-ink">{at.modules.join(", ")}</b></p>}
             {at.fields && (
               <ul className="grid max-h-72 gap-x-4 gap-y-1 overflow-y-auto rounded-xl border border-line bg-panel/70 p-3 text-xs sm:grid-cols-2">
-                {at.fields.map((f) => <li key={f.name}><b>{f.name}</b> · {f.label} <span className="text-muted">({f.type}{f.refersTo.length ? ` → ${f.refersTo.join("/")}` : ""})</span>{f.mandatory && <span className="ml-1 font-semibold text-warn">obrigatório</span>}</li>)}
+                {at.fields.map((f) => <li key={f.name}><b>{f.name}</b> · {f.label} <span className="text-muted">({f.type}{f.refersTo.length ? ` → ${f.refersTo.join("/")}` : ""})</span>{f.mandatory && <span className="ml-1 font-semibold text-warn">obrigatório</span>}{f.picklist.length > 0 && <span className="block text-muted">opções: {f.picklist.map((p) => p.value).join(" · ")}</span>}</li>)}
               </ul>
+            )}
+            {at.ok && at.fields && (
+              <div className="space-y-3 rounded-xl border border-warn/40 bg-warn/5 p-3">
+                <p className="text-xs font-semibold text-warn">Este teste CRIA de verdade um Atendimento na EOX{at.userId ? ` (responsável: ${at.userId})` : ""}. Use um cliente de teste e apague depois pelo botão que aparece.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs"><span className="mb-1 block text-muted">Código do perfil na EOX (do teste de cliente)</span><input className={inputCls} inputMode="numeric" placeholder="ex.: 1554256" value={tf.record} onChange={(e) => setTf({ ...tf, record: e.target.value })} /></label>
+                  <label className="text-xs"><span className="mb-1 block text-muted">Criar com</span>
+                    <Select className={inputCls} value={tf.as} onChange={(e) => setTf({ ...tf, as: e.target.value as "api" | "mine" })}><option value="api">Conta da API (Adm)</option><option value="mine">Meu acesso pessoal (Minha conta)</option></Select></label>
+                  <label className="text-xs"><span className="mb-1 block text-muted">Resultado</span>
+                    {pick("resultado").length ? <Select className={inputCls} value={tf.resultado} onChange={(e) => setTf({ ...tf, resultado: e.target.value })}><option value="">Escolha…</option>{pick("resultado").map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select> : <input className={inputCls} value={tf.resultado} onChange={(e) => setTf({ ...tf, resultado: e.target.value })} placeholder="ex.: Caixa postal" />}</label>
+                  <label className="text-xs"><span className="mb-1 block text-muted">Origem do atendimento</span>
+                    {pick("origem_atendimento").length ? <Select className={inputCls} value={tf.origem} onChange={(e) => setTf({ ...tf, origem: e.target.value })}><option value="">Escolha…</option>{pick("origem_atendimento").map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select> : <input className={inputCls} value={tf.origem} onChange={(e) => setTf({ ...tf, origem: e.target.value })} placeholder="ex.: Telefone Ativo" />}</label>
+                  {pick("motivo").length > 0 && <label className="text-xs"><span className="mb-1 block text-muted">Motivo do contato (opcional)</span><Select className={inputCls} value={tf.motivo} onChange={(e) => setTf({ ...tf, motivo: e.target.value })}><option value="">—</option>{pick("motivo").map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select></label>}
+                  <label className="text-xs sm:col-span-2"><span className="mb-1 block text-muted">Descrição</span><input className={inputCls} maxLength={200} value={tf.summary} onChange={(e) => setTf({ ...tf, summary: e.target.value })} /></label>
+                </div>
+                <button type="button" disabled={trBusy || !tf.record.trim() || !tf.resultado || !tf.origem} className={btnPrimary} onClick={() => startTr(async () => { try { setTr(await createAtendimentoTestAction(tf)); } catch { setTr({ ok: false, message: "Não foi possível falar com a EOX agora." }); } })}>{trBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Plug size={16} aria-hidden />} Criar Atendimento de teste</button>
+                {tr && (
+                  <div className="space-y-2 text-xs">
+                    <p className={`flex items-center gap-2 text-sm font-semibold ${tr.ok ? "text-ok" : "text-danger"}`}>{tr.ok ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}{tr.message}</p>
+                    {tr.sent && <details><summary className="cursor-pointer text-muted">O que foi enviado</summary><pre className="mt-1 overflow-x-auto rounded-lg bg-sunk p-2">{JSON.stringify(tr.sent, null, 2)}</pre></details>}
+                    {tr.created && <details open><summary className="cursor-pointer text-muted">O que a EOX devolveu</summary><pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-sunk p-2">{JSON.stringify(tr.created, null, 2)}</pre></details>}
+                    {tr.ok && tr.id && <button type="button" disabled={trBusy} className="text-sm text-danger underline" onClick={() => startTr(async () => { const r = await deleteAtendimentoTestAction(tr.id!, tf.as); setTr(r.ok ? { ok: true, message: r.message ?? "Apagado." } : { ...tr, ok: false, message: r.message ?? "Não apagou." }); })}>Apagar este Atendimento de teste na EOX</button>}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )}
