@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   await requirePerm("tab.dial_burner_vendas");
   return (
-    <div className="space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col">
       <DialBurner area="vendas" />
     </div>
   );
