@@ -5,7 +5,7 @@ import { dueBucket } from "@/config/tasks";
 import { fmtPhone } from "@/lib/format";
 import type { TaskRow } from "@/modules/tasks/queries";
 import type { todayCalls } from "@/modules/touches/queries";
-import { panelCls } from "@/components/ui";
+import { Panel } from "@/components/theme-kit";
 
 type Calls = Awaited<ReturnType<typeof todayCalls>>;
 
@@ -17,8 +17,7 @@ export function CallsToday({ calls, open }: { calls: Calls; open: TaskRow[] }) {
     <div className="flex items-center gap-3 rounded-xl border border-line bg-panel px-3.5 py-3"><Icon size={20} className={tone} aria-hidden /><div><div className="display text-xl tabular-nums leading-none">{n}</div><div className="mt-0.5 text-xs text-muted">{label}</div></div></div>
   );
   return (
-    <section className={`${panelCls} space-y-4 p-5`} aria-label="Ligações de hoje">
-      <h2 className="flex items-center gap-2.5 text-[15px] font-semibold"><span className="grid size-8 place-items-center rounded-lg bg-grad-soft text-accent"><PhoneCall size={16} aria-hidden /></span>Ligações de hoje</h2>
+    <Panel icon={PhoneCall} hex="#0ea5e9" title="Ligações de hoje" hint="Feitas, com resposta e o que ainda falta ligar" className="space-y-4">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {tile(Phone, calls.made, "feitas")}
         {tile(PhoneIncoming, calls.made ? `${calls.reached} · ${rate}%` : "0", "falou com alguém", "text-ok")}
@@ -45,6 +44,6 @@ export function CallsToday({ calls, open }: { calls: Calls; open: TaskRow[] }) {
           ))}
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }

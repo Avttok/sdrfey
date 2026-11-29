@@ -30,6 +30,7 @@ import { LeadLinks } from "@/components/lead-links";
 import { LeadInfoPanel } from "@/components/lead-info-panel";
 import { TagChip } from "@/components/tag-chip";
 import { QuickTasks } from "@/components/quick-tasks";
+import { PostCallHint } from "@/components/post-call-hint";
 import { ChatLinkInput, DISCARD_REASONS, DiscardReasons, ReviewPicker, ResultPicker, type FinalResult, DestPicker, FinalActions, FlashTag, SellerQueue, TagDeck, VisitFields } from "@/components/attend-final";
 import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
@@ -231,6 +232,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   /** Resultado já registrado de cada contato ("canal:e-mail/número"): o botão Resultado mostra qual foi e para de pulsar. */
   const outStore = `fey:outc:${sales ? "v" : "s"}${lead.id}`;
   const [outcomes, setOutcomes] = useState<Record<string, string>>({});
+  const [lastResult, setLastResult] = useState<{ id: string; channel: "call" | "whatsapp" | "email"; outcome: string; retried: boolean } | null>(null);
   useEffect(() => { try { const raw = localStorage.getItem(outStore); if (raw) setOutcomes(JSON.parse(raw) as Record<string, string>); } catch { /* sem armazenamento */ } }, [outStore]);
   const outKey = (ch: "email" | "whatsapp" | "call", v: string) => `${ch}:${ch === "email" ? v.trim().toLowerCase() : v.replace(/\D/g, "").slice(-8)}`;
   useTouchVersion(); // a sugestão do VocallPhone (atendeu / não atendeu) chega pela fila de contatos
@@ -245,6 +247,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
       markSent(ch, value);
       if (ch === "whatsapp" && r.outcome === "sem_whatsapp") setNoWpp((cur) => new Set(cur).add(value));
       announceDone({ id, leadId: lead.id, channel: ch, target: value, outcome: r.outcome }); settleTouch(id, false);
+      setLastResult({ id: `${id}`, channel: ch, outcome: r.outcome, retried: !!r.retryDays });
       setOutcomes((cur) => { const n = { ...cur, [outKey(ch, value)]: r.outcome }; try { localStorage.setItem(outStore, JSON.stringify(n)); } catch { /* ok */ } return n; });
     }
     return res;
@@ -698,7 +701,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 </div>
                 {rightMode === "info" && (
                   <div className="space-y-3">
-                    <EnrichBlocks facts={facts} goalIsSales={!!sales} />
+                    <PostCallHint lead={{ id: lead.id, name: lead.tradeName ?? lead.company }} sales={!!sales} last={lastResult} onFacts={() => document.getElementById("lead-facts-blocks")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
+                    <div id="lead-facts-blocks"><EnrichBlocks facts={facts} goalIsSales={!!sales} /></div>
                     <QuickTasks lead={lead} sales={!!sales} personId={callPerson?.id ?? null} />
                     <div className="flex flex-wrap items-center gap-2"><ReviewToggle facts={facts} /></div>
                   </div>
