@@ -117,7 +117,7 @@ export async function deleteAtendimentoTestAction(id: string, as: "api" | "mine"
 
 /** Entra na EOX com o acesso pessoal de quem está logado. null = a pessoa não guardou o acesso. */
 type MySession = { noKey: true } | { err: string } | { me: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; cfg: Awaited<ReturnType<typeof loadEox>>; s: Awaited<ReturnType<typeof eoxLogin>> };
-async function myEoxSession(): Promise<MySession> {
+async function requireMyEoxSession(): Promise<MySession> {
   const me = await getCurrentUser();
   if (!me || me.mustChangePassword) return { err: "Entre de novo." };
   if (!me.isAdmin && !me.permissions["fn.dialer"]) return { err: "Você não tem permissão para usar o discador." };
@@ -134,7 +134,7 @@ export type AtendimentoOptions = { ok: boolean; noKey?: boolean; message?: strin
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
-  const r = await myEoxSession();
+  const r = await requireMyEoxSession();
   if ("noKey" in r) return { ok: false, noKey: true };
   if ("err" in r) return { ok: false, message: r.err };
   try {
@@ -152,7 +152,7 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
   if (record.length < 5) return fail("Este número não tem cadastro na EOX.");
   const resultado = String(input.resultado ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
   if (!resultado || !summary) return fail("Escolha o resultado e escreva a descrição.");
-  const r = await myEoxSession();
+  const r = await requireMyEoxSession();
   if ("noKey" in r) return fail("Guarde o seu acesso à EOX em Minha conta.");
   if ("err" in r) return fail(r.err);
   try {
