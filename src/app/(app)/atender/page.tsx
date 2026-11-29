@@ -8,7 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { AttendFlow } from "@/components/attend-flow";
 import { GoalTiles } from "@/components/goal-tiles";
 import { ListCards } from "@/components/list-hint";
-import { ShuffleHero } from "@/components/shuffle-hero";
+import { ShuffleHero, ShuffleAmbient } from "@/components/shuffle-hero";
 import { attendanceSessions, db, leads, users } from "@/db";
 import { requirePerm } from "@/modules/auth/guard";
 import { startAction } from "@/modules/leads/actions";
@@ -76,5 +76,5 @@ export default async function AttendPage() {
   }
 
   const previous = prev ? { by: prev.name ?? "Outra pessoa", at: new Date(prev.at).toISOString(), channels: prev.channels ?? [], note: prev.note, sameDay: !!prev.same_day } : null;
-  return <AttendFlow touched={await recentSentBy(lead.id)} roteiroOff={!(await roteiroEnabled(me))} knowledge={await loadKnowledge(lead.id)} scriptGoal={picked.g} recos={recos} scripts={picked.list} autoEnrichOn={settings.auto_enrich === 1} lead={lead} catalog={catalog!} templates={templates} myName={me.name} showMap={me.mapMode === "map"} previous={previous} doneToday={done?.n ?? 0} scheduledToday={sched?.n ?? 0} goals={goals} sellers={sellers} queue={{ on: settings.seller_queue_on === 1, nextId }} />;
+  return <><ShuffleAmbient avatar={me.avatar} roles={me.shownRoles} /><AttendFlow touched={await recentSentBy(lead.id)} roteiroOff={!(await roteiroEnabled(me))} knowledge={await loadKnowledge(lead.id)} scriptGoal={picked.g} recos={recos} scripts={picked.list} autoEnrichOn={settings.auto_enrich === 1} lead={lead} catalog={catalog!} templates={templates} myName={me.name} showMap={me.mapMode === "map"} previous={previous} doneToday={done?.n ?? 0} scheduledToday={sched?.n ?? 0} goals={goals} sellers={sellers} queue={{ on: settings.seller_queue_on === 1, nextId }} /></>;
 }

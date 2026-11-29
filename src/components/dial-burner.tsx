@@ -325,7 +325,7 @@ export function DialBurner({ area }: { area: BurnArea }) {
   const mine = view.running && view.area === area;
   const other = view.running && view.area !== area;
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {other && <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">Há uma rodada do Dial Burner de outra área em andamento. Pare-a pela barra no rodapé para iniciar esta.</p>}
       <BurnerHero area={area} auto={view.auto} onAuto={api.setAuto} last={view.tally.calls > 0 && !view.running ? view.tally : null}
         running={mine} onOpen={() => api.setExpanded(true)} onStart={() => api.start(area, { expanded: true })} />
