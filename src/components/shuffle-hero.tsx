@@ -63,9 +63,10 @@ export function ShuffleHero({ action, children, avatar, roles, empty, list, asid
  */
 export function ShuffleAmbient({ avatar, roles }: { avatar?: string | null; roles: readonly Role[] }) {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-      <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 3%, var(--bg)) 48%, color-mix(in srgb, var(--accent) 9%, var(--bg)) 100%)" }} />
-      <div className="absolute inset-0 opacity-90"><BannerRain field count={30} avatar={avatar} roles={roles} /></div>
-    </div>
+    <>
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 3%, var(--bg)) 48%, color-mix(in srgb, var(--accent) 9%, var(--bg)) 100%)" }} />
+      {/* A chuva fica por cima do fundo e dos painéis de vidro (que desfocariam tudo por trás), bem fraca, sem pegar cliques. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-[1] opacity-60"><BannerRain field count={30} avatar={avatar} roles={roles} /></div>
+    </>
   );
 }
