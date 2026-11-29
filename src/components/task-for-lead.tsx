@@ -1,12 +1,13 @@
 "use client";
 
 import { ListPlus, X } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Portal } from "@/components/portal";
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
 import { TASK_KEYS, TASK_KINDS, dueFromDays, toLocalInput, type TaskArea, type TaskKind } from "@/config/tasks";
-import { createTaskAction, taskLinkOptionsAction, type TaskLinkOptions } from "@/modules/tasks/actions";
+import { NO_PICK, picksToLinks, TaskLinkPickers, type LinkPick } from "@/components/task-link-pickers";
+import { createTaskAction } from "@/modules/tasks/actions";
 
 const WHEN = [[0, "Hoje"], [1, "Amanhã"], [3, "3 dias"], [7, "1 semana"]] as const;
 
@@ -21,12 +22,10 @@ export function TaskForLead({ lead, area, kind: kind0 = "ligar", title: title0, 
   const [title, setTitle] = useState(title0 ?? "");
   const [due, setDue] = useState(toLocalInput(dueFromDays(1)));
   const [pending, run] = useTransition();
-  const [opts, setOpts] = useState<TaskLinkOptions | null>(null);
-  const [pick, setPick] = useState<{ personId: string; dealId: string; visitId: string }>({ personId: "", dealId: links?.dealId ? String(links.dealId) : "", visitId: "" });
-  useEffect(() => { if (open && !opts) void taskLinkOptionsAction(lead.id).then(setOpts).catch(() => setOpts({ people: [], deals: [], visits: [] })); }, [open, opts, lead.id]);
+  const [pick, setPick] = useState<LinkPick>({ ...NO_PICK, dealId: links?.dealId ? String(links.dealId) : "" });
   const shown = title || `${TASK_KINDS[kind].short}: ${lead.name}`;
   const save = () => run(async () => {
-    const r = await createTaskAction({ area, kind, title: title.trim() || shown, due: due || null, leadId: lead.id, note: note ?? null, ...(links ?? {}), ...(pick.personId ? { personId: Number(pick.personId) } : {}), ...(pick.dealId ? { dealId: Number(pick.dealId) } : {}), ...(pick.visitId ? { visitId: Number(pick.visitId) } : {}) }).catch(() => ({ ok: false, message: "Não consegui criar a tarefa." }));
+    const r = await createTaskAction({ area, kind, title: title.trim() || shown, due: due || null, leadId: lead.id, note: note ?? null, ...(links ?? {}), ...picksToLinks(pick) }).catch(() => ({ ok: false, message: "Não consegui criar a tarefa." }));
     if (!r.ok) { toast("bad", r.message ?? "Não consegui criar a tarefa."); return; }
     toast("ok", "Tarefa criada."); setOpen(false); setTitle(title0 ?? ""); onDone?.();
   });
@@ -40,13 +39,7 @@ export function TaskForLead({ lead, area, kind: kind0 = "ligar", title: title0, 
               <div className="flex items-start justify-between gap-3"><div><p className="display text-lg leading-tight">Nova tarefa</p><p className="text-sm text-muted">{lead.name}</p></div><button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-sunk"><X size={18} aria-hidden /></button></div>
               <label className="block text-sm font-medium">Tipo<select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as TaskKind)}>{TASK_KEYS.map((k) => <option key={k} value={k}>{TASK_KINDS[k].label}</option>)}</select></label>
               <label className="block text-sm font-medium">O que fazer<input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={shown} maxLength={120} /></label>
-              {opts && (opts.people.length > 0 || opts.deals.length > 0 || opts.visits.length > 0) && (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {opts.people.length > 0 && <label className="block text-sm font-medium">Pessoa<select className={inputCls} value={pick.personId} onChange={(e) => setPick({ ...pick, personId: e.target.value })}><option value="">—</option>{opts.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role ? ` · ${p.role}` : ""}</option>)}</select></label>}
-                  {opts.deals.length > 0 && <label className="block text-sm font-medium">Negociação<select className={inputCls} value={pick.dealId} onChange={(e) => setPick({ ...pick, dealId: e.target.value })}><option value="">—</option>{opts.deals.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>}
-                  {opts.visits.length > 0 && <label className="block text-sm font-medium">Visita<select className={inputCls} value={pick.visitId} onChange={(e) => setPick({ ...pick, visitId: e.target.value })}><option value="">—</option>{opts.visits.map((v) => <option key={v.id} value={v.id}>{v.code}{v.date ? ` · ${v.date}` : ""}</option>)}</select></label>}
-                </div>
-              )}
+              <TaskLinkPickers leadId={lead.id} value={pick} onChange={setPick} active={open} />
               <div className="space-y-1.5">
                 <p className="text-sm font-medium">Quando</p>
                 <div className="flex flex-wrap gap-1.5">{WHEN.map(([d, l]) => <button key={d} type="button" onClick={() => setDue(toLocalInput(dueFromDays(d)))} className="min-h-9 rounded-xl bg-sunk px-3 text-xs font-semibold hover:bg-accent/10">{l}</button>)}</div>

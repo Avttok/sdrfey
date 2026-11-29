@@ -9,6 +9,7 @@ import { TASK_KEYS, TASK_KINDS, dueBucket, dueFromDays, fromLocalInput, toLocalI
 import { fmtPhone } from "@/lib/format";
 import { searchTaskLeadsAction, createTaskAction, deleteTaskAction, snoozeTaskAction, updateTaskAction } from "@/modules/tasks/actions";
 import type { TaskLeadHit } from "@/modules/tasks/actions";
+import { NO_PICK, picksToLinks, TaskLinkPickers, type LinkPick } from "@/components/task-link-pickers";
 import type { TaskRow } from "@/modules/tasks/queries";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { useToast } from "./toast";
@@ -175,13 +176,13 @@ function DoneList({ rows, mine, onReopen, onRemove }: { rows: TaskRow[]; mine: b
 function NewTask({ area }: { area: TaskArea }) {
   const router = useRouter(); const toast = useToast();
   const [open, setOpen] = useState(false); const [title, setTitle] = useState(""); const [kind, setKind] = useState<TaskKind>("ligar"); const [due, setDue] = useState(toLocalInput(dueFromDays(1)));
-  const [lead, setLead] = useState<TaskLeadHit | null>(null); const [q, setQ] = useState(""); const [hits, setHits] = useState<TaskLeadHit[]>([]);
+  const [pick, setPick] = useState<LinkPick>(NO_PICK); const [lead, setLead] = useState<TaskLeadHit | null>(null); const [q, setQ] = useState(""); const [hits, setHits] = useState<TaskLeadHit[]>([]);
   useEffect(() => { if (lead || q.trim().length < 2) { setHits([]); return; } const t = setTimeout(() => { void searchTaskLeadsAction(q).then(setHits).catch(() => setHits([])); }, 250); return () => clearTimeout(t); }, [q, lead]);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const r = await createTaskAction({ area, kind, title, due: due || null, leadId: lead?.id ?? null });
+    const r = await createTaskAction({ area, kind, title, due: due || null, leadId: lead?.id ?? null, ...picksToLinks(pick) });
     if (!r.ok) { toast("bad", r.message ?? "Não consegui criar."); return; }
-    toast("ok", "Tarefa criada."); setTitle(""); setLead(null); setQ(""); setOpen(false); router.refresh();
+    toast("ok", "Tarefa criada."); setTitle(""); setLead(null); setQ(""); setPick(NO_PICK); setOpen(false); router.refresh();
   });
   if (!open) return <button type="button" className={`${btnPrimary} !min-h-9 !px-3 !py-1.5 !text-sm`} onClick={() => setOpen(true)}><Plus size={15} aria-hidden /> Nova tarefa</button>;
   return (
@@ -189,10 +190,11 @@ function NewTask({ area }: { area: TaskArea }) {
       <label className="min-w-48 flex-1 text-sm font-medium">O que fazer<input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Ligar para a Rondo e confirmar o pedido" maxLength={120} autoFocus /></label>
       <label className="text-sm font-medium">Tipo<select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as TaskKind)}>{TASK_KEYS.map((k) => <option key={k} value={k}>{TASK_KINDS[k].label}</option>)}</select></label>
       <div className="min-w-48 flex-1 text-sm font-medium">Lead (opcional)
-        {lead ? <div className={`${inputCls} flex items-center justify-between gap-2`}><span className="truncate">{lead.name}{lead.city ? ` · ${lead.city}/${lead.uf}` : ""}</span><button type="button" aria-label="Tirar o lead" className="text-muted hover:text-danger" onClick={() => { setLead(null); setQ(""); }}><X size={14} aria-hidden /></button></div>
+        {lead ? <div className={`${inputCls} flex items-center justify-between gap-2`}><span className="truncate">{lead.name}{lead.city ? ` · ${lead.city}/${lead.uf}` : ""}</span><button type="button" aria-label="Tirar o lead" className="text-muted hover:text-danger" onClick={() => { setLead(null); setQ(""); setPick(NO_PICK); }}><X size={14} aria-hidden /></button></div>
           : <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, CNPJ ou telefone" />}
-        {hits.length > 0 && <ul className="mt-1 max-h-48 overflow-y-auto rounded-xl bg-sunk p-1">{hits.map((h) => <li key={h.id}><button type="button" className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-sm font-normal hover:bg-accent/10" onClick={() => { setLead(h); setHits([]); if (title.trim().length < 2) setTitle(`${TASK_KINDS[kind].short}: ${h.name}`); }}>{h.name}{h.city ? <span className="text-muted"> · {h.city}/{h.uf}</span> : null}</button></li>)}</ul>}
+        {hits.length > 0 && <ul className="mt-1 max-h-48 overflow-y-auto rounded-xl bg-sunk p-1">{hits.map((h) => <li key={h.id}><button type="button" className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-sm font-normal hover:bg-accent/10" onClick={() => { setLead(h); setPick(NO_PICK); setHits([]); if (title.trim().length < 2) setTitle(`${TASK_KINDS[kind].short}: ${h.name}`); }}>{h.name}{h.city ? <span className="text-muted"> · {h.city}/{h.uf}</span> : null}</button></li>)}</ul>}
       </div>
+      {lead && <div className="w-full"><TaskLinkPickers leadId={lead.id} value={pick} onChange={setPick} /></div>}
       <label className="text-sm font-medium">Quando<input type="datetime-local" className={inputCls} value={due} onChange={(e) => setDue(e.target.value)} /></label>
       <button type="submit" className={btnPrimary} disabled={pending || title.trim().length < 2}>Criar</button>
       <button type="button" className={btnGhost} onClick={() => setOpen(false)}>Cancelar</button>

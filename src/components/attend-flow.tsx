@@ -698,7 +698,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 {rightMode === "info" && (
                   <div className="space-y-3">
                     <EnrichBlocks facts={facts} goalIsSales={!!sales} />
-                    <QuickTasks lead={lead} sales={!!sales} />
+                    <QuickTasks lead={lead} sales={!!sales} personId={callPerson?.id ?? null} />
                     <div className="flex flex-wrap items-center gap-2"><ReviewToggle facts={facts} /></div>
                   </div>
                 )}

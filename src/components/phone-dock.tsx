@@ -219,7 +219,7 @@ export function PhoneDock() {
   };
   const retry = async (days: number) => {
     if (!lead) return;
-    const r = await createTaskAction({ area: lead.kind === "inativo" ? "vendas" : "sdr", kind: "ligar", title: `Ligar de novo: ${lead.tradeName ?? lead.company}`, due: toLocalInput(dueFromDays(days)), leadId: lead.id }).catch(() => ({ ok: false }));
+    const r = await createTaskAction({ area: lead.kind === "inativo" ? "vendas" : "sdr", kind: "ligar", title: `Ligar de novo: ${lead.tradeName ?? lead.company}`, due: toLocalInput(dueFromDays(days)), leadId: lead.id, ...(touchFor(lead.id, "call", callDigits)?.id ?? lastCallTouch() ? { touchId: (touchFor(lead.id, "call", callDigits)?.id ?? lastCallTouch())! } : {}) }).catch(() => ({ ok: false }));
     if (r.ok) { setRetried(days === 1 ? "amanhã" : `em ${days} dias`); toast("ok", "Tarefa de ligação criada."); } else toast("bad", "Não consegui criar a tarefa.");
   };
   const script = lead && vocall.roteiroOn ? `/roteiro/${lead.id}?${lead.kind === "inativo" ? "area=vendas" : "area=sdr&goal=sdr"}${lastCallTouch() ? `&evento=${lastCallTouch()}` : ""}` : null;

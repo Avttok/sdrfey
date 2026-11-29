@@ -72,6 +72,7 @@ describe("tarefas ligadas a negociação, cotação e pessoa (banco real)", () =
     const [d] = await db.db.insert(db.deals).values({ leadId: a.id, sellerId: u.id, stage: "contato" }).returning();
     try {
       expect((await act.createTaskAction({ area: "vendas", kind: "negociacao", title: "Acompanhar", due: null, dealId: d.id, personId: pa.id })).ok).toBe(true);
+      expect((await act.createTaskAction({ area: "vendas", kind: "ligar", title: "Ligar de novo", due: null, leadId: a.id, touchId: 99999999 })).ok).toBe(true); // contato que não existe mais: sem o vínculo
       const o = await act.taskLinkOptionsAction(a.id);
       expect(o.people.map((x) => x.name)).toEqual(["Ana"]);
       expect(o.deals.map((x) => x.id)).toEqual([d.id]);

@@ -17,7 +17,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · Drizzle ORM 
 - Tema: `theme-kit` (`glass`, `Mark`, `Tile`, `StatRow`, `Panel`) e `PageHead` com `hex`/`stats`. Novas telas seguem o cartão de vidro com cor própria, ícone-marca d'água e tile em degradê.
 
 ## Armadilhas (já nos pegaram)
-- **Migrações:** o campo `when` do `_journal.json` precisa ser MAIOR que o da última migração aplicada, senão o Drizzle a ignora em silêncio. Escreva SQL idempotente à mão (`IF NOT EXISTS`); `drizzle-kit generate` já gerou desvio indevido. Última: `0072_call_info`.
+- **Migrações:** o campo `when` do `_journal.json` precisa ser MAIOR que o da última migração aplicada, senão o Drizzle a ignora em silêncio. Escreva SQL idempotente à mão (`IF NOT EXISTS`); `drizzle-kit generate` já gerou desvio indevido. Última: `0073_task_links`.
 - **Menus, calendários e janelas:** `.card-surface` usa `backdrop-filter`, que PRENDE qualquer descendente `position: fixed` e é cortado por `overflow-hidden`. Popups vão em portal: use `components/floating.tsx` (menus/listas/calendário, ancorado ao botão) e `components/portal.tsx` (janelas, barras, painéis). Nunca ponha `absolute`/`fixed` de popup dentro de um cartão. Ao mover para portal, o "clicar fora" não pode fechar por clique dentro do portal.
 - **Docks laterais** (CNPJ e EOX): os dois ficam `pointer-events-none`; só o botão e o painel aberto recebem clique, senão um cobre o outro.
 - **Postgres local** cai entre chamadas no ambiente de nuvem: religue antes de rodar testes.
@@ -29,6 +29,9 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · Drizzle ORM 
 - **EOX** (CRM Vtiger em fey.vocallcontact.com.br; webservice getchallenge + login md5, query, describe). Campos reais da conta: `cnpj`, `id_erp_original` (ID EOX), `accountname`, etc. `healConfig` troca campo configurado inexistente por esses. `leads.eoxId` = número do cadastro (record, ≥7 dígitos, abre o perfil e vira `parent_id`); `eoxCode` = ID EOX (ERP); botão EOX só aparece com `eoxId` válido. Consulta em `src/modules/eox/consult*.ts`: lista de filas em `config/eox-lists.ts`, consulta contínua roda no navegador de quem iniciou (dock) até o Adm parar; lead pesquisado (`eoxCheckedAt`) não volta à fila, só por repesquisa ("Atualizar leads EOX (todos)", listas por idade, botão "Repesquisar" no lead). Admin → Consulta EOX tem "Testar um cliente".
 - **Consulta de CNPJ** (enriquecimento BrasilAPI/ReceitaWS/etc.): `src/modules/enrich`, dock próprio.
 - **VocallPhone/EOX na ligação:** `src/modules/vocall`, `components/vocall-provider.tsx`; link de qualificação usa `parent_id` = cadastro da EOX.
+
+- **Tarefas** (`tasks`, `modules/tasks`, `config/tasks.ts`): tipos em `TASK_KEYS` (sem "qualificar": a qualificação na EOX é feita na hora, após a ligação). Vínculos opcionais `dealId/quoteId/visitId/personId/touchId` (validados em `createTaskAction`). Criar: lista de Tarefas, `TaskForLead` (ficha, negociação, Dial Burner), `QuickTasks` (atendimento), discador, scripts. Conclusão automática: ligação atendida fecha "ligar"; visita agendada fecha "visita" (`completeLeadTasks`); cotação nova fecha "cotacao" e agenda "Cobrar retorno" (`onQuoteCreated`).
+- **Dial Burner** (`modules/burner`, `components/dial-burner.tsx`, `burner-phone.tsx`, `call-stage.tsx`): sorteia como o Shuffler, liga em sequência; "Atendeu" abre o atendimento na etapa Ligação (`lib/burn-handoff.ts`). Toda ação vai ao Registro (`burnLogAction`).
 
 ## Não verificado
 APIs externas reais (EOX, VocallPhone, BrasilAPI) nunca puderam ser testadas do ambiente de nuvem; só com respostas simuladas. Diga isso ao relatar mudanças nelas. Arquivos sem uso conhecido: `components/call-result-menu.tsx`, `role-permissions.tsx`.
