@@ -32,6 +32,7 @@ export function BurnerPhone({ phase, waitMsg, digits, name, sub, onDial, busy }:
     try { const ok = await vocall.claim(); toast(ok ? "ok" : "warn", ok ? "Ramal assumido por aqui." : "Não consegui entrar no VocallAgent. Feche as janelas da EOX e tente de novo."); } finally { setClaiming(false); }
   };
   const info = call?.info;
+  const initials = (name ?? "").replace(/\b(ltda|me|epp|eireli|s\/?a)\b\.?/gi, " ").split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return (
     <section aria-label="Discador" className={`relative flex w-full flex-col items-center gap-4 overflow-hidden rounded-[2rem] bg-gradient-to-b ${tone} p-6 text-white shadow-2xl ring-1 ring-white/10 transition-colors duration-500`}>
       <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
@@ -41,9 +42,12 @@ export function BurnerPhone({ phase, waitMsg, digits, name, sub, onDial, busy }:
       </div>
 
       <div className="relative grid size-32 place-items-center" role="status" aria-live="polite">
-        {(ringing || waiting) && [0, 0.7, 1.4].map((d) => <span key={d} aria-hidden className="burn-ring absolute inset-4 rounded-full border-2 border-white/60" style={{ animationDelay: `${d}s`, opacity: waiting ? 0.35 : undefined }} />)}
-        <span className={`relative grid size-24 place-items-center rounded-full bg-white/15 backdrop-blur ${answered ? "burn-flash" : ""}`}>
-          {ended ? <PhoneOff size={36} aria-hidden /> : live ? <PhoneCall size={36} aria-hidden className={ringing ? "script-shake" : ""} /> : waiting ? <Loader2 size={34} className="animate-spin" aria-hidden /> : <Phone size={36} aria-hidden />}
+        {ringing && [0, 0.7, 1.4].map((d) => <span key={d} aria-hidden className="burn-ring absolute inset-4 rounded-full border-2 border-white/60" style={{ animationDelay: `${d}s` }} />)}
+        <span className={`relative grid size-24 place-items-center rounded-full bg-gradient-to-br from-white/30 to-white/10 text-3xl font-extrabold tracking-wide shadow-inner ring-2 ring-white/30 ${answered ? "burn-flash" : ""}`}>
+          {initials || <Phone size={34} aria-hidden />}
+          <span aria-hidden className={`absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full text-white shadow-lg ring-2 ring-white/40 ${ended ? "bg-slate-500" : answered ? "bg-emerald-500" : live ? "bg-sky-500" : "bg-white/25"}`}>
+            {ended ? <PhoneOff size={16} /> : live ? <PhoneCall size={16} className={ringing ? "script-shake" : ""} /> : <Phone size={16} />}
+          </span>
         </span>
       </div>
 

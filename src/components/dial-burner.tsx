@@ -1,10 +1,11 @@
 "use client";
 
-import { Building2, Flame, Loader2, MapPin, PhoneOff, SkipForward, Voicemail, X, Zap } from "lucide-react";
+import { Building2, Flame, Info, Loader2, MapPin, PhoneCall, PhoneOff, Shuffle, SkipForward, Voicemail, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BurnerPhone } from "@/components/burner-phone";
 import { Portal } from "@/components/portal";
+import { glass, Mark, tile, Tile } from "@/components/theme-kit";
 import { useToast } from "@/components/toast";
 import { useVocall } from "@/components/vocall-provider";
 import { btnGhost, btnPrimary } from "@/components/ui";
@@ -189,19 +190,42 @@ export function DialBurner({ area }: { area: BurnArea }) {
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const accent = area === "sdr" ? "#f97316" : "#10b981";
   if (!running) {
     return (
-      <section className="card-surface space-y-4 rounded-3xl p-5">
-        <div className="space-y-1">
-          <p className="display text-xl">Um Shuffler turbinado</p>
-          <p className="text-sm text-muted">Sorteia {area === "sdr" ? "leads da Prospecção" : "leads inativos"} (mesmas regras do Shuffler: sua lista ativa primeiro) e liga para os números de cada um em sequência. O atendimento só começa quando um contato <b>atende de verdade</b>. Quem não atende (ou cai na caixa postal ou na URA) é registrado e o próximo já sai.</p>
+      <section className="group relative overflow-hidden rounded-3xl border p-6 sm:p-8" style={glass(accent)}>
+        <Mark icon={Flame} hex={accent} size={230} />
+        <div className="relative space-y-6">
+          <div className="flex items-center gap-4">
+            <Tile icon={Flame} hex={accent} size="lg" />
+            <div>
+              <p className="display text-2xl leading-tight sm:text-3xl">Pronto para disparar?</p>
+              <p className="text-sm text-muted">{area === "sdr" ? "Leads da Prospecção" : "Leads inativos"} · mesmas regras do Shuffler, sua lista ativa primeiro</p>
+            </div>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-3">
+            {([[Shuffle, "Sorteia", "O próximo lead sai sozinho, já com os números em ordem."], [PhoneCall, "Liga em sequência", "Número por número. Não atendeu, caixa postal ou URA: registra e segue."], [Zap, "Atendeu? Atende", "O atendimento abre direto na etapa de Ligação."]] as const).map(([I, t, d], k) => (
+              <li key={t} className="relative rounded-2xl bg-panel/60 p-4 ring-1 ring-line/70 backdrop-blur">
+                <span className="absolute right-3 top-2 figure text-3xl font-extrabold opacity-10">{k + 1}</span>
+                <span className="mb-2 grid size-9 place-items-center rounded-xl text-white shadow" style={{ background: tile(accent) }}><I size={17} aria-hidden /></span>
+                <p className="font-bold leading-tight">{t}</p>
+                <p className="mt-0.5 text-xs text-muted">{d}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={start} className="inline-flex min-h-14 items-center gap-2.5 rounded-2xl px-9 text-lg font-extrabold text-white shadow-xl transition hover:brightness-110 active:scale-[0.97]" style={{ background: tile(accent) }}><Flame size={22} aria-hidden /> Começar</button>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-panel/60 px-4 py-3 text-sm ring-1 ring-line/70">
+              <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+              <span><b>Ligar sozinho</b> <span className="text-muted">· sem apertar Ligar a cada número</span></span>
+            </label>
+            {tally.calls > 0 && <span className="rounded-full bg-panel/60 px-3 py-1.5 text-xs text-muted ring-1 ring-line/70">Última rodada: <b className="text-ink">{tally.calls}</b> ligações · <b className="text-ink">{tally.bites}</b> atendida(s)</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line/60 pt-4 text-xs text-muted">
+            {([["A", "atendeu"], ["C", "caixa postal"], ["U", "URA"], ["N", "não atendeu"], ["E", "número errado"], ["P", "pular lead"]] as const).map(([k, t]) => <span key={k} className="inline-flex items-center gap-1.5"><kbd className="figure grid min-w-6 place-items-center rounded-md bg-panel px-1.5 py-0.5 font-bold text-ink ring-1 ring-line">{k}</kbd>{t}</span>)}
+          </div>
+          <p className="flex items-start gap-2 text-xs text-muted"><Info size={14} className="mt-px shrink-0" aria-hidden /> Precisa do VocallPhone conectado e livre. O discador aparece dentro do Dial Burner. Depois de cada ligação o ramal leva uns 15 a 20 s para liberar.</p>
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Ligar sozinho (sem apertar Ligar a cada número)</label>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={`${btnPrimary} !px-6`} onClick={start}><Flame size={18} aria-hidden /> Começar</button>
-          {tally.calls > 0 && <span className="text-xs text-muted">Última rodada: {tally.calls} ligações · {tally.bites} atendida(s)</span>}
-        </div>
-        <p className="text-xs text-muted">Precisa do VocallPhone conectado e livre. O discador aparece dentro do Dial Burner (o botão flutuante some nesta tela). Atalhos: <kbd>A</kbd> atendeu · <kbd>C</kbd> caixa postal · <kbd>U</kbd> URA · <kbd>N</kbd> não atendeu · <kbd>E</kbd> número errado · <kbd>P</kbd> pular lead. Quem não tem nenhum número válido é pulado sozinho. Depois de cada ligação o VocallPhone leva uns 15 a 20 s para liberar o ramal.</p>
       </section>
     );
   }

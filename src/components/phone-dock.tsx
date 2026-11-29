@@ -18,6 +18,7 @@ import { dueFromDays, toLocalInput } from "@/config/tasks";
 import { CHANNELS, outcomeLabel } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { chatproUrl, fmtPhone } from "@/lib/format";
+import { CallStage } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
@@ -362,18 +363,15 @@ export function PhoneDock() {
 
               {inCall && !(sheet && lead) && (
                 <div className="space-y-4">
-                  <div className="flex flex-col items-center gap-1 pt-1 text-center" role="status" aria-live="polite">
-                    <span className={`relative mb-2 grid size-20 place-items-center rounded-full text-white ${ended ? "bg-slate-500" : "bg-emerald-600"}`}>
-                      {!ended && <><span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/40" aria-hidden /><span className="absolute -inset-1.5 rounded-full border-2 border-emerald-500/30" aria-hidden /></>}
-                      {ended ? <PhoneOff size={30} aria-hidden /> : <PhoneCall size={30} aria-hidden className="relative script-shake" />}
-                    </span>
-                    {contactName && <p className="w-full break-words text-xl font-bold leading-tight">{contactName}</p>}
-                    {companyName && <p className={`w-full break-words leading-snug ${contactName ? "text-sm font-semibold text-muted" : "text-xl font-bold"}`}>{companyName}</p>}
-                    {tradeLine && <p className="w-full break-words text-xs font-semibold text-muted">{tradeLine}</p>}
-                    <p className="figure w-full break-words text-sm text-muted">{fmtPhone(callDigits)}</p>
-                    <Timer since={call!.since} endedAt={call!.endedAt} className="mt-1 text-3xl font-bold" />
-                    {ended && <span className="mt-1 rounded-full bg-slate-500/15 px-3 py-1 text-xs font-bold text-muted">{label}</span>}
-                  </div>
+                  <CallStage state={ended ? "ended" : call!.answered ? "talking" : "ringing"} seed={contactName ?? companyName} status={ended ? (label || "Ligação encerrada") : call!.answered ? "Em chamada" : "Chamando…"}>
+                    <div className="w-full space-y-0.5 text-center">
+                      {contactName && <p className="break-words text-xl font-bold leading-tight">{contactName}</p>}
+                      {companyName && <p className={`break-words leading-snug ${contactName ? "text-sm font-semibold text-white/80" : "text-xl font-bold"}`}>{companyName}</p>}
+                      {tradeLine && <p className="break-words text-xs font-semibold text-white/65">{tradeLine}</p>}
+                      <p className="figure break-words text-sm text-white/75">{fmtPhone(callDigits)}</p>
+                    </div>
+                    <Timer since={call!.since} endedAt={call!.endedAt} className="text-4xl font-bold" />
+                  </CallStage>
 
                   {live && (
                     <>
@@ -422,16 +420,9 @@ export function PhoneDock() {
               )}
 
               {calling && (
-                <div className="flex flex-col items-center gap-3 py-10 text-center" role="status" aria-live="polite">
-                  <span className="relative grid size-24 place-items-center rounded-full bg-emerald-600 text-white">
-                    <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/40" aria-hidden />
-                    <span className="absolute -inset-2 animate-pulse rounded-full border-2 border-emerald-500/30" aria-hidden />
-                    <Phone size={34} aria-hidden className="relative script-shake" />
-                  </span>
-                  <p className="text-xl font-bold">Ligando<span className="inline-flex w-6 justify-start"><span className="animate-pulse">.</span><span className="animate-pulse [animation-delay:.2s]">.</span><span className="animate-pulse [animation-delay:.4s]">.</span></span></p>
-                  <p className="figure text-sm text-muted">{fmtPhone(digits)}</p>
-                  <p className="text-xs text-muted">Conectando ao VocallPhone…</p>
-                </div>
+                <CallStage state="idle" seed={null} status="Conectando ao VocallPhone…">
+                  <div className="text-center"><p className="text-xl font-bold">Ligando<span className="inline-flex w-6 justify-start"><span className="animate-pulse">.</span><span className="animate-pulse [animation-delay:.2s]">.</span><span className="animate-pulse [animation-delay:.4s]">.</span></span></p><p className="figure text-sm text-white/75">{fmtPhone(digits)}</p></div>
+                </CallStage>
               )}
 
               {!inCall && !calling && shownTab === "dial" && (
