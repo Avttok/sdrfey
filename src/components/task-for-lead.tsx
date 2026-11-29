@@ -14,7 +14,7 @@ const WHEN = [[0, "Hoje"], [1, "Amanhã"], [3, "3 dias"], [7, "1 semana"]] as co
  * Botão "Criar tarefa" para qualquer tela que mostre um lead (ficha, negociação, Dial Burner…).
  * Abre uma janela pequena: tipo, o que fazer e quando. `onDone` avisa a tela (para atualizar listas).
  */
-export function TaskForLead({ lead, area, kind: kind0 = "ligar", title: title0, note, label = "Criar tarefa", className = btnGhost, onDone }: { lead: { id: number; name: string }; area: TaskArea; kind?: TaskKind; title?: string; note?: string; label?: string; className?: string; onDone?: () => void }) {
+export function TaskForLead({ lead, area, kind: kind0 = "ligar", title: title0, note, links, label = "Criar tarefa", className = btnGhost, onDone }: { lead: { id: number; name: string }; area: TaskArea; kind?: TaskKind; title?: string; note?: string; links?: { dealId?: number; quoteId?: number; visitId?: number; personId?: number; touchId?: number }; label?: string; className?: string; onDone?: () => void }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<TaskKind>(kind0);
@@ -23,7 +23,7 @@ export function TaskForLead({ lead, area, kind: kind0 = "ligar", title: title0, 
   const [pending, run] = useTransition();
   const shown = title || `${TASK_KINDS[kind].short}: ${lead.name}`;
   const save = () => run(async () => {
-    const r = await createTaskAction({ area, kind, title: title.trim() || shown, due: due || null, leadId: lead.id, note: note ?? null }).catch(() => ({ ok: false, message: "Não consegui criar a tarefa." }));
+    const r = await createTaskAction({ area, kind, title: title.trim() || shown, due: due || null, leadId: lead.id, note: note ?? null, ...(links ?? {}) }).catch(() => ({ ok: false, message: "Não consegui criar a tarefa." }));
     if (!r.ok) { toast("bad", r.message ?? "Não consegui criar a tarefa."); return; }
     toast("ok", "Tarefa criada."); setOpen(false); setTitle(title0 ?? ""); onDone?.();
   });

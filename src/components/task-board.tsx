@@ -113,6 +113,9 @@ function leadLine(t: TaskRow) {
       <RoteiroLink leadId={t.lead.id} area={t.area} compact />
       {t.lead.city && <span>{t.lead.city}</span>}
       {t.lead.contact && <span>· {t.lead.contact}</span>}
+      {t.links.person && <span className="inline-flex items-center gap-1"><UserRound size={12} aria-hidden />{t.links.person.name}</span>}
+      {t.links.dealId && <Link href={`/negociacoes/${t.links.dealId}`} className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent hover:underline">Negociação{t.links.quote ? ` · cotação ${t.links.quote.number ?? t.links.quote.id}` : ""}</Link>}
+      {t.links.visit && <Link href={`/leads/${t.lead.id}`} className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent hover:underline">Visita {t.links.visit.code}</Link>}
       {t.lead.phone && t.kind === "ligar" && <a href={`tel:+55${t.lead.phone}`} className="inline-flex items-center gap-1 font-semibold text-accent"><Phone size={12} aria-hidden />{fmtPhone(t.lead.phone)}</a>}
     </p>
   );

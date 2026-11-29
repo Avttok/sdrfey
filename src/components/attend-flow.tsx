@@ -158,11 +158,14 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [spoken, setSpoken] = useState<string | null>(null);
   const [contactSignal] = useState(0);
   const [renamed, setRenamed] = useState<Record<number, string>>({});
-  const allPeople = [...lead.people, ...extraPeople.filter((p) => !lead.people.some((x) => x.id === p.id))].map((p) => (renamed[p.id] ? { ...p, name: renamed[p.id] } : p));
+  const [roleOf, setRoleOf] = useState<Record<number, string | null>>({});
+  const [gonePeople, setGonePeople] = useState<Set<number>>(new Set());
+  const [goneChannels, setGoneChannels] = useState<Set<number>>(new Set());
+  const allPeople = [...lead.people, ...extraPeople.filter((p) => !lead.people.some((x) => x.id === p.id))].filter((p) => !gonePeople.has(p.id)).map((p) => ({ ...p, ...(renamed[p.id] ? { name: renamed[p.id] } : {}), ...(p.id in roleOf ? { roleTitle: roleOf[p.id] } : {}) }));
   /** Números que já se soube não ter WhatsApp (do cadastro ou marcados agora). */
   const [editPhone, setEditPhone] = useState<{ id: number; v: string } | null>(null);
   const [noWpp, setNoWpp] = useState<Set<string>>(new Set());
-  const allChannels = [...lead.channels, ...extraChannels.filter((c) => !lead.channels.some((x) => x.kind === c.kind && x.value === c.value))].filter((c) => !(c.kind === "email" && isAccountingEmail(c.value))).map((c) => (noWpp.has(c.value) ? { ...c, noWhatsapp: true } : c));
+  const allChannels = [...lead.channels, ...extraChannels.filter((c) => !lead.channels.some((x) => x.kind === c.kind && x.value === c.value))].filter((c) => !(c.kind === "email" && isAccountingEmail(c.value)) && !goneChannels.has(c.id)).map((c) => ({ ...(noWpp.has(c.value) ? { ...c, noWhatsapp: true } : c), ...(c.personId != null && gonePeople.has(c.personId) ? { personId: null } : {}) }));
   const phones = allChannels.filter((c) => c.kind === "phone");
   const emails = allChannels.filter((c) => c.kind === "email");
   const goodPhones = phones.filter((p) => !p.wrong);
@@ -683,7 +686,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                   <Info label="Sócios" wide>{lead.info?.partners.length ? <ul className="flex flex-wrap gap-x-3 gap-y-0.5">{lead.info.partners.map((q, i) => <li key={i}><b>{q.name}</b>{cleanRole(q.role) ? <span className="text-muted"> · {cleanRole(q.role)}</span> : null}</li>)}</ul> : <span className="text-warn">Sem informação</span>}</Info>
                   <Info label="Atividade" wide>{lead.info?.activity ? `${lead.info.cnae ? `${lead.info.cnae} - ` : ""}${lead.info.activity}` : <span className="text-warn">Sem informação</span>}</Info>
                 </div>
-                <LiveContacts onNote={addNote} openSignal={contactSignal} leadId={lead.id} people={allPeople} channels={allChannels} talkingId={callPerson?.id ?? null} onTalking={(id) => { setTalkingId(id); setSpoken(null); }} onSaved={(p, ch) => { setExtraPeople((l) => [...l.filter((x) => x.id !== p.id), p]); setExtraChannels((l) => [...l, ...ch]); }} />
+                <LiveContacts onNote={addNote} openSignal={contactSignal} leadId={lead.id} people={allPeople} channels={allChannels} talkingId={callPerson?.id ?? null} onTalking={(id) => { setTalkingId(id); setSpoken(null); }} onSaved={(p, ch) => { setExtraPeople((l) => [...l.filter((x) => x.id !== p.id), p]); setExtraChannels((l) => [...l, ...ch]); }} onEdited={(p) => { setRenamed((m) => ({ ...m, [p.id]: p.name })); setRoleOf((m) => ({ ...m, [p.id]: p.roleTitle })); setSpoken(null); }} onRemoved={(id) => { setGonePeople((g) => new Set(g).add(id)); if (talkingId === id) setTalkingId(null); }} onChannelRemoved={(id) => setGoneChannels((g) => new Set(g).add(id))} />
                 <ProductHints recos={recos} />
               </div>
               <div className="order-1 space-y-3 lg:order-2">

@@ -1,14 +1,13 @@
 import type { ScriptNode } from "@/config/scripts";
 
 /** Tarefas: o que o script deixa combinado para depois (ligar de novo, enviar e-mail, enviar a cotação…). Sem banco: o navegador e o servidor usam. */
-export type TaskKind = "ligar" | "email" | "whatsapp" | "visita" | "qualificar" | "conferir" | "negociacao" | "cotacao" | "pedido" | "outro";
-export const TASK_KEYS: TaskKind[] = ["ligar", "email", "whatsapp", "visita", "qualificar", "conferir", "negociacao", "cotacao", "pedido", "outro"];
+export type TaskKind = "ligar" | "email" | "whatsapp" | "visita" | "conferir" | "negociacao" | "cotacao" | "pedido" | "outro";
+export const TASK_KEYS: TaskKind[] = ["ligar", "email", "whatsapp", "visita", "conferir", "negociacao", "cotacao", "pedido", "outro"];
 export const TASK_KINDS: Record<TaskKind, { label: string; short: string }> = {
   ligar: { label: "Ligar", short: "Ligação" },
   email: { label: "Enviar e-mail", short: "E-mail" },
   whatsapp: { label: "Enviar WhatsApp", short: "WhatsApp" },
   visita: { label: "Agendar / confirmar visita", short: "Visita" },
-  qualificar: { label: "Qualificar na EOX", short: "Qualificar" },
   conferir: { label: "Conferir cadastro ou número", short: "Conferir" },
   negociacao: { label: "Acompanhar negociação", short: "Negociação" },
   cotacao: { label: "Enviar cotação", short: "Cotação" },

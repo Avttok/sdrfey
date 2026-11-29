@@ -3,7 +3,7 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db, leads, tasks } from "@/db";
+import { contactEvents, db, dealQuotes, deals, leadPeople, leads, tasks, visits } from "@/db";
 import { isSellerOnly } from "@/config/roles";
 import { TASK_KEYS, dueFromDays, fromLocalInput } from "@/config/tasks";
 import { logAudit } from "@/modules/audit/log";
@@ -15,7 +15,7 @@ const kind = z.enum(TASK_KEYS as [string, ...string[]]);
 const when = z.string().max(20).nullable();
 const dueOf = (s: string | null | undefined): Date | null | undefined => (s === undefined ? undefined : s === null || s === "" ? null : fromLocalInput(s));
 
-const createInput = z.object({ area: z.enum(["sdr", "vendas"]), kind, title: z.string().trim().min(2, "Dê um nome à tarefa.").max(120), due: when, leadId: z.number().int().nullable().optional(), note: z.string().trim().max(300).nullish() });
+const createInput = z.object({ area: z.enum(["sdr", "vendas"]), kind, title: z.string().trim().min(2, "Dê um nome à tarefa.").max(120), due: when, leadId: z.number().int().nullable().optional(), note: z.string().trim().max(300).nullish(), dealId: z.number().int().nullish(), quoteId: z.number().int().nullish(), visitId: z.number().int().nullish(), personId: z.number().int().nullish(), touchId: z.number().int().nullish() });
 /** Tarefa criada à mão na janela de Tarefas (ou a partir de um lead). */
 export async function createTaskAction(raw: unknown): Promise<{ ok: boolean; message?: string }> {
   const me = await requireUser();
@@ -24,9 +24,16 @@ export async function createTaskAction(raw: unknown): Promise<{ ok: boolean; mes
   const d = p.data;
   const due = dueOf(d.due);
   if (due === null && d.due) return { ok: false, message: "Data inválida." };
-  if (d.leadId != null) { const [l] = await db.select({ id: leads.id }).from(leads).where(eq(leads.id, d.leadId)); if (!l) return { ok: false, message: "Lead não encontrado." }; }
-  await db.insert(tasks).values({ area: d.area, userId: me.id, leadId: d.leadId ?? null, kind: d.kind, title: d.title, note: d.note || null, dueAt: due ?? null });
-  await logAudit(db, { userId: me.id, leadId: d.leadId ?? null, entity: "task", action: "criou tarefa", field: d.kind, newValue: d.title, meta: { prazo: due?.toISOString() ?? null } });
+  // as ligações da tarefa: cada uma tem que existir e ser do mesmo lead; o lead sai da negociação quando não veio
+  let leadId = d.leadId ?? null;
+  if (d.dealId != null) { const [x] = await db.select({ leadId: deals.leadId }).from(deals).where(eq(deals.id, d.dealId)); if (!x) return { ok: false, message: "Negociação não encontrada." }; if (leadId != null && x.leadId !== leadId) return { ok: false, message: "A negociação é de outro lead." }; leadId = x.leadId; }
+  if (d.quoteId != null) { const [x] = await db.select({ leadId: deals.leadId, dealId: deals.id }).from(dealQuotes).innerJoin(deals, eq(deals.id, dealQuotes.dealId)).where(eq(dealQuotes.id, d.quoteId)); if (!x || (leadId != null && x.leadId !== leadId)) return { ok: false, message: "Cotação não encontrada neste lead." }; leadId = x.leadId; d.dealId = d.dealId ?? x.dealId; }
+  if (d.visitId != null) { const [x] = await db.select({ leadId: visits.leadId }).from(visits).where(eq(visits.id, d.visitId)); if (!x || (leadId != null && x.leadId !== leadId)) return { ok: false, message: "Visita não encontrada neste lead." }; leadId = x.leadId; }
+  if (d.personId != null) { const [x] = await db.select({ leadId: leadPeople.leadId }).from(leadPeople).where(eq(leadPeople.id, d.personId)); if (!x || (leadId != null && x.leadId !== leadId)) return { ok: false, message: "Pessoa não encontrada neste lead." }; leadId = x.leadId; }
+  if (d.touchId != null) { const [x] = await db.select({ leadId: contactEvents.leadId }).from(contactEvents).where(eq(contactEvents.id, d.touchId)); if (!x || (leadId != null && x.leadId !== leadId)) return { ok: false, message: "Contato não encontrado neste lead." }; leadId = x.leadId; }
+  if (leadId != null) { const [l] = await db.select({ id: leads.id }).from(leads).where(eq(leads.id, leadId)); if (!l) return { ok: false, message: "Lead não encontrado." }; }
+  await db.insert(tasks).values({ area: d.area, userId: me.id, leadId, kind: d.kind, title: d.title, note: d.note || null, dueAt: due ?? null, dealId: d.dealId ?? null, quoteId: d.quoteId ?? null, visitId: d.visitId ?? null, personId: d.personId ?? null, touchId: d.touchId ?? null });
+  await logAudit(db, { userId: me.id, leadId, entity: "task", action: "criou tarefa", field: d.kind, newValue: d.title, meta: { prazo: due?.toISOString() ?? null, negociacao: d.dealId ?? null, cotacao: d.quoteId ?? null, visita: d.visitId ?? null, pessoa: d.personId ?? null, contato: d.touchId ?? null } });
   refresh();
   return { ok: true };
 }

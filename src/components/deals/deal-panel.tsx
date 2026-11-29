@@ -122,7 +122,7 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line/70 pt-3 text-sm text-muted">
             <Link href={`/leads/${deal.leadId}`} className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`}><Link2 size={15} aria-hidden /> Ver lead completo</Link>
             <RoteiroLink leadId={deal.leadId} area="vendas" />
-            <TaskForLead lead={{ id: deal.leadId, name: deal.company }} area="vendas" kind="negociacao" title={`Acompanhar negociação: ${deal.company}`} className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} />
+            <TaskForLead lead={{ id: deal.leadId, name: deal.company }} area="vendas" kind="negociacao" links={{ dealId: deal.id }} title={`Acompanhar negociação: ${deal.company}`} className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} />
             <span>Vendedor: <b className="text-ink">{deal.sellerName ?? "ninguém ainda"}</b></span>
             {deal.nextActionAt && !closed ? <span>Próximo passo: <b className="text-ink">{fmtDateTime(deal.nextActionAt).slice(0, 10)}{deal.nextActionNote ? ` · ${deal.nextActionNote}` : ""}</b></span> : null}
           </div>

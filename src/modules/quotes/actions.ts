@@ -1,5 +1,6 @@
 "use server";
 
+import { onQuoteCreated } from "@/modules/tasks/sync";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -95,6 +96,7 @@ export async function saveQuoteAction(dealId: number, quoteId: number | null, in
       await logAudit(tx, { userId: me.id, leadId: deal.leadId, entity: "deal", action: "editou cotação", field: `Cotação ${old.number ?? old.id}`, oldValue: old.totalCents, newValue: t.totalCents, meta: { negociacao: dealId, itens: list.length } });
     } else {
       [{ id: qid }] = await tx.insert(dealQuotes).values({ dealId, createdBy: me.id, ...values }).returning({ id: dealQuotes.id });
+      await onQuoteCreated(tx, { userId: me.id, leadId: deal.leadId, dealId, quoteId: qid, days });
       const stage = deal.stage === "negociacao" ? "negociacao" : "cotacao";
       await tx.update(deals).set({ stage, quoteSentAt: new Date(), lastContactAt: new Date(), nextActionAt: new Date(Date.now() + days * 86400_000), nextActionNote: "Cobrar retorno da cotação", freight: values.freight ?? deal.freight, paymentTerms: term ?? deal.paymentTerms }).where(eq(deals.id, dealId));
       await tx.insert(dealEvents).values({ dealId, userId: me.id, kind: "cotacao", valueCents: t.totalCents, note: [number ? `Cotação ${number}` : null, values.note].filter(Boolean).join(" · ") || null });

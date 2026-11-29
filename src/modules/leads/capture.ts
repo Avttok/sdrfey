@@ -75,3 +75,35 @@ export async function renamePersonAction(leadId: number, personId: number, nameR
   revalidatePath("/atender");
   return { ok: true };
 }
+
+/** Corrige o nome e o cargo de uma pessoa do lead (durante a ligação). */
+export async function editPersonAction(leadId: number, personId: number, input: { name: string; roleTitle: string }): Promise<{ ok: boolean; message?: string; person?: CapturedPerson }> {
+  const me = await requireUser();
+  const name = clip(input?.name, 120);
+  const roleTitle = clip(input?.roleTitle, 80) || null;
+  if (!name) return { ok: false, message: "Informe o nome." };
+  const [p] = await db.select().from(leadPeople).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, leadId)));
+  if (!p) return { ok: false, message: "Pessoa não encontrada." };
+  if (p.name !== name || (p.roleTitle ?? null) !== roleTitle) {
+    await db.transaction(async (tx) => {
+      await tx.update(leadPeople).set({ name, roleTitle }).where(eq(leadPeople.id, p.id));
+      await logAudit(tx, { userId: me.id, leadId, entity: "lead", action: p.name !== name ? "corrigiu nome de pessoa" : "corrigiu cargo de pessoa", field: "Pessoas", oldValue: p.name !== name ? p.name : p.roleTitle, newValue: p.name !== name ? name : roleTitle });
+    });
+    revalidatePath("/atender");
+  }
+  return { ok: true, person: { id: p.id, name, roleTitle, extension: p.extension ?? null } };
+}
+
+/** Apaga uma pessoa do lead (durante a ligação). Telefones e e-mails dela ficam no lead, sem pessoa. */
+export async function deletePersonAction(leadId: number, personId: number): Promise<{ ok: boolean; message?: string }> {
+  const me = await requireUser();
+  const [p] = await db.select().from(leadPeople).where(and(eq(leadPeople.id, personId), eq(leadPeople.leadId, leadId)));
+  if (!p) return { ok: false, message: "Pessoa não encontrada." };
+  await db.transaction(async (tx) => {
+    await tx.update(leadChannels).set({ personId: null }).where(and(eq(leadChannels.leadId, leadId), eq(leadChannels.personId, personId)));
+    await tx.delete(leadPeople).where(eq(leadPeople.id, personId));
+    await logAudit(tx, { userId: me.id, leadId, entity: "lead", action: "removeu pessoa", field: "Pessoas", oldValue: p.name });
+  });
+  revalidatePath("/atender");
+  return { ok: true };
+}

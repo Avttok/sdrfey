@@ -58,7 +58,7 @@ export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boo
     if (input.retryDays && input.retryDays > 0 && !o.reached && !o.wrong) {
       const [l] = await tx.select({ company: leads.company, tradeName: leads.tradeName }).from(leads).where(eq(leads.id, ev.leadId));
       const [open] = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.userId, me.id), eq(tasks.leadId, ev.leadId), eq(tasks.kind, channel === "call" ? "ligar" : channel === "email" ? "email" : "whatsapp"), isNull(tasks.doneAt))).limit(1);
-      if (!open) await tx.insert(tasks).values({ area: "sdr", userId: me.id, leadId: ev.leadId, kind: channel === "call" ? "ligar" : channel === "email" ? "email" : "whatsapp", title: `${CHANNELS[channel].label} de novo: ${l?.tradeName || l?.company || "lead"}`, dueAt: dueFromDays(input.retryDays) });
+      if (!open) await tx.insert(tasks).values({ area: "sdr", userId: me.id, leadId: ev.leadId, kind: channel === "call" ? "ligar" : channel === "email" ? "email" : "whatsapp", title: `${CHANNELS[channel].label} de novo: ${l?.tradeName || l?.company || "lead"}`, dueAt: dueFromDays(input.retryDays), personId, touchId: ev.id });
     }
   });
   try { revalidatePath(`/leads/${ev.leadId}`); revalidatePath("/tarefas"); revalidatePath("/tarefas-vendas"); } catch { /* fora de requisição */ }

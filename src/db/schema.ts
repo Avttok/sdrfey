@@ -1074,9 +1074,16 @@ export const tasks = pgTable(
     /** Ligação (script) que gerou a tarefa e o tipo dela nessa ligação: evita criar duas vezes. */
     runId: text("run_id"),
     runKey: text("run_key"),
+    /** Com o que a tarefa está ligada (tudo opcional): negociação, cotação, visita, pessoa e a ligação/contato que a originou. */
+    dealId: integer("deal_id").references(() => deals.id, { onDelete: "set null" }),
+    quoteId: integer("quote_id").references(() => dealQuotes.id, { onDelete: "set null" }),
+    visitId: integer("visit_id").references(() => visits.id, { onDelete: "set null" }),
+    personId: integer("person_id").references(() => leadPeople.id, { onDelete: "set null" }),
+    touchId: integer("touch_id").references(() => contactEvents.id, { onDelete: "set null" }),
     createdAt: now(),
   },
   (t) => [
+    index("tasks_deal_idx").on(t.dealId),
     index("tasks_user_idx").on(t.userId, t.area, t.doneAt, t.dueAt),
     index("tasks_lead_idx").on(t.leadId),
     uniqueIndex("tasks_run_key_uq").on(t.runId, t.runKey),
