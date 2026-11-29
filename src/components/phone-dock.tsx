@@ -21,6 +21,7 @@ import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions"
 import { chatproUrl, fmtPhone } from "@/lib/format";
 import { CallStage } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
+import { QuickQualify } from "@/components/quick-qualify";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
@@ -280,11 +281,11 @@ export function PhoneDock() {
     const r = await resolveTouchAction({ id, outcome: key, personId: null, note: origin, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
     if (r.ok) { announceDone({ id, leadId: lead.id, channel: "call", target: callDigits, outcome: key }); settleTouch(id, false); toast("ok", "Resultado registrado."); } else toast("bad", "Não consegui registrar o resultado.");
   };
-  const newCall = async () => {
+  const newCall = async (result?: string) => {
     if (releasing) return;
     setReleasing(true);
     let ok = false;
-    try { ok = await vocall.release(); } finally { setReleasing(false); }
+    try { ok = await vocall.release(result); } finally { setReleasing(false); }
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
   };
@@ -406,6 +407,7 @@ export function PhoneDock() {
                           {releasing ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Voicemail size={16} aria-hidden />} Caixa postal
                         </button>
                       </div>
+                      {call!.qualUrl && <QuickQualify qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={call!.empresa} onSaved={(res) => { setQDone(call!.since); void newCall(res); }} />}
                       {!call!.qualUrl && !call!.qualLooking && <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
                       {call!.info && <p className="text-center text-xs text-muted">{[call!.info.ringSec != null ? `tocou ${call!.info.ringSec}s` : null, call!.info.talkSec ? `conversa ${mmss(call!.info.talkSec)}` : null, causeLabel(call!.info.cause)].filter(Boolean).join(" · ")}</p>}
                       <div className="space-y-1.5">
