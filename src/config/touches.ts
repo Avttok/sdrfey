@@ -41,5 +41,5 @@ export const outcomeLabel = (channel: TouchChannel, key: string | null | undefin
 export const isTouchChannel = (v: unknown): v is TouchChannel => v === "call" || v === "whatsapp" || v === "email";
 export const validOutcome = (channel: TouchChannel, key: string): boolean => CHANNELS[channel].outcomes.some((o) => o.key === key);
 
-export type TouchRow = { id: number; channel: TouchChannel; target: string; outcome: string | null; personId: number | null; personName: string | null; note: string | null; durationSec: number | null; at: string; userName: string | null; runId: string | null };
+export type TouchRow = { id: number; channel: TouchChannel; target: string; outcome: string | null; personId: number | null; personName: string | null; note: string | null; durationSec: number | null; ringSec?: number | null; endCause?: string | null; recording?: string | null; at: string; userName: string | null; runId: string | null };
 export type TargetStat = { channel: TouchChannel; target: string; attempts: number; lastOutcome: string | null; lastAt: string; reached: number };

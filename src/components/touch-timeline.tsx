@@ -1,6 +1,7 @@
 "use client";
 
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import { causeLabel } from "@/modules/vocall/call-info";
 import { outcomeLabel, outcomeOf, type TargetStat, type TouchChannel, type TouchRow } from "@/config/touches";
 import { fmtDateTime, fmtPhone } from "@/lib/format";
 
@@ -34,6 +35,9 @@ export function TouchTimeline({ rows }: { rows: TouchRow[] }) {
             <OutcomeChip channel={r.channel} outcome={r.outcome} />
             {r.personName && <span className="text-xs text-muted">com {r.personName}</span>}
             {r.durationSec ? <span className="text-xs text-muted">{Math.floor(r.durationSec / 60)}min{String(r.durationSec % 60).padStart(2, "0")}s</span> : null}
+            {r.ringSec ? <span className="text-xs text-muted" title="Tempo tocando até atender">tocou {r.ringSec}s</span> : null}
+            {r.endCause && r.endCause !== "NORMAL" ? <span className="text-xs text-muted">{causeLabel(r.endCause)}</span> : null}
+            {r.recording ? <span className="text-xs text-muted" title={`Gravação na central: ${r.recording}`}>gravada · {r.recording.split("/").pop()?.replace(/\.\w+$/, "")}</span> : null}
             <span className="ml-auto text-xs text-muted">{r.userName ? `${r.userName.split(" ")[0]} · ` : ""}{fmtDateTime(r.at)}</span>
             {r.note && <p className="basis-full text-xs text-muted">“{r.note}”</p>}
           </li>

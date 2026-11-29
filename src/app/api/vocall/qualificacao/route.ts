@@ -4,6 +4,7 @@ import { db, users } from "@/db";
 import { getCurrentUser } from "@/modules/auth/guard";
 import { eoxBaseUrl, eoxRecordForCall } from "@/modules/eox/sync";
 import { settingValue } from "@/modules/settings/get";
+import { parseCallInfo } from "@/modules/vocall/call-info";
 import { parseVocall, VOCALL_KEY } from "@/modules/vocall/config";
 
 export const dynamic = "force-dynamic";
@@ -35,12 +36,13 @@ export async function POST(req: Request) {
       cache: "no-store",
     });
     const j = JSON.parse(await r.text()) as { id_qualificacao_pendente?: unknown; telefone?: unknown; atendimento?: unknown; cliente?: unknown };
+    const info = parseCallInfo(j as Record<string, unknown>);
     const id = j.id_qualificacao_pendente;
-    if ((typeof id !== "string" && typeof id !== "number") || !/^\d+$/.test(String(id))) return NextResponse.json({ id: null, parent: asked ? await parentOf(asked) : null, eoxBase: await eoxBaseUrl().catch(() => null) }); // "Desconhecido" = sem qualificação
+    if ((typeof id !== "string" && typeof id !== "number") || !/^\d+$/.test(String(id))) return NextResponse.json({ id: null, info, parent: asked ? await parentOf(asked) : null, eoxBase: await eoxBaseUrl().catch(() => null) }); // "Desconhecido" = sem qualificação
     const cli = j.cliente && typeof j.cliente === "object" ? (j.cliente as { label?: unknown }).label : null;
     const tel = typeof j.telefone === "string" ? j.telefone : null;
     const parent = await parentOf(asked || tel);
-    return NextResponse.json({ id: String(id), telefone: tel, atendida: Number(j.atendimento) === 1, empresa: typeof cli === "string" ? cli : null, parent, eoxBase: await eoxBaseUrl().catch(() => null) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ id: String(id), info, telefone: tel, atendida: (info?.talkSec ?? 0) > 0, empresa: typeof cli === "string" ? cli : null, parent, eoxBase: await eoxBaseUrl().catch(() => null) }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ id: null, parent: asked ? await parentOf(asked).catch(() => null) : null });
   }

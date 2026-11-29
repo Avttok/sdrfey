@@ -4,8 +4,8 @@ import type { TargetStat, TouchChannel, TouchRow } from "@/config/touches";
 
 /** Últimos contatos de um lead (todos os canais), do mais novo ao mais antigo. */
 export async function leadTouches(leadId: number, limit = 40): Promise<{ rows: TouchRow[]; stats: TargetStat[] }> {
-  const rows = await db.execute<{ id: number; channel: string; target: string; outcome: string | null; person_id: number | null; person: string | null; note: string | null; duration_sec: number | null; at: string; user_name: string | null; run_id: string | null }>(sql`
-    select e.id, e.channel, e.target, e.outcome, e.person_id, p.name as person, e.note, e.duration_sec, e.at, u.name as user_name, e.run_id
+  const rows = await db.execute<{ id: number; channel: string; target: string; outcome: string | null; person_id: number | null; person: string | null; note: string | null; duration_sec: number | null; ring_sec: number | null; end_cause: string | null; recording: string | null; at: string; user_name: string | null; run_id: string | null }>(sql`
+    select e.id, e.channel, e.target, e.outcome, e.person_id, p.name as person, e.note, e.duration_sec, e.ring_sec, e.end_cause, e.recording, e.at, u.name as user_name, e.run_id
     from contact_events e left join lead_people p on p.id = e.person_id left join users u on u.id = e.user_id
     where e.lead_id = ${leadId} order by e.at desc limit ${limit}`);
   const stats = await db.execute<{ channel: string; target: string; attempts: number; last_outcome: string | null; last_at: string; reached: number }>(sql`
@@ -13,7 +13,7 @@ export async function leadTouches(leadId: number, limit = 40): Promise<{ rows: T
       count(*) filter (where outcome in ('atendeu','recado','respondeu'))::int as reached
     from contact_events where lead_id = ${leadId} group by channel, target`);
   return {
-    rows: rows.map((r) => ({ id: Number(r.id), channel: r.channel as TouchChannel, target: r.target, outcome: r.outcome, personId: r.person_id == null ? null : Number(r.person_id), personName: r.person, note: r.note, durationSec: r.duration_sec, at: new Date(r.at).toISOString(), userName: r.user_name, runId: r.run_id })),
+    rows: rows.map((r) => ({ id: Number(r.id), channel: r.channel as TouchChannel, target: r.target, outcome: r.outcome, personId: r.person_id == null ? null : Number(r.person_id), personName: r.person, note: r.note, durationSec: r.duration_sec, ringSec: r.ring_sec, endCause: r.end_cause, recording: r.recording, at: new Date(r.at).toISOString(), userName: r.user_name, runId: r.run_id })),
     stats: stats.map((r) => ({ channel: r.channel as TouchChannel, target: r.target, attempts: Number(r.attempts), lastOutcome: r.last_outcome, lastAt: new Date(r.last_at).toISOString(), reached: Number(r.reached) })),
   };
 }

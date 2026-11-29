@@ -22,7 +22,7 @@ export async function startTouchAction(input: { leadId: number; channel: string;
   return { ok: true, id: row.id };
 }
 
-export type ResolveInput = { id: number; outcome: string; personId?: number | null; note?: string | null; durationSec?: number | null; retryDays?: number | null };
+export type ResolveInput = { id: number; outcome: string; personId?: number | null; note?: string | null; durationSec?: number | null; retryDays?: number | null; ringSec?: number | null; endCause?: string | null; recording?: string | null };
 
 /** Registra como foi. Número errado / sem WhatsApp / e-mail que voltou marcam o canal como inválido; falar com alguém confirma a pessoa. */
 export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boolean; message?: string }> {
@@ -35,7 +35,7 @@ export async function resolveTouchAction(input: ResolveInput): Promise<{ ok: boo
   const o = outcomeOf(channel, input.outcome)!;
   const personId = o.reached ? input.personId ?? ev.personId ?? null : input.personId ?? ev.personId ?? null;
   await db.transaction(async (tx) => {
-    await tx.update(contactEvents).set({ outcome: input.outcome, personId, note: input.note?.trim().slice(0, 300) || null, durationSec: input.durationSec ?? ev.durationSec, resolvedAt: new Date() }).where(eq(contactEvents.id, ev.id));
+    await tx.update(contactEvents).set({ outcome: input.outcome, personId, note: input.note?.trim().slice(0, 300) || null, durationSec: input.durationSec ?? ev.durationSec, ringSec: Number.isInteger(input.ringSec) && input.ringSec! >= 0 ? input.ringSec : ev.ringSec, endCause: input.endCause && /^[A-Z_ ]{2,40}$/.test(input.endCause) ? input.endCause : ev.endCause, recording: input.recording && /^[\w./-]{3,160}$/.test(input.recording) && !input.recording.includes("..") ? input.recording : ev.recording, resolvedAt: new Date() }).where(eq(contactEvents.id, ev.id));
     if (o.wrong) {
       const kind = channel === "email" ? "email" : "phone";
       const r = await tx.update(leadChannels).set({ wrong: true }).where(and(eq(leadChannels.leadId, ev.leadId), eq(leadChannels.kind, kind), eq(leadChannels.value, ev.target))).returning({ id: leadChannels.id });

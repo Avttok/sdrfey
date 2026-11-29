@@ -17,7 +17,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · Drizzle ORM 
 - Tema: `theme-kit` (`glass`, `Mark`, `Tile`, `StatRow`, `Panel`) e `PageHead` com `hex`/`stats`. Novas telas seguem o cartão de vidro com cor própria, ícone-marca d'água e tile em degradê.
 
 ## Armadilhas (já nos pegaram)
-- **Migrações:** o campo `when` do `_journal.json` precisa ser MAIOR que o da última migração aplicada, senão o Drizzle a ignora em silêncio. Escreva SQL idempotente à mão (`IF NOT EXISTS`); `drizzle-kit generate` já gerou desvio indevido. Última: `0071_carrier_around`.
+- **Migrações:** o campo `when` do `_journal.json` precisa ser MAIOR que o da última migração aplicada, senão o Drizzle a ignora em silêncio. Escreva SQL idempotente à mão (`IF NOT EXISTS`); `drizzle-kit generate` já gerou desvio indevido. Última: `0072_call_info`.
 - **Menus, calendários e janelas:** `.card-surface` usa `backdrop-filter`, que PRENDE qualquer descendente `position: fixed` e é cortado por `overflow-hidden`. Popups vão em portal: use `components/floating.tsx` (menus/listas/calendário, ancorado ao botão) e `components/portal.tsx` (janelas, barras, painéis). Nunca ponha `absolute`/`fixed` de popup dentro de um cartão. Ao mover para portal, o "clicar fora" não pode fechar por clique dentro do portal.
 - **Docks laterais** (CNPJ e EOX): os dois ficam `pointer-events-none`; só o botão e o painel aberto recebem clique, senão um cobre o outro.
 - **Postgres local** cai entre chamadas no ambiente de nuvem: religue antes de rodar testes.

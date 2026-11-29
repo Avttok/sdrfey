@@ -1,6 +1,7 @@
 "use client";
 
-import { TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, ScrollText, UserRound, X } from "lucide-react";
+import { causeLabel } from "@/modules/vocall/call-info";
+import { TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";
@@ -267,7 +268,8 @@ export function PhoneDock() {
     const open = touchFor(lead.id, "call", callDigits);
     let id = open?.id ?? null;
     if (id == null) { const t = await startTouchAction({ leadId: lead.id, channel: "call", target: callDigits, personId: null }).catch(() => ({ ok: false as const })); if (!t.ok || !("id" in t)) { toast("bad", "Não consegui registrar o resultado."); return; } id = t.id; }
-    const r = await resolveTouchAction({ id, outcome: key, personId: null, note: null, durationSec, retryDays: null }).catch(() => ({ ok: false }));
+    const info = call.info;
+    const r = await resolveTouchAction({ id, outcome: key, personId: null, note: null, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
     if (r.ok) { announceDone({ id, leadId: lead.id, channel: "call", target: callDigits, outcome: key }); settleTouch(id, false); toast("ok", "Resultado registrado."); } else toast("bad", "Não consegui registrar o resultado.");
   };
   const newCall = async () => {
@@ -277,6 +279,19 @@ export function PhoneDock() {
     try { ok = await vocall.release(); } finally { setReleasing(false); }
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
+  };
+  /** Caixa postal em um clique: registra o resultado, manda "qualificar: Caixa postal" à central (libera o ramal) e fecha a ligação, sem abrir a EOX. */
+  const caixaPostal = async () => {
+    if (releasing || !call) return;
+    const saved = pickRes("caixa_postal");
+    await newCall();
+    await saved;
+  };
+  const [claiming, setClaiming] = useState(false);
+  const claimNow = async () => {
+    if (claiming) return;
+    setClaiming(true);
+    try { const ok = await vocall.claim(); toast(ok ? "ok" : "warn", ok ? "Ramal assumido por aqui." : "Não consegui entrar no VocallAgent. Feche as janelas da EOX e tente de novo."); } finally { setClaiming(false); }
   };
   // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
   const noQual = ended && !checking && !call?.qualUrl && !call?.qualLooking;
@@ -368,11 +383,16 @@ export function PhoneDock() {
 
                   {ended && (
                     <div className="space-y-2.5">
-                      {call!.qualUrl
-                        ? <QualifyLink href={call!.qualUrl} done={qualified} onOpen={() => setQDone(call!.since)} />
-                        : call!.qualLooking
-                          ? null
-                          : <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        {call!.qualUrl
+                          ? <QualifyLink href={call!.qualUrl} done={qualified} onOpen={() => setQDone(call!.since)} />
+                          : <span aria-disabled title={call!.qualLooking ? "Procurando a qualificação…" : "Número sem cadastro na EOX"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sunk text-sm font-bold text-muted opacity-60">{call!.qualLooking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <EoxMark size={16} />} Qualificar EOX</span>}
+                        <button type="button" disabled={checking || releasing} onClick={() => void caixaPostal()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
+                          {releasing ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Voicemail size={16} aria-hidden />} Caixa postal
+                        </button>
+                      </div>
+                      {!call!.qualUrl && !call!.qualLooking && <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
+                      {call!.info && <p className="text-center text-xs text-muted">{[call!.info.ringSec != null ? `tocou ${call!.info.ringSec}s` : null, call!.info.talkSec ? `conversa ${mmss(call!.info.talkSec)}` : null, causeLabel(call!.info.cause)].filter(Boolean).join(" · ")}</p>}
                       <div className="space-y-1.5">
                         <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -383,7 +403,7 @@ export function PhoneDock() {
                       <button type="button" disabled={checking || needQual || releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
                         {checking || releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {checking ? "Conferindo a qualificação…" : releasing ? "Liberando o ramal…" : "Nova ligação"}
                       </button>
-                      {needQual && <p className="text-center text-xs text-muted">Abra “Qualificar no EOX” uma vez para liberar a nova ligação.</p>}
+                      {needQual && <p className="text-center text-xs text-muted">Use “Qualificar EOX” (ou “Caixa postal”) para liberar a nova ligação.</p>}
                       {lead && (
                         <div className="space-y-1.5 border-t border-line pt-3">
                           <p className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Clock size={13} aria-hidden /> Ligar de novo</p>
@@ -472,6 +492,11 @@ export function PhoneDock() {
                     </ol>
                   </div>
                 )}
+                {broken && (
+                  <button type="button" disabled={claiming} onClick={() => void claimNow()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-base font-bold text-on-accent shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40">
+                    {claiming ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <PlugZap size={18} aria-hidden />} Assumir o ramal
+                  </button>
+                )}
                 {broken ? (
                   <a href={vocall.eoxBase || "https://fey.vocallcontact.com.br/"} target="_blank" rel="noopener noreferrer" onClick={() => setEoxOpened(true)} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#7a3a94,#692e81)" }}><span className="grid size-7 place-items-center rounded-md bg-white/20"><EoxMark size={20} /></span> EOX</a>
                 ) : (                <button type="button" onClick={() => void dialTo(digits)} disabled={digits.length < 8 || dialing || !vocall.ready || checking} className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
@@ -502,8 +527,8 @@ function EoxMark({ size = 20 }: { size?: number }) {
 /** Abre a qualificação da ligação na EOX (nova aba). Roxo da EOX; depois do primeiro clique fica cinza. */
 function QualifyLink({ href, done, onOpen }: { href: string; done: boolean; onOpen: () => void }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={onOpen} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]" style={{ background: done ? "linear-gradient(135deg,#64748b,#475569)" : "linear-gradient(135deg,#7a3a94,#692e81)" }}>
-      <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {done ? "Qualificação aberta" : "Qualificar no EOX"}
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={onOpen} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]" style={{ background: done ? "linear-gradient(135deg,#64748b,#475569)" : "linear-gradient(135deg,#7a3a94,#692e81)" }}>
+      <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {done ? "EOX aberta" : "Qualificar EOX"}
     </a>
   );
 }

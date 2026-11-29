@@ -482,6 +482,12 @@ export const contactEvents = pgTable(
     note: text("note"),
     /** Duração da ligação em segundos (quando o VocallPhone informa). */
     durationSec: integer("duration_sec"),
+    /** Quanto a ligação tocou até atender (central). */
+    ringSec: integer("ring_sec"),
+    /** Motivo do desligamento informado pela central (NORMAL, NO_ANSWER…). */
+    endCause: text("end_cause"),
+    /** Caminho da gravação na central. */
+    recording: text("recording"),
     /** Ligação do roteiro (script_runs.run_id) usada nesse contato. */
     runId: text("run_id"),
     isTest: boolean("is_test").notNull().default(false),

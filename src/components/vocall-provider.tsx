@@ -4,12 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { VocallConfig } from "@/modules/vocall/config";
 import { hintLastCall } from "@/lib/touch-bus";
 import { PhoneDock } from "@/components/phone-dock";
+import type { CallInfo } from "@/modules/vocall/call-info";
 import { qualificationLink, type EoxRef } from "@/modules/vocall/eox";
 
 export type VocallState = "off" | "idle" | "connecting" | "online" | "error";
-export type VocallCall = { telefone: string; empresa: string | null; estado: string | null; since: number; /** Momento em que a chamada acabou (congela o cronômetro). */ endedAt?: number; /** Formulário de Atendimento da EOX para qualificar esta ligação. */ qualUrl?: string | null; /** Procurando a qualificação pendente na central. */ qualLooking?: boolean };
-type Ctx = { configured: boolean; /** Manda ao VocallAgent o aviso "livre" (ficar disponível para a próxima ligação). */ release: (result?: string) => Promise<boolean>; /** Endereço da EOX (para o botão de emergência do discador). */ eoxBase: string; /** Pede ao VocallAgent para desligar a chamada em andamento. */ hangupCall: () => Promise<void>; /** Chamada acabou e o sistema ainda confere se há qualificação: nada de nova ligação até acabar. */ checking: boolean; /** Quantas consultas seguidas do ramal falharam (muitas = algo prendendo o VocallPhone). */ fails: number; /** Roteiro durante a ligação liberado (chave do Adm + permissão). */ roteiroOn: boolean; /** O VocallPhone está livre para ligar (consulta automática a cada 3 s). null = ainda consultando; false = ocupado ou liberando a última chamada. */ ready: boolean | null; /** Painel do telefone aberto. */ panel: boolean; setPanel: (open: boolean) => void; /** Texto colocado antes do número ao discar (para reconhecer o lead na chamada). */ prefix: string; state: VocallState; call: VocallCall | null; /** Liga: conecta ao VocallAgent só agora, pede a chamada e resolve true quando o VocallPhone confirma; false se não conectou ou não confirmou (aí vale copiar e colar no app). A conexão é cortada quando a chamada termina. */ dial: (phone: string, label?: string | null, eox?: EoxRef | null) => Promise<boolean>; /** Fecha o aviso da ligação que acabou. */ dismiss: () => void };
-const VocallCtx = createContext<Ctx>({ configured: false, eoxBase: "", release: async () => false, hangupCall: async () => {}, checking: false, fails: 0, roteiroOn: true, ready: null, panel: false, setPanel: () => {}, prefix: "", state: "off", call: null, dial: async () => false, dismiss: () => {} });
+export type VocallCall = { telefone: string; empresa: string | null; estado: string | null; since: number; /** Momento em que a chamada acabou (congela o cronômetro). */ endedAt?: number; /** Formulário de Atendimento da EOX para qualificar esta ligação. */ qualUrl?: string | null; /** Procurando a qualificação pendente na central. */ qualLooking?: boolean; /** Tempos, motivo do desligamento e gravação, como a central informou. */ info?: CallInfo | null };
+type Ctx = { configured: boolean; /** Manda ao VocallAgent o aviso "livre" (ficar disponível para a próxima ligação). */ release: (result?: string) => Promise<boolean>; /** Endereço da EOX (para o botão de emergência do discador). */ eoxBase: string; /** Pede ao VocallAgent para desligar a chamada em andamento. */ hangupCall: () => Promise<void>; /** Chamada acabou e o sistema ainda confere se há qualificação: nada de nova ligação até acabar. */ checking: boolean; /** Quantas consultas seguidas do ramal falharam (muitas = algo prendendo o VocallPhone). */ fails: number; /** Roteiro durante a ligação liberado (chave do Adm + permissão). */ roteiroOn: boolean; /** O VocallPhone está livre para ligar (consulta automática a cada 3 s). null = ainda consultando; false = ocupado ou liberando a última chamada. */ ready: boolean | null; /** Painel do telefone aberto. */ panel: boolean; setPanel: (open: boolean) => void; /** Texto colocado antes do número ao discar (para reconhecer o lead na chamada). */ prefix: string; state: VocallState; call: VocallCall | null; /** Liga: conecta ao VocallAgent só agora, pede a chamada e resolve true quando o VocallPhone confirma; false se não conectou ou não confirmou (aí vale copiar e colar no app). A conexão é cortada quando a chamada termina. */ dial: (phone: string, label?: string | null, eox?: EoxRef | null) => Promise<boolean>; /** Fecha o aviso da ligação que acabou. */ dismiss: () => void; /** Assume o ramal: entra no VocallAgent agora (a central passa a considerar a nossa conexão) e a mantém por um tempo. Resolve true se conseguiu entrar. */ claim: () => Promise<boolean> };
+const VocallCtx = createContext<Ctx>({ configured: false, eoxBase: "", release: async () => false, hangupCall: async () => {}, checking: false, fails: 0, roteiroOn: true, ready: null, panel: false, setPanel: () => {}, prefix: "", state: "off", call: null, dial: async () => false, dismiss: () => {}, claim: async () => false });
 export const useVocall = () => useContext(VocallCtx);
 
 export const vocallUrl = (c: Pick<VocallConfig, "host" | "port" | "secure">) => `${c.secure ? "wss" : "ws"}://${c.host}:${c.port}/vocallagent`;
@@ -24,6 +25,7 @@ const QUAL_WAIT_MS = 6_000;  // chamada terminou e a central não pediu qualific
 const QUAL_KEEP_MS = 15 * 60_000; // o botão Qualificar fica no painel por até 15 min
 /** Resultado enviado à central quando o número não tem cadastro na EOX (libera o ramal sem abrir atendimento). */
 const NO_RECORD_QUAL = "Caixa postal";
+const CLAIM_HOLD_MS = 45_000; // depois de assumir o ramal, a conexão fica aberta por este tempo esperando a ligação
 const GONE_MS = 8_000;        // sem nada a qualificar, o aviso de "encerrada" some
 
 /**
@@ -85,11 +87,12 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     clearTimeout(timers.current.qual);
     setCall((c) => (c ? { ...c, qualLooking: true } : c));
     let id: string | null = knownId && /^\d+$/.test(knownId) ? knownId : srcId.current;
-    let parent: string | null = null, base = "", empresa: string | null = null;
-    if (!id || !eoxRef.current) {
+    let parent: string | null = null, base = "", empresa: string | null = null, info: CallInfo | null = null;
+    {
       try {
         const r = await fetch("/api/vocall/qualificacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefone: dialDigits.current }), cache: "no-store" });
-        const j = (await r.json()) as { id: string | null; parent?: string | null; eoxBase?: string | null; empresa?: string | null };
+        const j = (await r.json()) as { id: string | null; info?: CallInfo | null; parent?: string | null; eoxBase?: string | null; empresa?: string | null };
+        info = j.info ?? null;
         parent = j.parent ?? null; base = j.eoxBase ?? ""; empresa = j.empresa ?? null;
         if (j.id && /^\d+$/.test(j.id)) id = id ?? j.id;
       } catch { /* sem link: o painel só avisa que acabou */ }
@@ -104,7 +107,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     }
     hangup("idle");
     if (!alive.current) return;
-    setCall((c) => (c ? { ...c, qualUrl: url, qualLooking: false } : c));
+    setCall((c) => (c ? { ...c, qualUrl: url, qualLooking: false, info: info ?? c.info } : c));
     dismissIn(url ? QUAL_KEEP_MS : GONE_MS);
   }, [hangup, dismissIn, eoxBase]);
 
@@ -274,6 +277,23 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     sock.onerror = end; sock.onclose = end;
   }), [host, port, secure, agentId, ramal, dac, senha]);
 
+  /**
+   * Assume o ramal: entra no VocallAgent agora e segura a conexão por um tempo. A central só aceita uma conexão por agente, então o login
+   * mais novo é o que vale; a página da EOX não reconecta sozinha quando perde a vez (vocallagent.js não tem religação), só ao recarregar.
+   * Se havia qualificação pendente de uma ligação feita pela EOX, o aviso `aguardando_qualificacao` chega aqui e o botão Qualificar aparece.
+   * NÃO verificado: se a central derruba a conexão da EOX no login novo ou só deixa as duas abertas (os HARs não mostram os dois ao mesmo tempo).
+   */
+  const claim = useCallback(async (): Promise<boolean> => {
+    if (checkingRef.current || (ws.current && logged.current && call && !call.endedAt)) return false;
+    livre.current = undefined;
+    const s = await connect();
+    if (!s || s.readyState !== 1) return false;
+    const st = await waitLivre(1_500);
+    clearTimeout(timers.current.idle); timers.current.idle = setTimeout(() => hangup("idle"), CLAIM_HOLD_MS);
+    if (alive.current && st !== undefined) setReady(isFree(st));
+    return true;
+  }, [connect, hangup, waitLivre, call]);
+
   // painel aberto: começa do zero (o estado de antes pode ter mudado)
   useEffect(() => { if (panel) { setReady((r) => (r === true ? null : r)); setFails(0); } }, [panel]);
   // consulta a cada 3 s, em silêncio, enquanto o discador está aberto (ou o VocallPhone ainda libera a última chamada), até achar o ramal livre
@@ -301,6 +321,6 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   }, []);
   const checking = !!call?.endedAt && call.qualLooking !== false;
   checkingRef.current = checking;
-  const value = useMemo(() => ({ configured: true, eoxBase: eoxBase ?? "", release, hangupCall, checking, fails, roteiroOn, ready: checking ? false : ready, panel, setPanel, prefix, state, call, dial, dismiss: () => { clearTimeout(timers.current.clear); setCall(null); } }), [roteiroOn, eoxBase, release, hangupCall, ready, checking, fails, panel, prefix, state, call, dial]);
+  const value = useMemo(() => ({ configured: true, eoxBase: eoxBase ?? "", release, hangupCall, checking, fails, roteiroOn, ready: checking ? false : ready, panel, setPanel, prefix, state, call, dial, claim, dismiss: () => { clearTimeout(timers.current.clear); setCall(null); } }), [roteiroOn, eoxBase, release, hangupCall, ready, checking, fails, panel, prefix, state, call, dial, claim]);
   return <VocallCtx.Provider value={value}>{children}<PhoneDock /></VocallCtx.Provider>;
 }

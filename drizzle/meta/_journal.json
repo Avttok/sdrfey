@@ -505,6 +505,13 @@
       "when": 1796300000000,
       "tag": "0071_carrier_around",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0072_call_info",
+      "breakpoints": true
     }
   ]
 }
