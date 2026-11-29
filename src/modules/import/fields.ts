@@ -33,6 +33,17 @@ const LEADS = mk(LEAD_COLUMNS, {
   capital: ["Capital social", "Valor em reais", "CAPITAL"],
   updatedAt: ["Data da última atualização", "dd/mm/aaaa", "ATT"],
   served: ["Vezes atendido", "Quantas vezes já passou pelo shuffler", "SHUFFLADO"],
+  tradeName: ["Nome fantasia", "Como a empresa é conhecida", "FANTASIA"],
+  address: ["Endereço", "Rua e número", "ENDERECO"],
+  neighborhood: ["Bairro", "Bairro da empresa", "BAIRRO"],
+  zip: ["CEP", "Somente números ou com traço", "CEP"],
+  city: ["Cidade", "Cidade da empresa", "CIDADE"],
+  uf: ["UF", "Sigla do estado com 2 letras", "UF"],
+  stateReg: ["Inscrição estadual", "IE da empresa", "IE"],
+  site: ["Site", "Endereço do site", "SITE"],
+  instagram: ["Instagram", "Link ou @ do perfil", "INSTAGRAM"],
+  facebook: ["Facebook", "Link da página", "FACEBOOK"],
+  linkedin: ["LinkedIn", "Link da página", "LINKEDIN"],
 }, ["cnpj", "company"]);
 
 const REPS = mk(REP_COLUMNS, {
@@ -73,6 +84,7 @@ const DEALS = mk(DEAL_COLUMNS, {
   lostReason: ["Motivo da perda", "Por que a venda não saiu", "MOTIVO PERDA"],
   nextAt: ["Próximo contato", "Data de retorno", "PROXIMO CONTATO"],
   note: ["Observações", "Texto livre", "OBSERVACAO"],
+  weight: ["Peso (kg)", "Peso total da cotação em quilos", "PESO"],
 }, ["cnpj"]);
 
 const CARRIERS = mk(CARRIER_COLUMNS, {

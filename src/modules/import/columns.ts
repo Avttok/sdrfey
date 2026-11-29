@@ -27,6 +27,17 @@ export const LEAD_COLUMNS = {
   capital: ["CAPITAL", "CAPITALSOCIAL"],
   updatedAt: ["ATT"],
   served: ["SHUFFLADO"],
+  tradeName: ["FANTASIA", "NOMEFANTASIA"],
+  address: ["ENDERECO", "LOGRADOURO"],
+  neighborhood: ["BAIRRO"],
+  zip: ["CEP"],
+  city: ["CIDADE", "MUNICIPIO"],
+  uf: ["UF", "ESTADO"],
+  stateReg: ["IE", "INSCRICAOESTADUAL"],
+  site: ["SITE", "WEBSITE"],
+  instagram: ["INSTAGRAM"],
+  facebook: ["FACEBOOK"],
+  linkedin: ["LINKEDIN"],
 } as const;
 
 export type LeadField = keyof typeof LEAD_COLUMNS;

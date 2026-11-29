@@ -1,5 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { CHANNELS } from "@/config/touches";
+import { TASK_KINDS, TASK_KEYS } from "@/config/tasks";
 import { EX_BY_KEY, type ExDatasetKey, type ExFilter, type ExNum, type ExRange } from "@/config/export-spec";
 
 /**
@@ -51,6 +53,10 @@ const arr = (col: string) => `case when jsonb_typeof(${col}) = 'array' then ${co
 const leadContact = { contact_name: "l.contact_name", phones: ch("phone"), emails: ch("email"), cnpj: "l.cnpj", company: "l.company", city: "l.city", uf: "l.uf" };
 const STAGE = `case d.stage when 'novo' then 'Novo' when 'contato' then 'Em contato' when 'cotacao' then 'Cotação enviada' when 'negociacao' then 'Negociando' when 'ganho' then 'Faturado' when 'perdido' then 'Perdida' else d.stage end`;
 const FACTS_COUNT = "(select count(*) from lead_facts f where f.lead_id = l.id and f.current)::int";
+const q = (x: string) => `'${x.replace(/'/g, "''")}'`;
+const OUTCOME_SQL = (col: string, chan: string) => `case ${chan} ${Object.entries(CHANNELS).map(([k, c]) => `when ${q(k)} then case ${col} ${c.outcomes.map((o) => `when ${q(o.key)} then ${q(o.label)}`).join(" ")} else coalesce(${col}, 'Sem resultado') end`).join(" ")} else ${col} end`;
+const CHAN_SQL = (chan: string) => `case ${chan} when 'call' then 'Ligação' when 'whatsapp' then 'WhatsApp' when 'email' then 'E-mail' else ${chan} end`;
+const KIND_SQL = `case t.kind ${TASK_KEYS.map((k) => `when ${q(k)} then ${q(TASK_KINDS[k].label)}`).join(" ")} else t.kind end`;
 const yn = (c: string) => `case when ${c} then 'SIM' else 'NÃO' end`;
 
 export const DEFS: Record<ExDatasetKey, Def> = {
@@ -80,6 +86,13 @@ export const DEFS: Record<ExDatasetKey, Def> = {
       facts_summary: "(select string_agg(d.label || ': ' || f.value, '; ' order by d.group_name, d.label) from lead_facts f join field_defs d on d.key = f.key where f.lead_id = l.id and f.current)",
       facts_missing: "(select string_agg(d.label, ', ' order by d.priority desc) from field_defs d where d.active and d.scope = 'lead' and not exists (select 1 from lead_facts f where f.lead_id = l.id and f.key = d.key and f.current))",
       created_at: "l.created_at", updated_at: "l.updated_at", enriched_at: "l.enriched_at", source: "l.source",
+      people: "(select string_agg(p.name || coalesce(' (' || nullif(p.role_title, '') || ')', ''), '; ' order by p.id) from lead_people p where p.lead_id = l.id)",
+      wrong_contacts: "(select string_agg(c.value, ', ' order by c.id) from lead_channels c where c.lead_id = l.id and c.wrong)",
+      check_contacts: "(select string_agg(c.value, ', ' order by c.id) from lead_channels c where c.lead_id = l.id and c.check_number and not c.wrong)",
+      salesforce_url: "l.salesforce_url", eox_url: "l.eox_url", return_at: "l.return_at", eox_checked_at: "l.eox_checked_at",
+      tasks_open: "(select count(*) from tasks t where t.lead_id = l.id and t.done_at is null)::int",
+      calls_count: "(select count(*) from contact_events e where e.lead_id = l.id and e.channel = 'call' and not e.is_test)::int",
+      last_call_at: "(select max(e.at) from contact_events e where e.lead_id = l.id and e.channel = 'call' and not e.is_test)",
     },
     filter: {
       kind: (v) => inList("l.kind", list(v)),
@@ -97,6 +110,9 @@ export const DEFS: Record<ExDatasetKey, Def> = {
       worked: (v) => tri(v, "l.times_worked > 0"), served: (v) => num("l.times_served", v),
       factsCount: (v) => num(FACTS_COUNT, v), hasFacts: (v) => tri(v, "exists (select 1 from lead_facts f where f.lead_id = l.id and f.current)"),
       factsText: (v) => { const t = text(v); return t ? sql`exists (select 1 from lead_facts f join field_defs d on d.key = f.key where f.lead_id = l.id and f.current and (f.value ilike ${"%" + t + "%"} or d.label ilike ${"%" + t + "%"}))` : null; },
+      hasOpenTask: (v) => tri(v, "exists (select 1 from tasks t where t.lead_id = l.id and t.done_at is null)"),
+      returnAt: (v) => dt("l.return_at", v),
+      hasWrong: (v) => tri(v, "exists (select 1 from lead_channels c where c.lead_id = l.id and c.wrong)"),
       source: (v) => inList("l.source", list(v)), createdAt: (v) => dt("l.created_at", v), updatedAt: (v) => dt("l.updated_at", v),
     },
   },
@@ -168,6 +184,57 @@ export const DEFS: Record<ExDatasetKey, Def> = {
     expr: { at: "a.at", who: "coalesce(u.name, 'Sistema')", entity: "a.entity", action: "a.action", field: "a.field", old_value: "a.old_value", new_value: "a.new_value", cnpj: "l.cnpj", company: "l.company" },
     filter: {
       user: (v) => inList("a.user_id", ints(v)), entity: (v) => inList("a.entity", list(v)), search: (v) => ilike(["a.action", "a.field", "a.old_value", "a.new_value"], text(v)), at: (v) => dt("a.at", v),
+    },
+  },
+  toques: {
+    from: "contact_events e join leads l on l.id = e.lead_id left join users u on u.id = e.user_id left join lead_people p on p.id = e.person_id", base: ["not e.is_test", "not l.is_test"], order: "e.at desc, e.id desc",
+    expr: {
+      at: "e.at", user: "u.name", channel: CHAN_SQL("e.channel"), target: "e.target", outcome: OUTCOME_SQL("e.outcome", "e.channel"), person: "p.name", note: "e.note",
+      duration_sec: "e.duration_sec", ring_sec: "e.ring_sec", end_cause: "e.end_cause", recording: "e.recording", run_id: "e.run_id", resolved_at: "e.resolved_at",
+      cnpj: "l.cnpj", company: "l.company", city: "l.city", uf: "l.uf",
+    },
+    filter: {
+      user: (v) => inList("e.user_id", ints(v)), channel: (v) => inList("e.channel", list(v)), registered: (v) => tri(v, "e.outcome is not null"),
+      hasRecording: (v) => tri(v, "coalesce(e.recording, '') <> ''"), hasNote: (v) => tri(v, "coalesce(trim(e.note), '') <> ''"), duration: (v) => num("e.duration_sec", v),
+      uf: (v) => inList("l.uf", list(v)),
+      search: (v) => { const s = text(v); return s ? sql`(${ilike(["l.company", "e.note", "e.target"], s)} or l.cnpj like ${"%" + (digits(s) || "§§") + "%"})` : null; },
+      at: (v) => dt("e.at", v),
+    },
+  },
+  tarefas: {
+    from: "tasks t left join leads l on l.id = t.lead_id join users u on u.id = t.user_id left join deal_quotes q on q.id = t.quote_id left join visits vi on vi.id = t.visit_id left join lead_people p on p.id = t.person_id", base: ["(l.id is null or not l.is_test)"], order: "t.id desc",
+    expr: {
+      title: "t.title", kind: KIND_SQL, area: "case t.area when 'vendas' then 'Vendas' else 'SDR' end", user: "u.name",
+      status: "case when t.done_at is not null then 'Concluída' when t.due_at is not null and t.due_at < now() then 'Atrasada' else 'Aberta' end",
+      due_at: "t.due_at", done_at: "t.done_at", note: "t.note", created_at: "t.created_at",
+      deal_id: "t.deal_id", quote_number: "q.number", visit_code: "vi.code", person: "p.name", touch_id: "t.touch_id",
+      cnpj: "l.cnpj", company: "l.company", city: "l.city", uf: "l.uf",
+    },
+    filter: {
+      user: (v) => inList("t.user_id", ints(v)), kind: (v) => inList("t.kind", list(v)), area: (v) => inList("t.area", list(v)),
+      done: (v) => tri(v, "t.done_at is not null"), overdue: (v) => tri(v, "(t.done_at is null and t.due_at < now())"), hasDeal: (v) => tri(v, "t.deal_id is not null"),
+      uf: (v) => inList("l.uf", list(v)),
+      search: (v) => { const s = text(v); return s ? sql`(${ilike(["t.title", "l.company"], s)} or l.cnpj like ${"%" + (digits(s) || "§§") + "%"})` : null; },
+      dueAt: (v) => dt("t.due_at", v), createdAt: (v) => dt("t.created_at", v),
+    },
+  },
+  pessoas: {
+    from: "lead_people p join leads l on l.id = p.lead_id", base: ["not l.is_test"], order: "p.id",
+    expr: {
+      name: "p.name", role_title: "p.role_title", role_kind: "p.role_kind", status: "case p.status when 'saiu' then 'Saiu da empresa' when 'invalido' then 'Inválido' else 'Ativo' end",
+      extension: "p.extension", preferred_channel: "p.preferred_channel", best_time: "p.best_time", notes: "p.notes", source: "p.source",
+      phones: "(select string_agg(c.value, ', ' order by c.id) from lead_channels c where c.person_id = p.id and c.kind = 'phone' and not c.wrong)",
+      emails: "(select string_agg(c.value, ', ' order by c.id) from lead_channels c where c.person_id = p.id and c.kind = 'email' and not c.wrong)",
+      wrong_contacts: "(select string_agg(c.value, ', ' order by c.id) from lead_channels c where c.person_id = p.id and c.wrong)",
+      confirmed_at: "p.confirmed_at", created_at: "p.created_at", cnpj: "l.cnpj", company: "l.company", city: "l.city", uf: "l.uf",
+    },
+    filter: {
+      status: (v) => inList("p.status", list(v)), roleKind: (v) => inList("p.role_kind", list(v)),
+      hasPhone: (v) => tri(v, "exists (select 1 from lead_channels c where c.person_id = p.id and c.kind = 'phone' and not c.wrong)"),
+      hasEmail: (v) => tri(v, "exists (select 1 from lead_channels c where c.person_id = p.id and c.kind = 'email' and not c.wrong)"),
+      uf: (v) => inList("l.uf", list(v)),
+      search: (v) => { const s = text(v); return s ? sql`(${ilike(["p.name", "p.role_title", "l.company"], s)} or l.cnpj like ${"%" + (digits(s) || "§§") + "%"})` : null; },
+      createdAt: (v) => dt("p.created_at", v),
     },
   },
   consultas: {

@@ -42,6 +42,9 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "export.representantes", label: "Exportar: Representantes", group: "Funções", defaults: ["manager"] },
   { key: "export.usuarios", label: "Exportar: Equipe (contas, cargos e metas)", group: "Funções", defaults: [] },
   { key: "export.registro", label: "Exportar: Registro de atividades", group: "Funções", defaults: [] },
+  { key: "export.toques", label: "Exportar: Ligações e toques (resultado, duração, gravação)", group: "Funções", defaults: ["manager"] },
+  { key: "export.tarefas", label: "Exportar: Tarefas", group: "Funções", defaults: ["manager"] },
+  { key: "export.pessoas", label: "Exportar: Pessoas e contatos das empresas", group: "Funções", defaults: ["manager"] },
   { key: "export.consultas", label: "Exportar: Consultas de CNPJ", group: "Funções", defaults: [] },
 
   { key: "panel.equipe", label: "Ver números da equipe toda (sem isso, só os próprios)", group: "Painel", defaults: ["manager"] },

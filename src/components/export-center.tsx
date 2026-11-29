@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Calendar, Download, FileSpreadsheet, Handshake, Loader2, MapPin, Package, Phone, Play, Radar, ScrollText, Search, ShieldCheck, Users, X } from "lucide-react";
+import { Calendar, ListChecks, Contact, Download, FileSpreadsheet, Handshake, Loader2, MapPin, Package, Phone, Play, Radar, ScrollText, Search, ShieldCheck, Users, X } from "lucide-react";
 import { EX_FORMATS, type ExDataset, type ExFilter, type ExFormat } from "@/config/export-spec";
 import { exportOptionsAction, exportPreviewAction } from "@/modules/export/actions";
 import { FilterGroup, Pill, Segmented, Tri3, type Tri } from "@/components/filter-ui";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
 
-const ICONS = { users: Users, handshake: Handshake, calendar: Calendar, phone: Phone, play: Play, map: MapPin, shield: ShieldCheck, scroll: ScrollText, radar: Radar } as const;
+const ICONS = { users: Users, handshake: Handshake, calendar: Calendar, phone: Phone, play: Play, map: MapPin, shield: ShieldCheck, scroll: ScrollText, radar: Radar, checks: ListChecks, contact: Contact } as const;
 type Opt = { value: string; label: string };
 type Preview = { total: number; headers: string[]; sample: string[][] } | null;
 

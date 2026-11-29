@@ -27,6 +27,7 @@ export const DEAL_COLUMNS = {
   lostReason: ["MOTIVOPERDA", "MOTIVODAPERDA", "MOTIVO"],
   nextAt: ["PROXIMOCONTATO", "RETORNO", "VOLTARAFALAREM"],
   note: ["OBSERVACAO", "OBSERVACOES", "OBS", "ANOTACAO"],
+  weight: ["PESO", "PESOKG", "PESOTOTAL"],
 } as const;
 export type DealField = keyof typeof DEAL_COLUMNS;
 
@@ -106,7 +107,7 @@ export function parseDealRows(headers: string[], rows: Record<string, string>[])
       stage, freight: fr === "CIF" || fr === "FOB" || fr === "RED" ? fr : null, paymentTerms: get(r, "paymentTerms"),
       quoteNumber, quoteDate: isoDate(get(r, "quoteDate")), quoteCents, netCents: moneyToCents(get(r, "netValue")),
       orderNumber, closedOn, closedCents, realCents: moneyToCents(get(r, "realValue")), reactivation: yes(get(r, "reactivation")),
-      lostReason: get(r, "lostReason"), nextAt: isoDate(get(r, "nextAt")), note: get(r, "note"),
+      lostReason: get(r, "lostReason"), nextAt: isoDate(get(r, "nextAt")), note: get(r, "note"), weightKg: weightOf(get(r, "weight")),
     });
     report.valid++;
   });
@@ -115,8 +116,16 @@ export function parseDealRows(headers: string[], rows: Record<string, string>[])
 }
 
 /** Modelo para o vendedor preencher. */
-export const DEAL_TEMPLATE_HEADERS = ["CNPJ", "EMPRESA", "CONTATO", "TELEFONE", "EMAIL", "CIDADE", "UF", "COD SAP", "ETAPA", "FRETE", "CONDICAO DE PAGAMENTO", "N COTACAO", "DATA COTACAO", "VALOR COTACAO", "VALOR SEM IMPOSTOS", "N PEDIDO", "DATA FECHADA", "VALOR FECHADO", "VALOR REAL", "REATIVADO", "MOTIVO PERDA", "PROXIMO CONTATO", "OBSERVACAO"];
+export const DEAL_TEMPLATE_HEADERS = ["CNPJ", "EMPRESA", "CONTATO", "TELEFONE", "EMAIL", "CIDADE", "UF", "COD SAP", "ETAPA", "FRETE", "CONDICAO DE PAGAMENTO", "N COTACAO", "DATA COTACAO", "VALOR COTACAO", "VALOR SEM IMPOSTOS", "N PEDIDO", "DATA FECHADA", "VALOR FECHADO", "VALOR REAL", "REATIVADO", "MOTIVO PERDA", "PROXIMO CONTATO", "OBSERVACAO", "PESO"];
 export const DEAL_TEMPLATE_ROWS = [
-  ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "Maria", "(47) 99999-0000", "maria@exemplo.com", "Indaial", "SC", "123456", "cotacao", "CIF", "3X 35/63/91 DIAS", "20270001", "16/10/2026", "10.127,44", "", "", "", "", "", "NAO", "", "20/11/2026", "Cotação enviada por e-mail"],
-  ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "Maria", "", "", "", "", "", "ganho", "CIF", "3X 35/63/91 DIAS", "20260900", "10/09/2026", "5.000,00", "", "P-8891", "20/09/2026", "5.000,00", "4.200,00", "NAO", "", "", "Primeira venda"],
+  ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "Maria", "(47) 99999-0000", "maria@exemplo.com", "Indaial", "SC", "123456", "cotacao", "CIF", "3X 35/63/91 DIAS", "20270001", "16/10/2026", "10.127,44", "", "", "", "", "", "NAO", "", "20/11/2026", "Cotação enviada por e-mail", "1.250,5"],
+  ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "Maria", "", "", "", "", "", "ganho", "CIF", "3X 35/63/91 DIAS", "20260900", "10/09/2026", "5.000,00", "", "P-8891", "20/09/2026", "5.000,00", "4.200,00", "NAO", "", "", "Primeira venda", ""],
 ];
+
+/** "1.250,5" ou "1250.5" → quilos (número positivo) ou nulo. */
+export function weightOf(v: unknown): number | null {
+  const s = String(v ?? "").replace(/[kg\s]/gi, "");
+  if (!s) return null;
+  const n = /,/.test(s) ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}

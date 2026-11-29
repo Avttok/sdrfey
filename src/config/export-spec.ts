@@ -2,14 +2,15 @@
  * Central de exportação: o que dá para exportar (tabelas, colunas e filtros). É só descrição, sem SQL:
  * o servidor monta a consulta em `modules/export/sql.ts` e um teste confere que as duas listas andam juntas.
  */
+import { TASK_KEYS, TASK_KINDS } from "@/config/tasks";
 export type ExKind = "text" | "int" | "money" | "date" | "datetime" | "bool";
 export type ExCol = { key: string; label: string; group: string; kind?: ExKind; /** Em quais modelos de colunas entra */ preset?: ("basic" | "contact")[] };
 export type ExFilterType = "multi" | "tri" | "date" | "num" | "text";
 /** `dyn` = as opções vêm do banco (UF, pessoas, tags…). */
 export type ExFilter = { key: string; label: string; type: ExFilterType; group: string; options?: { value: string; label: string }[]; dyn?: "uf" | "cadStatus" | "tags" | "users" | "sellers" | "channels" | "outcomes" | "visitStatus" | "origins" | "entities" | "sources"; hint?: string; unit?: string };
-export type ExDataset = { key: ExDatasetKey; label: string; hint: string; icon: "users" | "handshake" | "calendar" | "phone" | "play" | "map" | "shield" | "scroll" | "radar"; columns: ExCol[]; filters: ExFilter[]; dateField: string };
+export type ExDataset = { key: ExDatasetKey; label: string; hint: string; icon: "users" | "handshake" | "calendar" | "phone" | "play" | "map" | "shield" | "scroll" | "radar" | "checks" | "contact"; columns: ExCol[]; filters: ExFilter[]; dateField: string };
 
-export const EX_DATASETS_KEYS = ["leads", "negociacoes", "visitas", "interacoes", "atendimentos", "representantes", "usuarios", "registro", "consultas"] as const;
+export const EX_DATASETS_KEYS = ["leads", "negociacoes", "visitas", "interacoes", "atendimentos", "representantes", "usuarios", "registro", "consultas", "toques", "tarefas", "pessoas"] as const;
 export type ExDatasetKey = (typeof EX_DATASETS_KEYS)[number];
 
 export const EX_FORMATS = [
@@ -41,6 +42,9 @@ export const EX_DATASETS: ExDataset[] = [
       c("Andamento", "owner", "SDR responsável"), c("Andamento", "times_served", "Vezes sorteado", "int"), c("Andamento", "times_worked", "Vezes trabalhado", "int"), c("Andamento", "interactions", "Nº de contatos registrados", "int"), c("Andamento", "last_interaction", "Último contato", "datetime"),
       c("Andamento", "scheduled", "Visita agendada"), c("Andamento", "visit_codes", "Códigos de visita"), c("Andamento", "open_deal", "Negociação aberta"), c("Andamento", "deals_count", "Nº de negociações", "int"), c("Andamento", "notes", "Observações"),
       c("Dados do roteiro", "facts_count", "Dados conhecidos (qtd)", "int"), c("Dados do roteiro", "facts_summary", "O que sabemos (resumo)"), c("Dados do roteiro", "facts_missing", "Dados que faltam"),
+      c("Contato", "people", "Pessoas (nome, cargo)"), c("Contato", "wrong_contacts", "Telefones/e-mails inválidos"), c("Contato", "check_contacts", "Números para conferir"),
+      c("Internet", "salesforce_url", "Link Salesforce"), c("Internet", "eox_url", "Link EOX"), c("Andamento", "return_at", "Retornar em", "datetime"), c("Andamento", "eox_checked_at", "Pesquisado na EOX em", "datetime"),
+      c("Andamento", "tasks_open", "Tarefas abertas", "int"), c("Andamento", "calls_count", "Ligações registradas", "int"), c("Andamento", "last_call_at", "Última ligação", "datetime"),
       c("Datas e origem", "created_at", "Cadastrado em", "datetime"), c("Datas e origem", "updated_at", "Atualizado em", "datetime"), c("Datas e origem", "enriched_at", "Consultado na Receita em", "datetime"), c("Datas e origem", "source", "Origem da importação"),
     ],
     filters: [
@@ -65,6 +69,7 @@ export const EX_DATASETS: ExDataset[] = [
       f("Dados do roteiro", "factsCount", "Dados conhecidos", "num", { unit: "dados" }),
       f("Dados do roteiro", "hasFacts", "Tem algum dado do roteiro", "tri"),
       f("Dados do roteiro", "factsText", "O que sabemos contém", "text"),
+      f("Andamento", "hasOpenTask", "Com tarefa aberta", "tri"), f("Andamento", "returnAt", "Retornar entre", "date"), f("Contato", "hasWrong", "Tem contato inválido", "tri"),
       f("Origem", "source", "Origem da importação", "multi", { dyn: "sources" }),
       f("Datas", "createdAt", "Cadastrado entre", "date"),
       f("Datas", "updatedAt", "Atualizado entre", "date"),
@@ -160,6 +165,61 @@ export const EX_DATASETS: ExDataset[] = [
     hint: "O histórico das consultas à Receita: quando, por onde, se deu certo e o que trouxe.",
     columns: [c("Consulta", "at", "Quando", "datetime", ["basic", "contact"]), c("Consulta", "origin", "Origem", "text", ["basic"]), c("Consulta", "ok", "Deu certo", "text", ["basic", "contact"]), c("Consulta", "ms", "Tempo (ms)", "int"), c("Consulta", "status", "Situação", "text", ["basic"]), c("Consulta", "phones", "Telefones novos", "int", ["basic"]), c("Consulta", "emails", "E-mails novos", "int", ["basic"]), c("Consulta", "why", "Motivo da falha"), c("Cliente", "cnpj", "CNPJ", "text", ["basic"]), c("Cliente", "company", "Empresa", "text", ["basic"])],
     filters: [f("Consulta", "origin", "Origem", "multi", { dyn: "origins" }), f("Consulta", "ok", "Deu certo", "tri"), f("Datas", "at", "Entre", "date")],
+  },
+  {
+    key: "toques", label: "Ligações e toques", icon: "phone", dateField: "Quando",
+    hint: "Cada ligação, WhatsApp ou e-mail com resultado, com quem falou, duração, tempo tocando, motivo do fim e gravação.",
+    columns: [
+      c("Toque", "at", "Quando", "datetime", ["basic", "contact"]), c("Toque", "user", "Quem", "text", ["basic", "contact"]), c("Toque", "channel", "Meio", "text", ["basic", "contact"]), c("Toque", "target", "Telefone / e-mail", "text", ["basic", "contact"]),
+      c("Toque", "outcome", "Resultado", "text", ["basic", "contact"]), c("Toque", "person", "Falou com", "text", ["basic"]), c("Toque", "note", "Anotação", "text", ["basic"]),
+      c("Ligação", "duration_sec", "Duração (s)", "int"), c("Ligação", "ring_sec", "Tocou (s)", "int"), c("Ligação", "end_cause", "Motivo do fim"), c("Ligação", "recording", "Gravação"), c("Ligação", "run_id", "Roteiro (id da ligação)"),
+      c("Toque", "resolved_at", "Registrado em", "datetime"),
+      c("Cliente", "cnpj", "CNPJ", "text", ["basic"]), c("Cliente", "company", "Empresa", "text", ["basic"]), c("Cliente", "city", "Cidade"), c("Cliente", "uf", "UF"),
+    ],
+    filters: [
+      f("Toque", "user", "Quem", "multi", { dyn: "users" }),
+      f("Toque", "channel", "Meio", "multi", { options: [{ value: "call", label: "Ligação" }, { value: "whatsapp", label: "WhatsApp" }, { value: "email", label: "E-mail" }] }),
+      f("Toque", "registered", "Resultado registrado", "tri"), f("Toque", "hasRecording", "Tem gravação", "tri"), f("Toque", "hasNote", "Tem anotação", "tri"),
+      f("Ligação", "duration", "Duração", "num", { unit: "s" }),
+      f("Cliente", "uf", "Estado (UF)", "multi", { dyn: "uf" }), f("Cliente", "search", "Busca (empresa, CNPJ, número, anotação)", "text"),
+      f("Datas", "at", "Entre", "date"),
+    ],
+  },
+  {
+    key: "tarefas", label: "Tarefas", icon: "checks", dateField: "Criada em",
+    hint: "Tarefas do SDR e de Vendas: tipo, prazo, conclusão e o que elas ligam (negociação, cotação, visita, pessoa).",
+    columns: [
+      c("Tarefa", "title", "Título", "text", ["basic", "contact"]), c("Tarefa", "kind", "Tipo", "text", ["basic", "contact"]), c("Tarefa", "area", "Área", "text", ["basic"]), c("Tarefa", "user", "Responsável", "text", ["basic", "contact"]),
+      c("Tarefa", "status", "Situação", "text", ["basic"]), c("Tarefa", "due_at", "Prazo", "datetime", ["basic"]), c("Tarefa", "done_at", "Concluída em", "datetime"), c("Tarefa", "note", "Anotação"), c("Tarefa", "created_at", "Criada em", "datetime"),
+      c("Vínculos", "deal_id", "Negociação (ID)", "int"), c("Vínculos", "quote_number", "Nº da cotação"), c("Vínculos", "visit_code", "Código da visita"), c("Vínculos", "person", "Pessoa"), c("Vínculos", "touch_id", "Contato de origem (ID)", "int"),
+      c("Cliente", "cnpj", "CNPJ", "text", ["basic"]), c("Cliente", "company", "Empresa", "text", ["basic"]), c("Cliente", "city", "Cidade"), c("Cliente", "uf", "UF"),
+    ],
+    filters: [
+      f("Tarefa", "user", "Responsável", "multi", { dyn: "users" }),
+      f("Tarefa", "kind", "Tipo", "multi", { options: TASK_KEYS.map((k) => ({ value: k, label: TASK_KINDS[k].label })) }),
+      f("Tarefa", "area", "Área", "multi", { options: [{ value: "sdr", label: "SDR" }, { value: "vendas", label: "Vendas" }] }),
+      f("Tarefa", "done", "Concluída", "tri"), f("Tarefa", "overdue", "Atrasada", "tri"), f("Vínculos", "hasDeal", "Ligada a negociação", "tri"),
+      f("Cliente", "uf", "Estado (UF)", "multi", { dyn: "uf" }), f("Cliente", "search", "Busca (título, empresa, CNPJ)", "text"),
+      f("Datas", "dueAt", "Prazo entre", "date"), f("Datas", "createdAt", "Criada entre", "date"),
+    ],
+  },
+  {
+    key: "pessoas", label: "Pessoas e contatos", icon: "contact", dateField: "Cadastrada em",
+    hint: "As pessoas de cada empresa (quem atende, decisor…) com cargo, ramal, melhor horário e seus telefones e e-mails.",
+    columns: [
+      c("Pessoa", "name", "Nome", "text", ["basic", "contact"]), c("Pessoa", "role_title", "Cargo", "text", ["basic", "contact"]), c("Pessoa", "role_kind", "Papel na compra", "text", ["basic"]), c("Pessoa", "status", "Situação", "text", ["basic"]),
+      c("Pessoa", "extension", "Ramal"), c("Pessoa", "preferred_channel", "Prefere ser contatado por"), c("Pessoa", "best_time", "Melhor horário"), c("Pessoa", "notes", "Observações"), c("Pessoa", "source", "Origem"),
+      c("Contato", "phones", "Telefones", "text", ["basic", "contact"]), c("Contato", "emails", "E-mails", "text", ["basic", "contact"]), c("Contato", "wrong_contacts", "Contatos inválidos"),
+      c("Pessoa", "confirmed_at", "Confirmada em", "datetime"), c("Pessoa", "created_at", "Cadastrada em", "datetime"),
+      c("Cliente", "cnpj", "CNPJ", "text", ["basic"]), c("Cliente", "company", "Empresa", "text", ["basic"]), c("Cliente", "city", "Cidade"), c("Cliente", "uf", "UF"),
+    ],
+    filters: [
+      f("Pessoa", "status", "Situação", "multi", { options: [{ value: "ativo", label: "Ativo" }, { value: "saiu", label: "Saiu da empresa" }, { value: "invalido", label: "Inválido" }] }),
+      f("Pessoa", "roleKind", "Papel na compra", "multi", { options: [{ value: "portaria", label: "Portaria" }, { value: "secretaria", label: "Secretaria" }, { value: "comprador", label: "Comprador" }, { value: "decisor", label: "Decisor" }, { value: "outro", label: "Outro" }] }),
+      f("Pessoa", "hasPhone", "Tem telefone", "tri"), f("Pessoa", "hasEmail", "Tem e-mail", "tri"),
+      f("Cliente", "uf", "Estado (UF)", "multi", { dyn: "uf" }), f("Cliente", "search", "Busca (nome, cargo, empresa, CNPJ)", "text"),
+      f("Datas", "createdAt", "Cadastrada entre", "date"),
+    ],
   },
 ];
 export const EX_BY_KEY = new Map(EX_DATASETS.map((d) => [d.key, d]));

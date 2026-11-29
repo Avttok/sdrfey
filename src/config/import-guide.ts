@@ -38,6 +38,7 @@ export const DEAL_GUIDE: GuideCol[] = [
   { col: "MOTIVO PERDA", what: "Por que perdeu (só para etapa perdido).", alias: ["MOTIVO"], format: "texto livre" },
   { col: "PROXIMO CONTATO", what: "Quando voltar a falar com o cliente.", alias: ["RETORNO"], format: "dd/mm/aaaa" },
   { col: "OBSERVACAO", what: "Anotação livre que vai para o histórico.", alias: ["OBS", "ANOTACAO"] },
+  { col: "PESO", what: "Peso total da cotação, em quilos.", alias: ["PESO KG", "PESO TOTAL"], format: "1.250,5" },
 ];
 
 export const LEAD_GUIDE: GuideCol[] = [
@@ -63,6 +64,17 @@ export const LEAD_GUIDE: GuideCol[] = [
   { col: "CAPITAL", what: "Capital social.", alias: ["CAPITAL SOCIAL"], format: "10.000,00" },
   { col: "ATT", what: "Data da última atualização.", format: "dd/mm/aaaa" },
   { col: "SHUFFLADO", what: "Marca que o lead já foi trabalhado.", values: ["SIM", "vazio"] },
+  { col: "FANTASIA", what: "Nome fantasia (como a empresa é conhecida).", alias: ["NOME FANTASIA"] },
+  { col: "ENDERECO", what: "Rua e número.", alias: ["LOGRADOURO"] },
+  { col: "BAIRRO", what: "Bairro da empresa." },
+  { col: "CEP", what: "8 números, com ou sem traço. Outro formato é ignorado.", format: "89130-000" },
+  { col: "CIDADE", what: "Cidade da empresa (a consulta de CNPJ completa se vier vazio).", alias: ["MUNICIPIO"] },
+  { col: "UF", what: "Sigla do estado, com 2 letras.", alias: ["ESTADO"], format: "SC" },
+  { col: "IE", what: "Inscrição estadual.", alias: ["INSCRICAO ESTADUAL"] },
+  { col: "SITE", what: "Endereço do site.", alias: ["WEBSITE"] },
+  { col: "INSTAGRAM", what: "Link ou @ do perfil." },
+  { col: "FACEBOOK", what: "Link da página." },
+  { col: "LINKEDIN", what: "Link da página." },
 ];
 
 export const REP_GUIDE: GuideCol[] = [

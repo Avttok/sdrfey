@@ -20,10 +20,10 @@ const KINDS = [
 
 const EXAMPLES = {
   leads: {
-    headers: ["CNPJ", "EMPRESA", "COD SAP", "CONTATO", "TELEFONE", "CARGO", "EMAIL", "OBSERVACAO"],
+    headers: ["CNPJ", "EMPRESA", "FANTASIA", "COD SAP", "CODEOX", "IDEOX", "CONTATO", "TELEFONE", "CARGO", "EMAIL", "ENDERECO", "BAIRRO", "CEP", "CIDADE", "UF", "SITE", "INSTAGRAM", "OBSERVACAO"],
     rows: [
-      ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "123456", "Maria", "(47) 99999-0000", "Compradora", "maria@exemplo.com", "Pediu retorno em novembro"],
-      ["11.111.111/0001-91", "COMÉRCIO ÁGUA BRANCA", "", "João", "(47) 3333-0000", "", "", "Cotação enviada, aguardando aprovação"],
+      ["00.000.000/0001-91", "EMPRESA EXEMPLO LTDA", "Exemplo", "123456", "1293925", "117805", "Maria", "(47) 99999-0000", "Compradora", "maria@exemplo.com", "Rua das Flores, 100", "Centro", "89130-000", "Indaial", "SC", "exemplo.com.br", "@exemplo", "Pediu retorno em novembro"],
+      ["11.111.111/0001-91", "COMÉRCIO ÁGUA BRANCA", "", "", "", "", "João", "(47) 3333-0000", "", "", "", "", "", "Blumenau", "SC", "", "", "Cotação enviada, aguardando aprovação"],
     ],
     required: ["CNPJ"],
     file: "modelo-leads.csv",
@@ -104,7 +104,7 @@ export function ImportForm() {
             ))}
           </div>
         )}
-        {kind === "leads" && leadKind === "global" && <p className="mt-2 max-w-2xl text-sm text-muted">Completa os leads que já existem, estejam no Shuffler Prospecção ou no Vendas (telefone, e-mail, contato, tags, Código EOX, ID EOX e Id Salesforce). Ninguém novo é criado e nenhum dado existente é trocado.</p>}
+        {kind === "leads" && leadKind === "global" && <p className="mt-2 max-w-2xl text-sm text-muted">Completa os leads que já existem, estejam no Shuffler Prospecção ou no Vendas (telefone, e-mail, contato, tags, endereço, cidade, UF, site e redes, Código EOX, ID EOX e Id Salesforce). Ninguém novo é criado e nenhum dado existente é trocado.</p>}
         <div className="mt-4"><ImportExample {...EXAMPLES[kind]} fileName={EXAMPLES[kind].file} guide={kind === "leads" ? LEAD_GUIDE : REP_GUIDE} /></div>
       </section>
 

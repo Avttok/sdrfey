@@ -114,6 +114,8 @@ export async function applyLeadDrafts(
               email: d.email,
               notes: d.notes,
               legacyVisit: d.legacyVisit,
+              tradeName: d.tradeName ?? null, address: d.address ?? null, neighborhood: d.neighborhood ?? null, zip: d.zip ?? null, city: d.city ?? null, uf: d.uf ?? null,
+              stateReg: d.stateReg ?? null, site: d.site ?? null, instagram: d.instagram ?? null, facebook: d.facebook ?? null, linkedin: d.linkedin ?? null,
               ownerId: owner,
               timesServed: d.timesServed,
               timesWorked: d.timesWorked,
@@ -209,6 +211,7 @@ async function planEnrich(q: Q, drafts: LeadDraft[], opts: { importedBy: number 
       if (d.email && !l.email) { fill.email = d.email; added.push("E-mail"); }
       if (d.notes && !l.notes) { fill.notes = d.notes; added.push("Observações"); }
       if (d.legacyVisit && !l.legacyVisit) { fill.legacyVisit = d.legacyVisit; added.push("Visita anterior"); }
+      for (const [k, label] of EXTRA_LABELS) { const v = d[k]; if (v && !l[k]) { (fill as Record<string, unknown>)[k] = v; added.push(label); } }
       if (l.company.startsWith("CNPJ ") && d.company && !d.company.startsWith("CNPJ ")) { fill.company = d.company; added.push("Nome da empresa"); }
       const newPhones = d.phones.filter((p) => !l.phones.includes(p));
       if (newPhones.length) { fill.phones = [...l.phones, ...newPhones]; added.push(`${newPhones.length} telefone(s)`); }
@@ -227,7 +230,8 @@ async function planEnrich(q: Q, drafts: LeadDraft[], opts: { importedBy: number 
   return plan;
 }
 
-const FILL_COLS: Record<string, string> = { sapCode: "sap_code", eoxId: "eox_id", eoxCode: "eox_code", sfId: "sf_id", contactName: "contact_name", roleTitle: "role_title", email: "email", notes: "notes", legacyVisit: "legacy_visit", company: "company" };
+const EXTRA_LABELS = [["tradeName", "Nome fantasia"], ["address", "Endereço"], ["neighborhood", "Bairro"], ["zip", "CEP"], ["city", "Cidade"], ["uf", "UF"], ["stateReg", "Inscrição estadual"], ["site", "Site"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"]] as const;
+const FILL_COLS: Record<string, string> = { tradeName: "trade_name", address: "address", neighborhood: "neighborhood", zip: "zip", city: "city", uf: "uf", stateReg: "state_reg", site: "site", instagram: "instagram", facebook: "facebook", linkedin: "linkedin", sapCode: "sap_code", eoxId: "eox_id", eoxCode: "eox_code", sfId: "sf_id", contactName: "contact_name", roleTitle: "role_title", email: "email", notes: "notes", legacyVisit: "legacy_visit", company: "company" };
 
 /** Grava o plano em poucas consultas grandes (uma por coluna e por lote), em vez de uma por lead. */
 async function enrichExisting(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], drafts: LeadDraft[], opts: { importedBy: number | null; sourceName: string; batchId?: number }): Promise<number> {

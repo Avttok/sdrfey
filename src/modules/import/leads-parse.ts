@@ -35,6 +35,9 @@ export type LeadDraft = {
   timesServed: number;
   timesWorked: number;
   updatedAt: Date | null;
+  /** Endereço, internet e identificação extra (só entram se vierem preenchidos). */
+  tradeName?: string | null; address?: string | null; neighborhood?: string | null; zip?: string | null; city?: string | null; uf?: string | null;
+  stateReg?: string | null; site?: string | null; instagram?: string | null; facebook?: string | null; linkedin?: string | null;
 };
 
 export type ImportReport = {
@@ -225,6 +228,17 @@ export function parseLeadRows(
       timesServed: served ? 1 : 0,
       timesWorked: worked ? 1 : 0,
       updatedAt: parseLegacyDate(get(row, "updatedAt")),
+      tradeName: get(row, "tradeName"),
+      address: get(row, "address"),
+      neighborhood: get(row, "neighborhood"),
+      zip: cleanZip(get(row, "zip")),
+      city: get(row, "city"),
+      uf: cleanUf(get(row, "uf")),
+      stateReg: get(row, "stateReg"),
+      site: get(row, "site"),
+      instagram: get(row, "instagram"),
+      facebook: get(row, "facebook"),
+      linkedin: get(row, "linkedin"),
     });
   });
 
@@ -248,4 +262,15 @@ export function cleanSfId(v: string | null | undefined): string | null {
 export function cleanCode(v: string | null | undefined): string | null {
   const t = (v ?? "").trim();
   return /^[A-Za-z0-9._-]{1,30}$/.test(t) ? t : null;
+}
+
+/** CEP com 8 números vira 00000-000; outro formato é descartado. */
+export function cleanZip(v: string | null | undefined): string | null {
+  const d = (v ?? "").replace(/\D/g, "");
+  return d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : null;
+}
+/** UF com 2 letras maiúsculas. */
+export function cleanUf(v: string | null | undefined): string | null {
+  const t = (v ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(t) ? t : null;
 }
