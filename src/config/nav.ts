@@ -1,5 +1,5 @@
 import { term } from "@/config/terms";
-import { ListChecks, LayoutGrid, Gauge, Headset, Info, ShieldHalf, Contact, History, Play, CalendarCheck, ScrollText, ShieldCheck, Target, UserRound, Users, MapPin, Handshake, FileSpreadsheet, Filter, Mail, Truck, ScrollText as ScriptIcon, Settings2, Download, type LucideIcon } from "lucide-react";
+import { ListChecks, LayoutGrid, Gauge, Headset, Info, ShieldHalf, Contact, History, Play, CalendarCheck, ScrollText, ShieldCheck, Target, UserRound, Users, MapPin, Handshake, FileSpreadsheet, Filter, Mail, Truck, ScrollText as ScriptIcon, Settings2, Flame, Download, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; perm?: string; adminOnly?: boolean; /** Menu a que pertence. Menu com um item só aparece como link solto; sem grupo = link solto. */ group?: string };
 
@@ -13,6 +13,7 @@ export const GROUP_ICONS: Record<string, LucideIcon> = { Mais: LayoutGrid, Siste
 export const NAV: NavItem[] = [
   { href: "/painel", label: term("dashboard"), icon: Gauge, perm: "tab.painel" },
   { href: "/atender", label: term("shuffler_sdr"), icon: Play, perm: "tab.comecar", group: term("sdr") },
+  { href: "/dial-burner", label: "Dial Burner", icon: Flame, perm: "tab.dial_burner", group: term("sdr") },
   { href: "/lista-flow", label: term("lista_flow"), icon: Filter, perm: "tab.lista_flow", group: term("sdr") },
   { href: "/tarefas", label: term("tarefas"), icon: ListChecks, perm: "tab.tarefas", group: term("sdr") },
   { href: "/visitas", label: term("visitas"), icon: CalendarCheck, perm: "tab.visitas", group: term("sdr") },

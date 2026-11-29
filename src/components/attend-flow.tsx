@@ -5,7 +5,7 @@ import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { outcomeOf } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { announceDone, flushTouches, pendingTouches, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
-import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
+import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmDialog, useConfirm } from "@/components/confirm-dialog";
@@ -15,7 +15,7 @@ import { CopyVal } from "@/components/copy-val";
 import { useVocall } from "@/components/vocall-provider";
 import { ProductHints } from "@/components/product-hints";
 import type { Reco } from "@/modules/recommendations/data";
-import { LeadKnowledge, ReviewToggle, useLeadFacts } from "@/components/lead-facts";
+import { EnrichBlocks, LeadKnowledge, ReviewToggle, useLeadFacts } from "@/components/lead-facts";
 import type { Knowledge } from "@/modules/facts/queries";
 import { ScriptPicker } from "@/components/script-picker";
 import { RunTasks } from "@/components/run-tasks";
@@ -28,6 +28,7 @@ import { guessSegment, type ScriptDoc, type ScriptGoal } from "@/config/scripts"
 import { LeadLinks } from "@/components/lead-links";
 import { LeadInfoPanel } from "@/components/lead-info-panel";
 import { TagChip } from "@/components/tag-chip";
+import { QuickTasks } from "@/components/quick-tasks";
 import { ChatLinkInput, DISCARD_REASONS, DiscardReasons, ReviewPicker, ResultPicker, type FinalResult, DestPicker, FinalActions, FlashTag, SellerQueue, TagDeck, VisitFields } from "@/components/attend-final";
 import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
@@ -103,6 +104,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [visitAlready, setVisitAlready] = useState(false);
   /** Como o atendimento termina: qualificado (agenda), salvo (revisão) ou descartado (com motivo). */
   const [result, setResult] = useState<FinalResult>("salvo");
+  /** Lado direito da ligação: blocos de informação (padrão) ou o roteiro. Um de cada vez. */
+  const [rightMode, setRightMode] = useState<"info" | "script">("info");
   const [discardWhy, setDiscardWhy] = useState("");
   const [reviewDays, setReviewDays] = useState<number | null>(null);
   const [visitPublic, setVisitPublic] = useState(false);
@@ -645,7 +648,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                     </div>
                     <div className="flex items-center gap-2">
                       {(acted("call", p.value) || outcomes[outKey("call", p.value)]) && <ResultMenu channel="call" onCheck={() => run(() => markCheckAction(lead.id, p.id, !p.check), p.check ? "Marca de conferir removida." : "Número marcado para conferir.")} checked={!!p.check} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("call", p.value)]} pulse={acted("call", p.value) && !outcomes[outKey("call", p.value)]} suggest={touchHint("call", p.value)} onPick={(r) => pickResult("call", p.value, p.personId ?? null, r)} />}
-                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); }}><Phone size={15} aria-hidden /> Ligar</button>
+                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); if (scripts.length) { setRightMode("script"); setTimeout(() => vocall.setPanel(false), 700); } }}><Phone size={15} aria-hidden /> Ligar</button>
                       <button type="button" className={`${btnGhost} !px-3`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
@@ -679,8 +682,19 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                 <ProductHints recos={recos} />
               </div>
               <div className="order-1 space-y-3 lg:order-2">
-                <p className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-accent"><ScrollText size={14} aria-hidden /> Roteiro da ligação <span className="font-normal normal-case tracking-normal text-muted">· leia a fala, escute e toque no que o lead respondeu</span></p>
-                <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="O que mostrar na ligação">
+                  <button type="button" role="tab" aria-selected={rightMode === "info"} onClick={() => setRightMode("info")} className={`${rightMode === "info" ? btnPrimary : btnGhost} !px-4`}><ClipboardList size={15} aria-hidden /> Informações</button>
+                  {scripts.length > 0 && <button type="button" role="tab" aria-selected={rightMode === "script"} onClick={() => setRightMode("script")} className={`${rightMode === "script" ? btnPrimary : btnGhost} !px-4`}><ScrollText size={15} aria-hidden /> Roteiro</button>}
+                  <span className="text-xs text-muted">{rightMode === "info" ? "Abra o bloco da informação que você tem e anote." : "Leia a fala, escute e toque no que o lead respondeu."}</span>
+                </div>
+                {rightMode === "info" && (
+                  <div className="space-y-3">
+                    <EnrichBlocks facts={facts} goalIsSales={!!sales} />
+                    <QuickTasks lead={lead} sales={!!sales} />
+                    <div className="flex flex-wrap items-center gap-2"><ReviewToggle facts={facts} /></div>
+                  </div>
+                )}
+                <div className={rightMode === "script" ? "space-y-3" : "hidden"}>
                 {scripts.length > 0
                   ? <ScriptPicker persistKey={`${sales ? "v" : "s"}${lead.id}`} hideNoteBox key={lead.id} area={sales ? "vendas" : "sdr"} onRename={renameSpeaker} savedPerson={talkingKnownId != null} facts={facts} scripts={scripts} goal={scriptGoal ?? (sales ? "vendas" : "sdr")} segmentHint={guessSegment(lead.tradeName, lead.company, lead.info?.activity)} extra={(nid, pick) => (nid === "abertura" || nid === "nome" || nid === "transferido") ? (
                   <TalkingTo value={spoken ?? callPerson?.name ?? ""} people={allPeople} knownId={allPeople.find((x) => x.name.trim().toLowerCase() === talkingTo.toLowerCase())?.id ?? null} leadId={lead.id}
@@ -688,7 +702,6 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                   onEnter={() => pick(0)} onSaved={(p) => { setExtraPeople((l) => [...l.filter((x) => x.id !== p.id), p]); setTalkingId(p.id); setSpoken(null); }} />
                 ) : null} vars={{ empresa: vars.empresa, contato: vars.contato, contatoCompleto: talkingTo || null, cidade: vars.cidade, meunome: vars.meu_nome }} onNote={addNote} onRun={keepRun} onStep={onScriptStep} endExtra={lead.isTest ? undefined : ({ runId }) => <RunTasks runId={runId} area={sales ? "vendas" : "sdr"} />} />
                   : <p className="text-sm text-muted">{roteiroOff ? "O roteiro está desligado para você (o Adm pode ligar em Ligações ou Permissões)." : "Ainda não há roteiros. O Adm pode criar em Scripts."}</p>}
-                <div className="flex flex-wrap items-center gap-2"><ReviewToggle facts={facts} /></div>
                 <LeadKnowledge facts={facts} units={knowledge.units} goalIsSales={!!sales} />
                 </div>
               </div>

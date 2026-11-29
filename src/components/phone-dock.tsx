@@ -14,8 +14,10 @@ import { useToast } from "@/components/toast";
 import { OutcomeChip } from "@/components/touch-timeline";
 import { useVocall } from "@/components/vocall-provider";
 import { dueFromDays, toLocalInput } from "@/config/tasks";
+import { CHANNELS, outcomeLabel } from "@/config/touches";
+import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { chatproUrl, fmtPhone } from "@/lib/format";
-import { lastCallTouch, trackTouch } from "@/lib/touch-bus";
+import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
 import { lookupPhoneAction, type PhoneLead } from "@/modules/vocall/lookup";
 
@@ -30,7 +32,10 @@ function maskDial(d: string): string {
   const cut = d.length === 11 ? 5 : 4;
   return `(${dd}) ${rest.slice(0, cut)}${rest.length > cut ? `-${rest.slice(cut)}` : ""}`;
 }
-type Recent = { digits: string; label: string };
+type Recent = { digits: string; label: string; at?: string; dur?: number; leadId?: number; ficha?: string; outcome?: string };
+const RESULT_OPTS = CHANNELS.call.outcomes;
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+const agoShort = (iso: string) => { const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : ago(iso); };
 type Tab = "dial" | "lead" | "recent";
 
 const asEmbed = (u: string) => u + (u.includes("?") ? "&" : "?") + "embed=1";
@@ -178,7 +183,7 @@ export function PhoneDock() {
   const [side, setSide] = useState<{ url: string; title: string } | null>(null);
   const { panel: open, setPanel: setOpen, call, prefix } = vocall;
 
-  useEffect(() => { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); if (Array.isArray(r)) setRecent(r.filter((x) => x && typeof x.digits === "string").slice(0, 8)); } catch { /* sem armazenamento */ } }, []);
+  useEffect(() => { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); if (Array.isArray(r)) setRecent(r.filter((x) => x && typeof x.digits === "string").slice(0, 20)); } catch { /* sem armazenamento */ } }, []);
   useEffect(() => { if (!open) return; const h = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [open, setOpen]);
   useEffect(() => { if (open && !call && tab === "dial") inputRef.current?.focus(); }, [open, call, tab]);
   const digits = num.replace(/\D/g, "");
@@ -194,11 +199,9 @@ export function PhoneDock() {
   useEffect(() => { if (ended) { setNum(""); setPinned(null); } }, [ended]);
 
   const press = useCallback((k: string) => { if (/\d/.test(k)) { setNum((n) => (n.replace(/\D/g, "").length >= 13 ? n : n.replace(/\D/g, "") + k)); setPinned(null); } }, []);
-  const remember = (d: string, l: string) => {
-    const next = [{ digits: d, label: l }, ...recent.filter((r) => r.digits !== d)].slice(0, 8);
-    setRecent(next);
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ok */ }
-  };
+  const store = (next: Recent[]) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ok */ } return next; };
+  const remember = (d: string, l: string, extra: Partial<Recent> = {}) => setRecent((cur) => store([{ digits: d, label: l, at: new Date().toISOString(), ...extra }, ...cur.filter((r) => r.digits !== d)].slice(0, 20)));
+  const patchRecent = (d: string, patch: Partial<Recent>) => setRecent((cur) => store(cur.map((r, i) => (i === cur.findIndex((x) => x.digits.slice(-8) === d.slice(-8)) ? { ...r, ...patch } : r))));
   const dialTo = async (d: string, personName?: string | null) => {
     if (d.length < 8 || dialing) return;
     setDialing(true);
@@ -208,7 +211,7 @@ export function PhoneDock() {
     void personName;
     try {
       await callNumber(d, lbl, toast, vocall, l ? { id: l.id, eoxUrl: l.eoxUrl, eoxInfo: l.eoxInfo } : undefined, personId);
-      remember(d, lbl);
+      remember(d, lbl, { leadId: l?.id, ficha: l ? [l.company, l.city ? `${l.city}/${l.uf}` : null].filter(Boolean).join(" · ") : undefined });
     } finally { setDialing(false); }
   };
   const retry = async (days: number) => {
@@ -253,6 +256,20 @@ export function PhoneDock() {
   const tradeLine = lead?.tradeName && lead.tradeName.trim().toLowerCase() !== lead.company.trim().toLowerCase() ? lead.tradeName : null;
   const qualified = !!call && qDone === call.since;
   const needQual = ended && !!call?.qualUrl && !qualified;
+  const [res, setRes] = useState<{ since: number; key: string } | null>(null);
+  const chosen = call && res?.since === call.since ? res.key : null;
+  const durationSec = call?.endedAt ? Math.max(0, Math.round((call.endedAt - call.since) / 1000)) : null;
+  const pickRes = async (key: string) => {
+    if (!call) return;
+    setRes({ since: call.since, key });
+    patchRecent(callDigits, { outcome: key, dur: durationSec ?? undefined });
+    if (!lead) return;
+    const open = touchFor(lead.id, "call", callDigits);
+    let id = open?.id ?? null;
+    if (id == null) { const t = await startTouchAction({ leadId: lead.id, channel: "call", target: callDigits, personId: null }).catch(() => ({ ok: false as const })); if (!t.ok || !("id" in t)) { toast("bad", "Não consegui registrar o resultado."); return; } id = t.id; }
+    const r = await resolveTouchAction({ id, outcome: key, personId: null, note: null, durationSec, retryDays: null }).catch(() => ({ ok: false }));
+    if (r.ok) { announceDone({ id, leadId: lead.id, channel: "call", target: callDigits, outcome: key }); settleTouch(id, false); toast("ok", "Resultado registrado."); } else toast("bad", "Não consegui registrar o resultado.");
+  };
   const newCall = async () => {
     if (releasing) return;
     setReleasing(true);
@@ -261,6 +278,21 @@ export function PhoneDock() {
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
   };
+  // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
+  const noQual = ended && !checking && !call?.qualUrl && !call?.qualLooking;
+  const [autoLeft, setAutoLeft] = useState<number | null>(null);
+  const freed = useRef<number | null>(null);
+  useEffect(() => {
+    if (!noQual || !call || freed.current === call.since) { setAutoLeft(null); return; }
+    setAutoLeft(chosen ? 1 : 8);
+    const t = setInterval(() => setAutoLeft((n) => (n == null ? n : n - 1)), 1000);
+    return () => clearInterval(t);
+  }, [noQual, call?.since, chosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (autoLeft != null && autoLeft <= 0 && call && freed.current !== call.since) { freed.current = call.since; setAutoLeft(null); void newCall(); }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  // guarda a duração nos recentes quando a ligação acaba
+  useEffect(() => { if (ended && call && durationSec != null) patchRecent(callDigits, { dur: durationSec, leadId: lead?.id, ficha: lead ? [lead.company, lead.city ? `${lead.city}/${lead.uf}` : null].filter(Boolean).join(" · ") : undefined }); }, [ended, call?.since]); // eslint-disable-line react-hooks/exhaustive-deps
   const tile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-sunk text-xs font-bold transition hover:bg-accent/10 active:scale-95";
   const ghostTile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line text-xs text-muted";
 
@@ -341,6 +373,13 @@ export function PhoneDock() {
                         : call!.qualLooking
                           ? null
                           : <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => void pickRes(o.key)} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+                        </div>
+                      </div>
+                      {autoLeft != null && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
                       <button type="button" disabled={checking || needQual || releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
                         {checking || releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {checking ? "Conferindo a qualificação…" : releasing ? "Liberando o ramal…" : "Nova ligação"}
                       </button>
@@ -399,7 +438,17 @@ export function PhoneDock() {
 
               {!inCall && !calling && shownTab === "recent" && (
                 recent.length === 0 ? <p className="py-8 text-center text-sm text-muted">As ligações que você fizer por aqui aparecem aqui.</p>
-                  : <div className="space-y-1.5">{recent.map((r) => <button key={r.digits} type="button" onClick={() => { setNum(r.digits); setPinned(null); setTab("dial"); }} className="flex w-full items-center justify-between gap-2 rounded-2xl bg-sunk px-3.5 py-3 text-left text-sm transition hover:bg-accent/10"><span className="break-words font-medium">{r.label}</span><span className="figure shrink-0 text-xs text-muted">{fmtPhone(r.digits)}</span></button>)}</div>
+                  : <div className="space-y-1.5">{recent.map((r) => (
+                    <button key={r.digits} type="button" onClick={() => { setNum(r.digits); setPinned(null); setTab("dial"); }} className="block w-full rounded-2xl bg-sunk px-3.5 py-3 text-left text-sm transition hover:bg-accent/10">
+                      <span className="flex items-center justify-between gap-2"><span className="break-words font-medium">{r.label}</span><span className="figure shrink-0 text-xs text-muted">{fmtPhone(r.digits)}</span></span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                        {r.at && <span>{agoShort(r.at)}</span>}
+                        {r.dur != null && <span className="inline-flex items-center gap-0.5"><Clock size={11} aria-hidden /> {mmss(r.dur)}</span>}
+                        {r.outcome && <span className="rounded-full bg-accent/12 px-1.5 py-0.5 font-semibold text-accent">{outcomeLabel("call", r.outcome)}</span>}
+                        {r.ficha && r.ficha !== r.label && <span className="inline-flex items-center gap-0.5"><Building2 size={11} aria-hidden /> {r.ficha}</span>}
+                        {r.leadId && <Link href={`/leads/${r.leadId}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-accent hover:underline">ficha</Link>}
+                      </span>
+                    </button>))}</div>
               )}
             </div>
 

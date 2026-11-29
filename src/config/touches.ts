@@ -10,6 +10,7 @@ export const CHANNELS: Record<TouchChannel, { label: string; verb: string; quest
       { key: "recado", label: "Outra pessoa atendeu", hint: "Deixei recado ou me passaram outro contato", reached: true, tone: "info" },
       { key: "nao_atendeu", label: "Não atendeu", tone: "warn" },
       { key: "caixa_postal", label: "Caixa postal", tone: "warn" },
+      { key: "ura", label: "URA / menu automático", hint: "Atendeu um menu eletrônico", tone: "warn" },
       { key: "ocupado", label: "Ocupado / caiu", tone: "warn" },
       { key: "numero_errado", label: "Número errado", hint: "Marca o número como inválido", wrong: true, tone: "bad" },
     ],

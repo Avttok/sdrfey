@@ -234,3 +234,43 @@ export function LeadKnowledge({ facts, units, goalIsSales = false, startOpen = f
     </section>
   );
 }
+
+
+/** Blocos de perguntas: o usuário abre o bloco da informação que tem e anota. Um bloco aberto por vez. */
+export function EnrichBlocks({ facts, goalIsSales = false }: { facts: FactsApi; goalIsSales?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const blocks = useMemo(() => {
+    const by = new Map<string, FieldDefView[]>();
+    for (const d of facts.defs.filter((x) => x.active)) by.set(d.groupName, [...(by.get(d.groupName) ?? []), d]);
+    return [...by.entries()].map(([name, defs]) => ({ name, defs: defs.sort((a, b) => b.priority - a.priority) }));
+  }, [facts.defs]);
+  const valueOf = (d: FieldDefView) => facts.current.find((f) => f.key === d.key && (d.scope === "lead" ? f.personId === null : f.personId === facts.personId))?.value ?? null;
+  void goalIsSales;
+  return (
+    <section className="space-y-3" aria-label="Informações do lead">
+      <div className="grid gap-2 sm:grid-cols-2">
+        {blocks.map((b) => {
+          const have = b.defs.filter((d) => valueOf(d) != null).length;
+          const on = open === b.name;
+          return (
+            <button key={b.name} type="button" aria-expanded={on} onClick={() => setOpen(on ? null : b.name)} className={`lift rounded-2xl border-2 px-4 py-3 text-left transition ${on ? "border-accent bg-accent/10" : "border-line bg-sunk/60"}`}>
+              <span className="flex items-center justify-between gap-2"><b className="text-sm">{b.name}</b><span className="figure rounded-full bg-panel px-2 py-0.5 text-xs font-semibold text-muted">{have}/{b.defs.length}</span></span>
+              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-sunk"><span className="block h-full rounded-full bg-grad" style={{ width: `${Math.round((have / Math.max(1, b.defs.length)) * 100)}%` }} /></span>
+            </button>
+          );
+        })}
+      </div>
+      {blocks.filter((b) => b.name === open).map((b) => (
+        <div key={b.name} className="space-y-3 rounded-2xl border border-line bg-panel p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted">{b.name}{b.defs.some((d) => d.scope === "person") ? " · do contato com quem fala" : ""}</p>
+          {b.defs.map((d) => (
+            <div key={d.key} className="space-y-1.5">
+              <p className="text-sm font-medium">{d.label}</p>
+              <FieldInput def={d} value={valueOf(d)} compact onChange={(v) => void facts.record(d.key, v, d.scope === "lead" ? null : facts.personId, "replace")} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
