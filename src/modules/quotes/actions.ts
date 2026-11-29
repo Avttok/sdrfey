@@ -4,7 +4,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSettings } from "@/modules/settings/get";
-import { ALERT_RULES, parseMoneyToCents } from "@/config/deals";
+import { parseMoneyToCents } from "@/config/deals";
 import { dealEvents, dealQuoteItems, dealQuotes, deals, leads, paymentTerms, products } from "@/db";
 import { requireUser } from "@/modules/auth/guard";
 import { db } from "@/db";

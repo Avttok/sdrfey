@@ -4,8 +4,8 @@ import { callNumber } from "@/components/call-number";
 import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { outcomeOf } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
-import { announceDone, flushTouches, pendingTouches, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
-import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Mail, MessageCircle, Pause, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
+import { announceDone, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
+import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Mail, MessageCircle, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmDialog, useConfirm } from "@/components/confirm-dialog";
@@ -33,11 +33,11 @@ import { ChatLinkInput, DISCARD_REASONS, DiscardReasons, ReviewPicker, ResultPic
 import { useBusyWhile, useToast } from "@/components/toast";
 import { Modal } from "@/components/modal";
 import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
-import { chatproUrl, cleanRole, fmtCnpj, fmtDate, fmtDateTime, fmtMoney, fmtPhone } from "@/lib/format";
+import { chatproUrl, cleanRole, fmtCnpj, fmtDateTime, fmtPhone } from "@/lib/format";
 import { finishSalesShuffleAction, saveSalesShuffleAction, startSalesShuffleAction } from "@/modules/sales/actions";
 import { isAccountingEmail } from "@/config/accounting";
 import { addChannelAction, discardAction, editChannelAction, setChatLinkAction, heartbeatAction, markCheckAction, markWrongAction, releaseAction, removeChannelAction, resetLeadAction, saveAction, skipAction, startAction, startedAction } from "@/modules/leads/actions";
-import { htmlToText, mailtoLink, renderHtml, renderTemplate } from "@/modules/email/render";
+import { htmlToText, renderHtml, renderTemplate } from "@/modules/email/render";
 import type { LeadView, TagCatalog } from "@/modules/leads/view";
 import type { Goals } from "@/modules/settings/goals";
 
@@ -134,8 +134,6 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [newValue, setNewValue] = useState("");
   const [tplId, setTplId] = useState(templates[0]?.id ?? 0);
   const [emailSel, setEmailSel] = useState<string[]>([]);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
   const router = useRouter();
   /** Lead com situação cadastral diferente de ATIVA: pergunta antes de seguir (uma vez por lead). */
   const [statusAck, setStatusAck] = useState<number | null>(null);
@@ -157,7 +155,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const [talkingId, setTalkingId] = useState<number | null>(null);
   /** Nome digitado em “Conversando agora com”; vazio/nulo = segue a pessoa escolhida nos telefones. */
   const [spoken, setSpoken] = useState<string | null>(null);
-  const [contactSignal, setContactSignal] = useState(0);
+  const [contactSignal] = useState(0);
   const [renamed, setRenamed] = useState<Record<number, string>>({});
   const allPeople = [...lead.people, ...extraPeople.filter((p) => !lead.people.some((x) => x.id === p.id))].map((p) => (renamed[p.id] ? { ...p, name: renamed[p.id] } : p));
   /** Números que já se soube não ter WhatsApp (do cadastro ou marcados agora). */
@@ -276,7 +274,6 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
     toggle(used, key, setUsed);
   };
   /** Canal que cada etapa do shuffler cuida (E-mail, WhatsApp, Ligação); a de Finalizar aceita os três (tags dos meios de contato). */
-  const STEP_CHANNEL: Record<number, "email" | "whatsapp" | "call" | undefined> = { 1: "email", 2: "whatsapp", 3: "call" };
   useTouchScope(lead.id, step === 4 ? ["email", "whatsapp", "call"] : []); // as perguntas "como foi?" só aparecem na última etapa, depois de dar tempo ao retorno
   const goRef = useRef<(n: number) => void>(() => {});
   const go = (n: number) => {
@@ -366,7 +363,6 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   const addNote = (t: string) => setNote((c) => (c.includes(t) ? c : `${c ? `${c.replace(/\s+$/, "")}\n` : ""}• ${t}`));
   /** Destinatários marcados (sem marcação, o primeiro e-mail válido). Vários vão no mesmo e-mail. */
   const emailTargets = (() => { const sel = emailSel.filter((v) => goodEmails.some((e) => e.value === v)); return sel.length ? sel : goodEmails[0] ? [goodEmails[0].value] : []; })();
-  const mail = tpl && emailTargets.length ? mailtoLink(emailTargets.join(","), renderTemplate(tpl.subject, vars), renderTemplate(tpl.body, vars)) : null;
 
   /** Copia o corpo formatado e abre o e-mail já com destinatário e assunto; só falta colar (Ctrl+V). */
   const copyAndOpen = async () => {
@@ -428,7 +424,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   };
   const resetNow = () => run(async () => {
     const r = await resetLeadAction(lead.id);
-    if (r.ok) { setUsed(new Set()); setTemperature(null); setQualification(null); setSituations(new Set()); setNote(""); setVisit(""); setVisitDate(""); setVisitLink(""); setVisitPublic(false); setDest("none"); setSellerId(null); setConfirmReset(false); setStep(0); router.refresh(); }
+    if (r.ok) { setUsed(new Set()); setTemperature(null); setQualification(null); setSituations(new Set()); setNote(""); setVisit(""); setVisitDate(""); setVisitLink(""); setVisitPublic(false); setDest("none"); setSellerId(null); setStep(0); router.refresh(); }
     return r;
   });
   const discardNow = () => run(() => leave(async () => { const r = await discardThis(); if (r.ok) await nextLead(); return r; }));
@@ -766,9 +762,6 @@ function SentTag({ children }: { children: React.ReactNode }) {
   return <span className="pointer-events-none absolute -top-2.5 left-4 z-10 inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-0.5 text-[11px] font-bold text-white shadow-md ring-2 ring-panel"><Check size={11} aria-hidden /> {children}</span>;
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><p className="mb-1.5 text-sm font-medium">{title}</p><div className="flex flex-wrap gap-2">{children}</div></div>;
-}
 function Info({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return <div className={wide ? "sm:col-span-2" : ""}><p className="text-xs text-muted">{label}</p><div className="mt-0.5">{children}</div></div>;
 }

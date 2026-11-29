@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandLink } from "@/components/brand-icons";
-import { Check, ChevronDown, ChevronUp, ExternalLink, FileText, FileUp, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, FileText, FileUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DateInput } from "@/components/date-input";

@@ -3,7 +3,6 @@
 import { Anchor, Building2, Calendar, Car, Check, ChevronDown, Clock, Cog, Factory, Filter, Hammer, Map as MapIcon, MapPin, MessageCircle, Pencil, Phone, Play, Plus, Power, RotateCcw, Rocket, Search, Share2, Shuffle, Smartphone, Sparkles, Store, Target, Trash2, Truck, UserRound, Wand2, Wrench, X, AtSign, Flame, Radar, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FlashTag } from "@/components/attend-final";
-import { HScroll } from "@/components/h-scroll";
 import { describeFilters, EMPTY_FILTERS, LIST_COLORS, LIST_ICON_KEYS, LIST_MAX_LEADS, LIST_MAX_PER_USER, SEGMENT_WORDS, UFS, type ListFilters } from "@/config/lists";
 import { MetricRing } from "@/components/dash-ui";
 import { listIcon } from "@/components/list-visual";

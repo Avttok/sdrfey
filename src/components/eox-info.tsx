@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, ShoppingCart, UserRound } from "lucide-react";
+import { ShoppingCart, UserRound } from "lucide-react";
 
 const money = (v?: string) => { const n = v ? Number(v.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")) : NaN; return Number.isFinite(n) && n > 0 ? n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : null; };
 const date = (v?: string) => { if (!v || /^0000|^00-00/.test(v)) return null; const t = v.slice(0, 10); return /^\d{4}-/.test(t) ? t.split("-").reverse().join("/") : /^\d{2}-\d{2}-\d{4}$/.test(t) ? t.replaceAll("-", "/") : null; };

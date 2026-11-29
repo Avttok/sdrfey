@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, FolderPlus, RotateCcw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react";
 import { useRun } from "@/components/use-run";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
-import { GROUP_ICONS, NAV } from "@/config/nav";
+import { NAV } from "@/config/nav";
 import { NAV_ICONS, type NavCustom } from "@/config/nav-icons";
 import { saveNavTreeAction } from "@/modules/admin/user-prefs";
 import { defaultTree, type NavTree, type TreeFolder } from "@/config/nav-tree";

@@ -1,5 +1,5 @@
 import { and, count, inArray, isNull, sql } from "drizzle-orm";
-import { callScripts, dealEvents, dealQuotes, db, leadPeople, visits } from "@/db";
+import { dealEvents, dealQuotes, db, leadPeople, visits } from "@/db";
 import type { DealRow } from "./queries";
 
 /** O que cada negociação já tem de registro: contatos do vendedor, cotações, roteiros das ligações, pessoas e visitas. */

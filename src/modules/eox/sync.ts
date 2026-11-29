@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, leads, settings, type Db } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { invalidateSettings, settingValue } from "@/modules/settings/get";

@@ -2,7 +2,7 @@
 
 import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db, leads, settings } from "@/db";
+import { db, settings } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";

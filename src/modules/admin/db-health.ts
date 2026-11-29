@@ -2,7 +2,6 @@
 
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { hasRole } from "@/config/roles";
 import { requireUser } from "@/modules/auth/guard";
 import { logAudit } from "@/modules/audit/log";
 

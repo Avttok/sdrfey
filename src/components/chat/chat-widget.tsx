@@ -3,7 +3,6 @@
 import { BannerRain } from "@/components/banner-rain";
 import { bannerStyle } from "@/config/banners";
 import { lsGet, lsSet } from "@/lib/use-cached";
-import { HScroll } from "@/components/h-scroll";
 import { EggBadge } from "@/components/egg-badge";
 import { AvatarGlyph } from "@/components/avatar-glyph";
 import { CountUp } from "@/components/goal-tiles";
@@ -23,7 +22,7 @@ import { adminChatPurgeAction, chatPeopleAction, chatProfileAction, type ChatPer
 import type { ShareInfo, ShareItem, ShareKind } from "@/modules/chat/share";
 
 import { useConfirm } from "@/components/confirm-dialog";
-import { ROLE_META, type Role } from "@/config/roles";
+import { type Role } from "@/config/roles";
 const ROLE_RANK: Record<Role, number> = { user: 1, seller: 1, manager: 2, admin: 3 };
 const ROLE_DOT: Record<Role, string> = { user: "#3b82f6", seller: "#22c55e", manager: "#eab308", admin: "#ef4444" };
 type Channel = { key: string; label: string; hint: string };

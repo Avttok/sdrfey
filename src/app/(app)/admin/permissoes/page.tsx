@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { KeyRound } from "lucide-react";
 import { TeamWorkspace } from "@/components/admin/team-workspace";
 import type { UserRow } from "@/components/admin/user-card";
@@ -7,7 +7,7 @@ import { orderNav, visibleNav } from "@/config/nav";
 import { PERMISSIONS, type PermissionMap, type RoleOverrides } from "@/config/permissions";
 import { resolveAccent } from "@/config/theme";
 import { db, presence, settings, users } from "@/db";
-import { fmtDateTime, plural } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { requireAdmin } from "@/modules/auth/guard";
 import { resolvePermissions } from "@/modules/permissions/resolve";
 

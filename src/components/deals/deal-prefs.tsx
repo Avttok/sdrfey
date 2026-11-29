@@ -2,7 +2,7 @@
 
 import { Floating } from "@/components/floating";
 import { Check, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * Preferências de tela das negociações. Ficam guardadas no aparelho da pessoa (cada um deixa do seu jeito).

@@ -2,7 +2,7 @@ import { asc } from "drizzle-orm";
 import { Tags } from "lucide-react";
 import { PageHead } from "@/components/page-head";
 import { TagsAdmin } from "@/components/admin/tags-admin";
-import { count, eq } from "drizzle-orm";
+import { count } from "drizzle-orm";
 import { db, leadTags, tagGroups, tags } from "@/db";
 
 export const dynamic = "force-dynamic";

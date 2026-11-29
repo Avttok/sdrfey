@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
-import { chatMentions, chatMessages, chatReactions, chatReads, chatStyles, db, users } from "@/db";
+import { chatMessages, chatReactions, chatReads, chatStyles, db, users } from "@/db";
 import { publicRoles, type Role } from "@/config/roles";
 import { bubbleHex } from "@/config/theme";
 import type { CurrentUser } from "@/modules/auth/guard";

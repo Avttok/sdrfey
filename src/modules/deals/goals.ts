@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { settingValue } from "@/modules/settings/get";
-import { eq } from "drizzle-orm";
 import { resolveSellerGoals, SALE_BONUS_REAIS, type SellerActuals, type SellerGoalSettings } from "@/config/seller-goals";
 
 const SP = "America/Sao_Paulo";

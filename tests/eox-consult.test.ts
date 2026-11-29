@@ -84,8 +84,8 @@ describe("Consulta EOX de um lead (banco real, EOX de mentira)", () => {
     const r = await m.c.eoxConsultLead(l.id, null, "manual");
     expect(r).toMatchObject({ ok: false, permanent: true });
     const [after] = await m.db.db.select().from(m.db.leads).where(eq(m.db.leads.id, l.id));
-    expect(after.eoxCheckedAt).toBeNull();
-    expect(after.eoxTriedAt!.getTime()).toBeGreaterThan(Date.now());
+    expect(after.eoxCheckedAt).not.toBeNull(); // pesquisado: não volta à fila (só repesquisa sob pedido)
+    expect(after.eoxTriedAt).toBeNull();
   });
   it("estatísticas e painel: todas as filas montam o SQL e contam", async () => {
     const b = await import("@/modules/eox/consult-batch");

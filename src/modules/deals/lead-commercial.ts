@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, dealEvents, dealQuotes, deals, users, visits, type DealStage } from "@/db";
 
 export type CommDeal = { id: number; stage: DealStage; sellerName: string | null; mainCents: number | null; orderNumber: string | null; closedOn: string | null; createdAt: string; weightKg: number | null };

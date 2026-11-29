@@ -12,7 +12,7 @@ import { db, emailTemplates, leadTags, leads, settings, tags, users } from "@/db
 import { logAudit } from "@/modules/audit/log";
 import { requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
-import { SETTING_DEFAULTS, getSettings, type SettingKey } from "@/modules/settings/get";
+import { getSettings } from "@/modules/settings/get";
 
 const fail = (message: string): ActionResult => ({ ok: false, message });
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");

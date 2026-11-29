@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db, users } from "@/db";
 import { getCurrentUser } from "@/modules/auth/guard";

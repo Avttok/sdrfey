@@ -1,6 +1,6 @@
 "use client";
 
-import { TriangleAlert, ArrowLeft, Ban, Building2, CalendarClock, Clock, Copy, Delete, Eraser, ExternalLink, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, ScrollText, UserRound, X } from "lucide-react";
+import { TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, ScrollText, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";

@@ -1,5 +1,5 @@
 import type { ScriptNode, ScriptOption } from "@/config/scripts";
-import { FEY, FIRST, NEXT, ONLINE, PAR, PARES, T, cat, fala, o, type Alvo, type Say, type Tipo, type Tri } from "./seed-core";
+import { FEY, FIRST, NEXT, ONLINE, PAR, PARES, T, cat, fala, o, type Alvo, type Say, type Tipo } from "./seed-core";
 
 /**
  * Entrada da ligação, pensada para quem atendeu poder ser QUALQUER pessoa (dono, comprador, balcão, financeiro, recepção…).

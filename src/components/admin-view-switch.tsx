@@ -1,7 +1,7 @@
 "use client";
 
 import { useBusyWhile } from "@/components/toast";
-import { Eye, ShieldCheck, UserRound } from "lucide-react";
+import { ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setAdminViewAction } from "@/modules/auth/view-mode";

@@ -17,7 +17,7 @@ import { leftPortfolio } from "./portfolio";
 import { setLeadTags } from "@/modules/tags/apply";
 import type { QuoteItem } from "@/modules/quotes/parse";
 import { db } from "@/db";
-import { ALERT_RULES, parseMoneyToCents, STAGE_META } from "@/config/deals";
+import { parseMoneyToCents, STAGE_META } from "@/config/deals";
 import { logAudit, type AuditEntry } from "@/modules/audit/log";
 import { requirePerm, type CurrentUser } from "@/modules/auth/guard";
 import { loadDeal } from "./access";

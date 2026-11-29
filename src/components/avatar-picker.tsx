@@ -4,7 +4,7 @@ import { Check, Lock } from "lucide-react";
 import { useState } from "react";
 import { AvatarGlyph } from "@/components/avatar-glyph";
 import { useRun } from "@/components/use-run";
-import { RarityTag, unlockHint } from "@/components/rarity-tag";
+import { unlockHint } from "@/components/rarity-tag";
 import { RARITIES, rarityOf } from "@/config/achievements";
 import { AVATARS, avatarOpen } from "@/config/avatars";
 import { setAvatarAction } from "@/modules/users/actions";

@@ -5,8 +5,8 @@ import { RoteiroLink } from "@/components/roteiro-link";
 
 import { ClientIds } from "@/components/client-ids";
 import { EoxInfoCard } from "@/components/eox-info";
-import { StatLine, TouchTimeline } from "@/components/touch-timeline";
-import { ArrowLeft, Ban, Building2, CalendarCheck, Copy, ExternalLink, Handshake, Link2, MapPin, Pencil, Phone, Plus, Tag, Trash2, RotateCcw, UnlockKeyhole, Users } from "lucide-react";
+import { TouchTimeline } from "@/components/touch-timeline";
+import { ArrowLeft, Building2, CalendarCheck, Handshake, Link2, MapPin, Pencil, Phone, Plus, Tag, Trash2, RotateCcw, UnlockKeyhole, Users } from "lucide-react";
 import Link from "next/link";
 import { SectionCard } from "@/components/section-card";
 import { FlashTag, TagDeck } from "@/components/attend-final";
@@ -19,12 +19,11 @@ import { TagChip } from "@/components/tag-chip";
 import { useToast } from "@/components/toast";
 import { useRun } from "@/components/use-run";
 import { glass, Mark } from "@/components/theme-kit";
-import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
+import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
 import { VisitRow } from "@/components/visit-row";
 import { DateInput } from "@/components/date-input";
-import { fmtCnpj, fmtDate, fmtDateTime, fmtPhone } from "@/lib/format";
-import { addChannelAction, markWrongAction, removeChannelAction } from "@/modules/leads/actions";
-import { addPersonAction, addVisitAction, deleteVisitAction, forceReleaseAction, removePersonAction, setPersonStatusAction, resetLeadFromPageAction, updateLeadAction } from "@/modules/leads/edit";
+import { fmtCnpj, fmtDate } from "@/lib/format";
+import { addVisitAction, deleteVisitAction, forceReleaseAction, resetLeadFromPageAction, updateLeadAction } from "@/modules/leads/edit";
 import type { LeadView, TagCatalog } from "@/modules/leads/view";
 
 export function LeadEditor({ tagCounts, touchCounts, adminDelete, kpis, records, afterLeft, afterRight, lead, catalog, owners, canEdit, canRelease, lockedBy, showMap, meId, sellerView, dealId, inDeal, dealSeller, canSales, inactive, canAttend = true }: { /** Vendedor: pode puxar este lead para o Shuffler Vendas. */ canSales?: boolean; /** Lead inativo (cliente): só vendedor trabalha. */ inactive?: boolean; canAttend?: boolean; /** Vezes que cada tag ("grupo:chave") foi aplicada em atendimentos. */ tagCounts?: Record<string, number>; /** Total de contatos por meio já feitos com o lead (todas as pessoas). */ touchCounts?: Partial<Record<"ligacao" | "whatsapp" | "email", number>>; adminDelete?: React.ReactNode; kpis?: React.ReactNode; records?: React.ReactNode; afterLeft?: React.ReactNode; afterRight?: React.ReactNode; dealSeller?: { name: string; hex: string } | null; inDeal?: boolean; sellerView?: boolean; dealId?: number | null; showMap: boolean; meId: number; lead: LeadView; catalog: TagCatalog; owners: { id: number; name: string }[]; canEdit: boolean; canRelease: boolean; lockedBy: { name: string; hex: string } | null }) {

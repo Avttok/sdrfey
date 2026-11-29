@@ -4,7 +4,6 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, shopPurchases, users } from "@/db";
 import { SHOP_BY_KEY } from "@/config/shop";
-import { NAV } from "@/config/nav";
 import { isFontKey } from "@/config/fonts";
 import { isChoosableAccent } from "@/config/theme";
 import { AVATAR_BY_KEY, avatarOpen } from "@/config/avatars";

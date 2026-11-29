@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, scripts } from "@/db";
 import { extractModule, moduleOf, entryOf } from "@/config/script-modules";
 import { galeria } from "./seed-galeria";

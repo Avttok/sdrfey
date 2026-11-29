@@ -3,7 +3,6 @@
 import { ChevronLeft, Clock3, Gauge, ListChecks, Pause, Play, TriangleAlert, Loader2, Plug } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { EOX_GROUPS, EOX_LISTS } from "@/config/eox-lists";
-import { DAEMON_OFFLINE_MIN } from "@/config/enrich-daemon";
 import type { EoxDock } from "@/modules/eox/consult-daemon";
 import { MetricRing } from "./dash-ui";
 import { iconTile } from "./enrich-visual";

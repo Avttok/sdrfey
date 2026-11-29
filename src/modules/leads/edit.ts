@@ -11,7 +11,7 @@ import { db, leadChannels, leadPeople, leads, visits } from "@/db";
 import { diffToAudit, logAudit } from "@/modules/audit/log";
 import { requirePerm, requireUser } from "@/modules/auth/guard";
 import { leadEditor } from "./access";
-import { setLeadTags, type TagChange } from "@/modules/tags/apply";
+import { type TagChange } from "@/modules/tags/apply";
 import type { ActionResult } from "./actions";
 
 const fail = (message: string): ActionResult => ({ ok: false, message });

@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, leadChannels, leadFacts, leadPeople, leads } from "@/db";
 import { logAudit } from "@/modules/audit/log";
-import { requireAdmin, requireUser } from "@/modules/auth/guard";
+import { requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
 import { decodeCsv, parseCsv } from "@/modules/import/csv";
 import { pickKeeper, type DupPerson, type DupSet, findSets } from "@/config/contact-merge";

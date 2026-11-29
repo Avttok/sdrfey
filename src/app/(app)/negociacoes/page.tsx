@@ -4,7 +4,7 @@ import { NewDeal } from "@/components/deals/new-deal";
 import { DealBoard } from "@/components/deals/deal-board";
 import { PageHead } from "@/components/page-head";
 import Link from "next/link";
-import { btnGhost, panelCls } from "@/components/ui";
+import { btnGhost } from "@/components/ui";
 import { BOARD_COLUMNS, fmtBRL, STAGE_META } from "@/config/deals";
 import { asc, eq } from "drizzle-orm";
 import { db, paymentTerms } from "@/db";

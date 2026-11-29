@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandLink, SalesforceIcon } from "@/components/brand-icons";
-import { CalendarDays, Check, CheckCircle2, Clock, ExternalLink, MapPin, Pencil, Trash2, UserRound, X } from "lucide-react";
+import { CalendarDays, Check, CheckCircle2, Clock, MapPin, Pencil, Trash2, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { DateInput } from "@/components/date-input";
 import { PersonBubble } from "@/components/person-bubble";

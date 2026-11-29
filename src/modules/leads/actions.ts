@@ -1,6 +1,5 @@
 "use server";
 
-import { plural } from "@/lib/format";
 import { and, eq, sql } from "drizzle-orm";
 import { getSettings } from "@/modules/settings/get";
 import { revalidatePath } from "next/cache";

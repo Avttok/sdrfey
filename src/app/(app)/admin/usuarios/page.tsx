@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { Users } from "lucide-react";
 import { TeamWorkspace } from "@/components/admin/team-workspace";
 import type { UserRow } from "@/components/admin/user-card";

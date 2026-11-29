@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { Pagination } from "@/components/pagination";
-import Link from "next/link";
 import { and, asc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { Map, MapPin, UserCheck, Users } from "lucide-react";
 import { Suspense } from "react";
 import { PageHead } from "@/components/page-head";
 import { RepFilters } from "@/components/rep-filters";
 import { NewRepButton, RepsAdmin } from "@/components/reps-admin";
-import { btnGhost, panelCls } from "@/components/ui";
+import { panelCls } from "@/components/ui";
 import { db, reps, visits } from "@/db";
 import { requirePerm } from "@/modules/auth/guard";
 

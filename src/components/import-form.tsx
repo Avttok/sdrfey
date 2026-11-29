@@ -4,7 +4,7 @@ import { AlertTriangle, Check, CircleHelp, FileSpreadsheet, Layers, ListChecks, 
 import { useState, useTransition } from "react";
 import { Spinner } from "@/components/spinner";
 import { useBusyWhile, useToast } from "@/components/toast";
-import { btnGhost, btnPrimary, panelCls } from "@/components/ui";
+import { btnPrimary, panelCls } from "@/components/ui";
 import { LEAD_GUIDE, REP_GUIDE } from "@/config/import-guide";
 import { ImportFilePicker } from "@/components/import-file-picker";
 import { ImportEditor } from "@/components/import-editor";

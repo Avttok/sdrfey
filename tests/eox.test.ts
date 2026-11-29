@@ -86,7 +86,8 @@ describe.skipIf(!HAS_DB)("preencher o link da EOX nos leads (banco real)", () =>
     const [a] = await m.db.db.select().from(m.db.leads).where(like(m.db.leads.company, "ZZEOX A"));
     expect(a.eoxId).toBe("1111111");
     expect(m.sync.isRecordId("117805")).toBe(false);
-    expect(m.sync.eoxProfileUrl("https://x", "117805")).toBeNull();
+    expect(m.sync.eoxProfileUrl("https://x", "117805", "117805")).toBeNull(); // igual ao ID EOX (ERP): não vira link
+    expect(m.sync.eoxProfileUrl("https://x", "117805")).toContain("record=117805"); // cadastro antigo curto, sem ID EOX igual, abre
     expect(m.sync.eoxProfileUrl("https://x", "1293925")).toContain("record=1293925");
   });
 });

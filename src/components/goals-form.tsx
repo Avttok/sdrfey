@@ -1,6 +1,5 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
 import { KIND_ICON } from "@/components/goal-icons";
 import { useState } from "react";
 import { useRun } from "@/components/use-run";

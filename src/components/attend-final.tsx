@@ -1,8 +1,8 @@
 "use client";
 
 import { HScroll } from "@/components/h-scroll";
-import { Ban, CalendarCheck, Check, ChevronDown, CircleSlash, Globe, Link2, MapPin, Pause, Trash2, Undo2, UserCheck, Users, Workflow } from "lucide-react";
-import { useContext, useEffect, useState } from "react";
+import { Ban, CalendarCheck, Check, CircleSlash, Globe, Link2, MapPin, Pause, Trash2, Undo2, UserCheck, Users, Workflow } from "lucide-react";
+import { useContext, useState } from "react";
 import { AvatarGlyph } from "@/components/avatar-glyph";
 import { TagIcons } from "@/components/tag-chip";
 import { TAG_ICONS } from "@/config/tag-icons";

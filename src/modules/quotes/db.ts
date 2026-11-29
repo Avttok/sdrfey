@@ -1,5 +1,5 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { dealQuotes, deals, db, paymentTerms, products, type Db } from "@/db";
+import { dealQuotes, deals, paymentTerms, products, type Db } from "@/db";
 import { settingValue } from "@/modules/settings/get";
 import type { DbOrTx } from "@/modules/audit/log";
 import type { QuoteItem } from "./parse";

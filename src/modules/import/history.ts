@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, importBatches, importUndo, leadChannels, leadPeople, leadTags } from "@/db";
 import { logAudit } from "@/modules/audit/log";

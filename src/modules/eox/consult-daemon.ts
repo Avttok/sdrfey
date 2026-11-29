@@ -3,7 +3,6 @@ import { db, presence, settings, users } from "@/db";
 import { EOX_DAEMON_KEY, normEoxList, EOX_LIST_BY_KEY, type EoxDaemonState } from "@/config/eox-lists";
 import { DAEMON_OFFLINE_MIN } from "@/config/enrich-daemon";
 import { logAudit } from "@/modules/audit/log";
-import { notify } from "@/modules/notifications/notify";
 import { eoxBatch, eoxStats, type EoxStats } from "./consult-batch";
 
 type Stored = { on: boolean; by: number | null; scope: string; since: string | null; stoppedWhy?: string | null };

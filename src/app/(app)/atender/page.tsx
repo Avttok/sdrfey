@@ -9,7 +9,7 @@ import { AttendFlow } from "@/components/attend-flow";
 import { GoalTiles } from "@/components/goal-tiles";
 import { ListCards } from "@/components/list-hint";
 import { ShuffleHero } from "@/components/shuffle-hero";
-import { attendanceSessions, db, leads, users, visits } from "@/db";
+import { attendanceSessions, db, leads, users } from "@/db";
 import { requirePerm } from "@/modules/auth/guard";
 import { startAction } from "@/modules/leads/actions";
 import { peekNextSeller } from "@/modules/deals/handoff";

@@ -1,10 +1,9 @@
 "use client";
 
 import { LeadLinks } from "@/components/lead-links";
-import { Building2, Check, ExternalLink, Mail, MessageCircle, Pause, SkipForward, ThumbsDown, PhoneOff } from "lucide-react";
+import { Building2, Check, ExternalLink, Pause, SkipForward, ThumbsDown, PhoneOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { EoxIcon, SalesforceIcon } from "@/components/brand-icons";
 import { ClientHistoryView } from "@/components/deals/client-history";
 import { SectionCard } from "@/components/section-card";
 import { useRun } from "@/components/use-run";
