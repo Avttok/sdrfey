@@ -12,7 +12,7 @@ import { DealPrefsMenu, useDealPrefs, type Prefs } from "./deal-prefs";
 import { btnPrimary, inputCls, panelCls } from "@/components/ui";
 import { BOARD_COLUMNS, fmtBRL, STAGE_META } from "@/config/deals";
 import { chatproUrl, fmtDate, fmtPhone } from "@/lib/format";
-import { claimDealAction } from "@/modules/deals/actions";
+import { claimDealAction, setStageAction } from "@/modules/deals/actions";
 import type { DealWithExtra } from "@/modules/deals/extras";
 import { AlertChip, StageChip } from "./deal-ui";
 import { DealSheet } from "./deal-sheet";
@@ -34,7 +34,7 @@ const tintBg = (hex: string, a = 16, b = 4) => ({ backgroundColor: "color-mix(in
 const iconTile = (hex: string) => `linear-gradient(135deg, ${hex}, color-mix(in srgb, ${hex} 62%, #000))`;
 const MARK_SHOW = ["site", "redes", "celular", "email", "ativo", "mei", "eox", "cliente"];
 
-function Card({ d, meId, canClaim, i = 0, prefs }: { d: DealWithExtra; meId: number; canClaim: boolean; i?: number; prefs: Prefs }) {
+function Card({ d, meId, canClaim, i = 0, prefs, onDrag }: { d: DealWithExtra; meId: number; canClaim: boolean; i?: number; prefs: Prefs; /** Quadro: arrastar para outra etapa (só negociações abertas que já têm vendedor) */ onDrag?: (id: number | null) => void }) {
   const { run, pending } = useRun();
   const hex = d.color ?? STAGE_META[d.stage].color;
   const touch = lastTouch(d);
@@ -46,10 +46,10 @@ function Card({ d, meId, canClaim, i = 0, prefs }: { d: DealWithExtra; meId: num
   const marks = d.markers.filter((k) => MARK_SHOW.includes(k));
   const showCounts = c.counts && (d.x.contacts + d.x.quotes + d.x.scriptRuns + d.x.visits > 0 || (d.cycles ?? 1) > 1);
   return (
-    <li style={{ "--i": Math.min(i, 12), ...tintBg(hex), borderWidth: "1.5px", ...(danger ? { borderColor: "color-mix(in srgb, var(--danger) 55%, var(--line))" } : {}), WebkitBackdropFilter: "blur(16px) saturate(1.4)", backdropFilter: "blur(16px) saturate(1.4)" } as React.CSSProperties}
+    <li draggable={!!onDrag && open && !!d.sellerId} onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(d.id)); e.dataTransfer.effectAllowed = "move"; onDrag?.(d.id); }} onDragEnd={() => onDrag?.(null)} style={{ "--i": Math.min(i, 12), ...tintBg(hex), borderWidth: "1.5px", ...(danger ? { borderColor: "color-mix(in srgb, var(--danger) 55%, var(--line))" } : {}), WebkitBackdropFilter: "blur(16px) saturate(1.4)", backdropFilter: "blur(16px) saturate(1.4)" } as React.CSSProperties}
       className="card-in group relative flex flex-col overflow-hidden rounded-2xl border shadow-[0_10px_30px_-18px_rgb(0_0_0/0.35)] transition hover:-translate-y-0.5 hover:shadow-xl">
       <Building2 aria-hidden size={tight ? 64 : 92} strokeWidth={1.3} className="pointer-events-none absolute -bottom-3 -right-2 -rotate-12 opacity-[.1] transition duration-300 group-hover:scale-110 group-hover:-rotate-6" style={{ color: hex }} />
-      <Link href={`/negociacoes/${d.id}`} className={`relative flex flex-1 flex-col outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-accent/50 ${tight ? "gap-1.5 p-3" : "gap-2.5 p-4"}`}>
+      <Link href={`/negociacoes/${d.id}`} draggable={false} className={`relative flex flex-1 flex-col outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-accent/50 ${tight ? "gap-1.5 p-3" : "gap-2.5 p-4"}`}>
         <div className="flex items-start gap-2.5">
           <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl text-white shadow-md ${tight ? "size-8" : "size-10"}`} style={{ background: iconTile(hex) }}><Building2 size={tight ? 16 : 19} /></span>
           <p className={`min-w-0 flex-1 font-bold leading-snug ${tight ? "line-clamp-1 text-[13px]" : "line-clamp-2 min-h-9 text-[14px]"}`} title={d.company}>{d.company}</p>
@@ -109,6 +109,11 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
   const set = (p: Partial<DF>) => setF((x) => ({ ...x, ...p }));
   const [prefs] = useDealPrefs();
   const [view, setView] = useState<View>("quadro");
+  const { run } = useRun();
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const dragging = dragId == null ? null : deals.find((x) => x.id === dragId) ?? null;
+  const dropTo = (key: string) => { setOverKey(null); const d = dragging; setDragId(null); if (!d) return; const target = key as "novo" | "contato" | "cotacao"; if (d.stage === target) return; run(() => setStageAction(d.id, target)); };
   useEffect(() => { try { const v = localStorage.getItem("neg-view"); if (v === "blocos" || v === "planilha") setView(v); } catch { /* sem armazenamento: fica no quadro */ } }, []);
   const pick = (v: View) => { setView(v); try { localStorage.setItem("neg-view", v); } catch { /* ignora */ } };
 
@@ -158,21 +163,22 @@ export function DealBoard({ deals, meId, canClaim, team, opts }: { deals: DealWi
       : view === "blocos" || f.scope === "fechadas" || f.scope === "avisos" || f.scope === "grupo" || f.stages.length ? (
         all.length ? <ul className={GRID}>{all.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} />)}</ul> : <Empty text={n ? "Nenhuma negociação com esses filtros." : "Nenhuma negociação aqui."} clear={n ? () => setF(NO_FILTER) : undefined} />
       ) : all.length === 0 ? <Empty text={n ? "Nenhuma negociação com esses filtros." : "Nenhuma negociação aberta."} clear={n ? () => setF(NO_FILTER) : undefined} /> : (
+        <div className="space-y-2"><p className="px-1 text-xs text-muted">Arraste um cartão para mudar de etapa. Para faturar ou marcar como perdida, abra a negociação.</p>
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(14.5rem,1fr))]">
           {BOARD_COLUMNS.filter(({ key }) => prefs.cols[key]).map(({ key, stages }) => {
             const col = key === "ganho" ? billedShown : shown.filter((d) => stages.includes(d.stage));
             return (
-              <section key={key} className="min-w-0 space-y-3 rounded-3xl border-[1.5px] p-2.5" style={{ ...tintBg(STAGE_META[key].color, 9, 2), WebkitBackdropFilter: "blur(14px)", backdropFilter: "blur(14px)" }}>
+              <section key={key} onDragOver={(e) => { if (dragging && key !== "ganho") { e.preventDefault(); setOverKey(key); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOverKey(null); }} onDrop={(e) => { if (dragging && key !== "ganho") { e.preventDefault(); dropTo(key); } }} className={`min-w-0 space-y-3 rounded-3xl border-[1.5px] p-2.5 transition ${overKey === key ? "ring-2 ring-accent ring-offset-2 ring-offset-transparent" : ""}`} style={{ ...tintBg(STAGE_META[key].color, 9, 2), WebkitBackdropFilter: "blur(14px)", backdropFilter: "blur(14px)" }}>
                 <header className="relative flex items-center justify-between gap-2 overflow-hidden rounded-2xl px-2.5 py-2" style={{ background: iconTile(STAGE_META[key].color) }}>
                   <span className="whitespace-nowrap text-sm font-extrabold text-white">{STAGE_META[key].label}</span>
                   <span className="figure whitespace-nowrap rounded-full bg-black/25 px-2 text-sm font-bold text-white">{col.length}</span>
                 </header>
                 {col.some((x) => x.mainCents) && <p className="figure -mt-1 px-1.5 text-xs font-semibold text-muted">{fmtBRL(col.reduce((a, x) => a + (x.mainCents ?? 0), 0))}</p>}
-                <ul className="space-y-2.5">{col.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} />)}{col.length === 0 && <li className="rounded-xl border border-dashed border-line p-5 text-center text-xs text-muted">Vazio</li>}</ul>
+                <ul className="space-y-2.5">{col.map((d, i) => <Card key={d.id} d={d} i={i} meId={meId} canClaim={canClaim} prefs={prefs} onDrag={setDragId} />)}{col.length === 0 && <li className="rounded-xl border border-dashed border-line p-5 text-center text-xs text-muted">Vazio</li>}</ul>
               </section>
             );
           })}
-        </div>
+        </div></div>
       )}
     </div>
   );

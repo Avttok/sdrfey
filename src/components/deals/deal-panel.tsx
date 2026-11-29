@@ -7,7 +7,7 @@ import { MARKER_BY_KEY } from "@/config/markers";
 import { PrefDetail, useDealPrefs } from "./deal-prefs";
 import { chatproUrl } from "@/lib/format";
 import { RoteiroLink } from "@/components/roteiro-link";
-import { Building2, Plus, Package, Trash2, Tags, CalendarClock, Check, FileText, Link2, Mail, MessageCircle, NotebookPen, Phone, PhoneCall, RotateCcw, Trophy, Undo2, UserPlus, XCircle } from "lucide-react";
+import { SlidersHorizontal, Building2, Plus, Package, Trash2, Tags, CalendarClock, Check, FileText, Link2, Mail, MessageCircle, NotebookPen, Phone, PhoneCall, RotateCcw, Trophy, Undo2, UserPlus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -47,6 +47,7 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
   const { run, pending } = useRun();
   const closed = deal.stage === "ganho" || deal.stage === "perdido";
   const mine = deal.sellerId === meId || team;
+  const showReturn = mine && !closed && !!deal.sdrId && (team || ((deal.stage === "novo" || deal.stage === "contato") && quotes.length === 0));
   const [kinds, setKinds] = useState<Kind[]>(["ligacao"]);
   const [pick, setPick] = useState<number | null>(quotes.find((q) => !q.outcome)?.id ?? null);
   const [lostOpen, setLostOpen] = useState(false);
@@ -91,7 +92,7 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
               <h1 className="display break-words text-xl leading-tight sm:text-2xl">{deal.company}</h1>
               <p className="text-sm text-muted">{[deal.city && `${deal.city}/${deal.uf}`, deal.contactName].filter(Boolean).join(" · ") || "Sem dados de contato"}</p>
             </div>
-            <StageChip stage={deal.stage} />
+            <div className="flex shrink-0 flex-col items-end gap-1.5"><StageChip stage={deal.stage} />{deal.mainCents ? <b className="figure text-lg leading-none sm:text-xl" title="Valor da negociação">{fmtBRL(deal.mainCents)}</b> : null}</div>
           </div>
           {(marks.length > 0 || net.length > 0 || waDigits.length >= 10) && (
             <div className="relative flex flex-wrap items-center gap-1.5">
@@ -257,24 +258,22 @@ export function DealPanel({ deal, events, quotes, tags, terms, extraPct, icmsPct
           </SectionCard>
         )}
 
-        {mine && !closed && deal.sdrId && (team || ((deal.stage === "novo" || deal.stage === "contato") && quotes.length === 0)) && (
-          <SectionCard icon={Undo2} title="Repassado por engano?">
-            <button type="button" className={`${btnGhost} w-full`} disabled={pending} onClick={() => { setReturnWhy(""); setConfirm("return"); }}><Undo2 size={15} aria-hidden /> Devolver ao SDR</button>
-          </SectionCard>
-        )}
-        {team && !closed && (
-          <SectionCard icon={UserPlus} title="Vendedor responsável">
-            <select aria-label="Trocar vendedor" className={inputCls} value={deal.sellerId ?? ""} disabled={pending} onChange={(e) => run(() => reassignDealAction(deal.id, e.target.value ? Number(e.target.value) : null))}>
-              <option value="">Devolver ao grupo</option>
-              {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </SectionCard>
-        )}
-        {canDelete && (
-          <SectionCard icon={Trash2} title="Gestão da negociação">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" className={`${btnGhost} w-full`} disabled={pending} onClick={() => setConfirm("reset")}><RotateCcw size={15} aria-hidden /> Resetar negociação</button>
-              <button type="button" className={`${btnGhost} w-full !border-danger text-danger`} disabled={pending} onClick={() => setConfirm("delete")}><Trash2 size={15} aria-hidden /> Apagar negociação</button>
+        {(showReturn || (team && !closed) || canDelete) && (
+          <SectionCard icon={SlidersHorizontal} title="Gestão da negociação">
+            <div className="flex flex-wrap items-end gap-3">
+              {team && !closed && (
+                <label className="block min-w-[14rem] flex-1 text-xs font-medium text-muted">Vendedor responsável
+                  <select aria-label="Trocar vendedor" className={`${inputCls} mt-1`} value={deal.sellerId ?? ""} disabled={pending} onChange={(e) => run(() => reassignDealAction(deal.id, e.target.value ? Number(e.target.value) : null))}>
+                    <option value="">Devolver ao grupo</option>
+                    {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </label>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {showReturn && <button type="button" className={btnGhost} disabled={pending} title="Repassado por engano? O lead volta para o SDR." onClick={() => { setReturnWhy(""); setConfirm("return"); }}><Undo2 size={15} aria-hidden /> Devolver ao SDR</button>}
+                {canDelete && <button type="button" className={btnGhost} disabled={pending} onClick={() => setConfirm("reset")}><RotateCcw size={15} aria-hidden /> Resetar</button>}
+                {canDelete && <button type="button" className={`${btnGhost} !border-danger text-danger`} disabled={pending} onClick={() => setConfirm("delete")}><Trash2 size={15} aria-hidden /> Apagar</button>}
+              </div>
             </div>
           </SectionCard>
         )}
