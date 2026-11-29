@@ -625,3 +625,4 @@ html[data-fit], html[data-fit] body { height: 100dvh; overflow: hidden; }
 html[data-fit] .app-col { height: 100dvh; min-height: 0; }
 html[data-fit] .app-col > main { min-height: 0; padding-block: .5rem; overflow: hidden; }
 html[data-fit] .app-col > footer { padding-bottom: .5rem; }
+html[data-ambient] .card-surface { -webkit-backdrop-filter: blur(3px) saturate(1.4); backdrop-filter: blur(3px) saturate(1.4); }
