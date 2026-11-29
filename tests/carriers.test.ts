@@ -14,13 +14,20 @@ describe("transportadoras", () => {
     expect(r.drafts[1].mode).toBe("RED");
     expect(r.warnings.join()).toMatch(/UF "XX"/);
   });
+  it("uma linha com vários estados vira um cadastro por estado", () => {
+    const r = parseCarrierRows(["UF", "Tipo", "Transportadora", "% Redondezas"], [{ UF: "SP, MG; RJ e SE", Tipo: "CIF", Transportadora: "Multi", "% Redondezas": "4,5" }, { UF: "TODOS", Tipo: "FOB", Transportadora: "Nacional", "% Redondezas": "" }]);
+    expect(r.drafts.filter((d) => d.name === "Multi").map((d) => d.uf).sort()).toEqual(["MG", "RJ", "SE", "SP"]);
+    expect(r.drafts.filter((d) => d.name === "Nacional")).toHaveLength(27);
+    expect(r.drafts[0].aroundPct).toBe(4.5);
+  });
   it("pede as colunas que faltam", () => {
     expect(parseCarrierRows(["UF"], []).missing).toEqual(["Tipo (CIF/FOB/RED)", "Transportadora"]);
   });
   it("estima frete respeitando o mínimo", () => {
-    const c = { capitalPct: 3, interiorPct: 5, capitalDays: 2, interiorDays: 4, minCents: 8000 };
+    const c = { capitalPct: 3, aroundPct: 4, interiorPct: 5, capitalDays: 2, aroundDays: 3, interiorDays: 4, minCents: 8000 };
     expect(estimateFreight(c, "interior", 100000)).toEqual({ cents: 5000 < 8000 ? 8000 : 5000, days: 4 });
     expect(estimateFreight(c, "capital", 1_000_000)).toEqual({ cents: 30000, days: 2 });
+    expect(estimateFreight(c, "redondezas", 1_000_000)).toEqual({ cents: 40000, days: 3 });
     expect(estimateFreight({ ...c, capitalPct: null }, "capital", 1000)).toBeNull();
   });
 });

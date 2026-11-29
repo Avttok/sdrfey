@@ -967,6 +967,9 @@ export const carriers = pgTable(
     interiorPct: doublePrecision("interior_pct"),
     capitalDays: integer("capital_days"),
     interiorDays: integer("interior_days"),
+    /** Redondezas: a região entre a capital e o interior. */
+    aroundPct: doublePrecision("around_pct"),
+    aroundDays: integer("around_days"),
     /** Frete mínimo por pedido (centavos), se a transportadora cobra. */
     minCents: integer("min_cents"),
     contact: text("contact"),

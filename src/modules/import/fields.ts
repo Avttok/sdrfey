@@ -76,12 +76,14 @@ const DEALS = mk(DEAL_COLUMNS, {
 }, ["cnpj"]);
 
 const CARRIERS = mk(CARRIER_COLUMNS, {
-  uf: ["UF", "Estado a que a tabela de frete se refere", "UF"],
+  uf: ["UF", "Estado da tabela de frete. Pode listar vários: SP, MG, RJ (ou TODOS)", "UF"],
   mode: ["Tipo de frete", "CIF, FOB ou RED (redespacho)", "Tipo"],
   name: ["Transportadora", "Nome da transportadora", "Transportadora"],
-  capitalPct: ["% Capital", "Percentual do frete para a capital", "% Capital"],
-  interiorPct: ["% Interior", "Percentual do frete para o interior", "% Interior"],
+  capitalPct: ["% Capital", "Percentual do frete para a capital (região 1)", "% Capital"],
+  aroundPct: ["% Redondezas", "Percentual do frete para as redondezas da capital (região 2)", "% Redondezas"],
+  interiorPct: ["% Interior", "Percentual do frete para o interior (região 3)", "% Interior"],
   capitalDays: ["Dias Capital", "Prazo de entrega na capital, em dias", "Dias Capital"],
+  aroundDays: ["Dias Redondezas", "Prazo de entrega nas redondezas, em dias", "Dias Redondezas"],
   interiorDays: ["Dias Interior", "Prazo de entrega no interior, em dias", "Dias Interior"],
   minCents: ["Frete mínimo", "Valor mínimo do frete, em reais", "Frete mínimo"],
   contact: ["Contato", "Nome ou telefone da transportadora", "Contato"],

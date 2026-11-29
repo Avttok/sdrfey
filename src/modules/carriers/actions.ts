@@ -21,9 +21,11 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const rowSchema = z.object({
   id: z.number().int().optional(),
   uf: z.string().refine((u) => UFS.includes(u), "UF inválida."),
+  /** Cadastro novo para vários estados de uma vez. */
+  ufs: z.array(z.string().refine((u) => UFS.includes(u), "UF inválida.")).max(27).optional(),
   mode: z.string().refine(isMode, "Tipo deve ser CIF, FOB ou RED."),
   name: z.string().trim().min(2, "Informe o nome da transportadora.").max(80),
-  capitalPct: z.number().min(0).max(100).nullable(), interiorPct: z.number().min(0).max(100).nullable(),
+  capitalPct: z.number().min(0).max(100).nullable(), aroundPct: z.number().min(0).max(100).nullable(), aroundDays: z.number().int().min(0).max(365).nullable(), interiorPct: z.number().min(0).max(100).nullable(),
   capitalDays: z.number().int().min(0).max(365).nullable(), interiorDays: z.number().int().min(0).max(365).nullable(),
   minCents: z.number().int().min(0).max(1e9).nullable(),
   contact: z.string().trim().max(120).nullable(), note: z.string().trim().max(400).nullable(), active: z.boolean(),
@@ -33,12 +35,15 @@ export async function saveCarrierAction(input: unknown): Promise<ActionResult> {
   const me = await requirePerm("carriers.edit");
   const p = rowSchema.safeParse(input);
   if (!p.success) return fail(p.error.issues[0].message);
-  const { id, ...v } = p.data;
-  const dup = await db.select({ id: carriers.id }).from(carriers).where(and(eq(carriers.uf, v.uf), eq(carriers.mode, v.mode), sql`upper(${carriers.name}) = upper(${v.name})`));
-  if (dup.some((d) => d.id !== id)) return fail("Já existe essa transportadora neste estado e tipo de frete.");
+  const { id, ufs, ...v } = p.data;
+  const targets = id ? [v.uf] : [...new Set([v.uf, ...(ufs ?? [])])];
+  for (const uf of targets) {
+    const dup = await db.select({ id: carriers.id }).from(carriers).where(and(eq(carriers.uf, uf), eq(carriers.mode, v.mode), sql`upper(${carriers.name}) = upper(${v.name})`));
+    if (dup.some((d) => d.id !== id)) return fail(`Já existe essa transportadora em ${uf} com esse tipo de frete.`);
+  }
   if (id) await db.update(carriers).set({ ...v, updatedAt: new Date() }).where(eq(carriers.id, id));
-  else await db.insert(carriers).values(v);
-  await logAudit(db, { userId: me.id, entity: "setting", action: id ? "alterou transportadora" : "criou transportadora", field: `${v.uf} ${v.mode} ${v.name}` });
+  else await db.insert(carriers).values(targets.map((uf) => ({ ...v, uf })));
+  await logAudit(db, { userId: me.id, entity: "setting", action: id ? "alterou transportadora" : "criou transportadora", field: `${targets.join(",")} ${v.mode} ${v.name}` });
   refresh();
   return { ok: true, message: "Transportadora salva." };
 }
@@ -100,8 +105,8 @@ export async function applyCarrierImportAction(formData: FormData): Promise<Carr
       if (!old) { await tx.insert(carriers).values(d); added++; continue; }
       if (policy === "skip") { ignored++; continue; }
       const set = policy === "fill"
-        ? { capitalPct: old.capitalPct ?? d.capitalPct, interiorPct: old.interiorPct ?? d.interiorPct, capitalDays: old.capitalDays ?? d.capitalDays, interiorDays: old.interiorDays ?? d.interiorDays, minCents: old.minCents ?? d.minCents, contact: old.contact || d.contact, note: old.note || d.note }
-        : { capitalPct: d.capitalPct, interiorPct: d.interiorPct, capitalDays: d.capitalDays, interiorDays: d.interiorDays, minCents: d.minCents, contact: d.contact, note: d.note };
+        ? { capitalPct: old.capitalPct ?? d.capitalPct, aroundPct: old.aroundPct ?? d.aroundPct, aroundDays: old.aroundDays ?? d.aroundDays, interiorPct: old.interiorPct ?? d.interiorPct, capitalDays: old.capitalDays ?? d.capitalDays, interiorDays: old.interiorDays ?? d.interiorDays, minCents: old.minCents ?? d.minCents, contact: old.contact || d.contact, note: old.note || d.note }
+        : { capitalPct: d.capitalPct, aroundPct: d.aroundPct, aroundDays: d.aroundDays, interiorPct: d.interiorPct, capitalDays: d.capitalDays, interiorDays: d.interiorDays, minCents: d.minCents, contact: d.contact, note: d.note };
       await tx.update(carriers).set({ ...set, updatedAt: new Date() }).where(eq(carriers.id, old.id));
       updated++;
     }

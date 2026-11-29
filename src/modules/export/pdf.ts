@@ -24,19 +24,32 @@ function fit(font: PDFFont, text: string, width: number, size: number): string {
   return t.slice(0, lo) + "…";
 }
 
-/** Larguras naturais por coluna e divisão em faixas que cabem na largura da página. */
+/** Larguras naturais de cada coluna (limitadas para uma observação longa não comer a página). */
+function natural(font: PDFFont, bold: PDFFont, s: PdfSection, cols: number[], size: number): number[] {
+  return cols.map((i) => {
+    let w = bold.widthOfTextAtSize(safe(s.headers[i]), size);
+    for (const r of s.rows.slice(0, 120)) w = Math.max(w, font.widthOfTextAtSize(safe(r[i] ?? ""), size));
+    return Math.min(i === 0 ? 150 : 120, Math.max(34, w + 10));
+  });
+}
+
+/**
+ * Divide as colunas em faixas que cabem na largura. A primeira coluna (quem/qual) se repete em todas as faixas, para a linha
+ * continuar identificável. Antes de dividir, encolhe até 25% a largura de cada coluna.
+ */
 function plan(font: PDFFont, bold: PDFFont, s: PdfSection): number[][] {
   const usable = W - 2 * M;
-  const nat = s.headers.map((h, i) => {
-    let w = bold.widthOfTextAtSize(safe(h), SIZE);
-    for (const r of s.rows.slice(0, 80)) w = Math.max(w, font.widthOfTextAtSize(safe(r[i] ?? ""), SIZE));
-    return Math.min(190, Math.max(38, w + 10));
-  });
+  const all = s.headers.map((_, i) => i);
+  const nat = natural(font, bold, s, all, SIZE);
+  if (nat.reduce((a, b) => a + b, 0) * 0.75 <= usable) return [all];
   const bands: number[][] = [];
-  let cur: number[] = [], sum = 0;
-  nat.forEach((w, i) => { if (cur.length && sum + w > usable) { bands.push(cur); cur = []; sum = 0; } cur.push(i); sum += w; });
-  if (cur.length) bands.push(cur);
-  return bands.map((b) => b);
+  let cur: number[] = [0], sum = nat[0];
+  for (let i = 1; i < all.length; i++) {
+    if (cur.length > 1 && (sum + nat[i]) * 0.75 > usable) { bands.push(cur); cur = [0]; sum = nat[0]; }
+    cur.push(i); sum += nat[i];
+  }
+  if (cur.length > 1 || !bands.length) bands.push(cur);
+  return bands;
 }
 
 export async function buildPdf(input: PdfInput): Promise<Uint8Array> {
@@ -47,45 +60,68 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array> {
   let page: PDFPage = doc.addPage([W, H]);
   let y = H - M;
   const text = (t: string, x: number, yy: number, o: { f?: PDFFont; size?: number; color?: ReturnType<typeof rgb> } = {}) => page.drawText(safe(t), { x, y: yy, font: o.f ?? font, size: o.size ?? SIZE, color: o.color ?? INK });
-  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  /** Páginas seguintes levam uma faixa fina com o título: quem folheia sabe de que relatório é. */
+  const newPage = () => {
+    page = doc.addPage([W, H]);
+    page.drawRectangle({ x: 0, y: H - 26, width: W, height: 26, color: ACC });
+    text(fit(bold, input.title, W - 2 * M, 9), M, H - 17, { f: bold, size: 9, color: rgb(1, 1, 1) });
+    y = H - 26 - 22;
+  };
 
   page.drawRectangle({ x: 0, y: H - 64, width: W, height: 64, color: ACC });
-  text(input.title, M, H - 34, { f: bold, size: 20, color: rgb(1, 1, 1) });
-  text(input.subtitle ?? `Gerado em ${when}`, M, H - 52, { size: 9, color: rgb(0.9, 0.92, 1) });
-  y = H - 64 - 22;
+  text(fit(bold, input.title, W - 2 * M, 20), M, H - 34, { f: bold, size: 20, color: rgb(1, 1, 1) });
+  text(fit(font, input.subtitle ?? `Gerado em ${when}`, W - 2 * M, 9), M, H - 52, { size: 9, color: rgb(0.9, 0.92, 1) });
+  y = H - 64 - 18;
   if (input.summary?.length) {
-    for (const [k, v] of input.summary) { if (y < M + 40) newPage(); text(k, M, y, { f: bold, size: 9 }); text(v, M + 190, y, { size: 9, color: MUTED }); y -= 14; }
-    y -= 8;
+    // números-chave em cartões: 4 por linha
+    const cols = 4, gap = 10, cw = (W - 2 * M - gap * (cols - 1)) / cols, ch = 42;
+    input.summary.forEach(([k, v], i) => {
+      const col = i % cols;
+      if (col === 0 && i > 0) y -= ch + gap;
+      if (y - ch < M + 30) { newPage(); }
+      const x = M + col * (cw + gap);
+      page.drawRectangle({ x, y: y - ch, width: cw, height: ch, color: ZEBRA, borderColor: LINE, borderWidth: 0.6 });
+      page.drawRectangle({ x, y: y - ch, width: 3, height: ch, color: ACC });
+      const main = v.replace(/\s{2,}\(.*\)$/, ""), hint = v.match(/\((.*)\)$/)?.[1];
+      text(fit(font, k, cw - 14, 7), x + 9, y - 12, { size: 7, color: MUTED });
+      text(fit(bold, main, cw - 14, 12), x + 9, y - 25, { f: bold, size: 12 });
+      if (hint) text(fit(font, hint, cw - 14, 6.5), x + 9, y - 34, { size: 6.5, color: MUTED });
+    });
+    y -= ch + 22;
   }
 
   for (const s of input.sections) {
     const bands = plan(font, bold, s);
     bands.forEach((band, bi) => {
       if (y < M + 90) newPage();
-      const label = `${s.name} · ${s.rows.length.toLocaleString("pt-BR")} linha${s.rows.length === 1 ? "" : "s"}${bands.length > 1 ? ` · colunas ${band[0] + 1} a ${band[band.length - 1] + 1} de ${s.headers.length}` : ""}`;
-      text(label, M, y, { f: bold, size: 11, color: ACC }); y -= 6;
-      if (s.note && bi === 0) { y -= 10; text(s.note, M, y, { size: 8, color: MUTED }); }
-      y -= 8;
-      const nat = band.map((i) => { let w = bold.widthOfTextAtSize(safe(s.headers[i]), SIZE); for (const r of s.rows.slice(0, 80)) w = Math.max(w, font.widthOfTextAtSize(safe(r[i] ?? ""), SIZE)); return Math.min(190, Math.max(38, w + 10)); });
-      const k = Math.min(1.5, (W - 2 * M) / nat.reduce((a, b) => a + b, 0));
+      const extra = band.slice(bands.length > 1 ? 1 : 0);
+      const label = `${s.name} · ${s.rows.length.toLocaleString("pt-BR")} linha${s.rows.length === 1 ? "" : "s"}${bands.length > 1 ? ` · parte ${bi + 1} de ${bands.length} (${s.headers[extra[0]]} a ${s.headers[extra[extra.length - 1]]})` : ""}`;
+      page.drawRectangle({ x: M, y: y - 3, width: 3, height: 14, color: ACC });
+      text(fit(bold, label, W - 2 * M - 10, 11), M + 9, y, { f: bold, size: 11, color: INK }); y -= 6;
+      if (s.note && bi === 0) { y -= 10; text(s.note, M + 9, y, { size: 8, color: MUTED }); }
+      y -= 10;
+      const nat = natural(font, bold, s, band, SIZE);
+      const total = nat.reduce((a, b) => a + b, 0);
+      const k = total > W - 2 * M ? (W - 2 * M) / total : Math.min(1.35, (W - 2 * M) / total);
       const ws = nat.map((w) => w * k);
+      const tw = ws.reduce((a, b) => a + b, 0);
+      const cell = (c: number, j: number, x: number, t: string, f: PDFFont, yy: number, color = INK) => {
+        const shown = fit(f, t, ws[j] - 8, SIZE);
+        text(shown, s.right?.[c] ? x + ws[j] - 4 - f.widthOfTextAtSize(shown, SIZE) : x + 4, yy, { f, color });
+      };
       const header = () => {
-        page.drawRectangle({ x: M, y: y - HEAD + 4, width: ws.reduce((a, b) => a + b, 0), height: HEAD, color: INK });
+        page.drawRectangle({ x: M, y: y - HEAD + 4, width: tw, height: HEAD, color: INK });
         let x = M;
-        band.forEach((c, j) => { text(fit(bold, s.headers[c], ws[j] - 8, SIZE), x + 4, y - 8, { f: bold, color: rgb(1, 1, 1) }); x += ws[j]; });
+        band.forEach((c, j) => { cell(c, j, x, s.headers[c], bold, y - 8, rgb(1, 1, 1)); x += ws[j]; });
         y -= HEAD;
       };
       header();
       s.rows.forEach((r, ri) => {
         if (y < M + 24) { newPage(); header(); }
-        if (ri % 2) page.drawRectangle({ x: M, y: y - ROW + 4, width: ws.reduce((a, b) => a + b, 0), height: ROW, color: ZEBRA });
+        if (ri % 2) page.drawRectangle({ x: M, y: y - ROW + 4, width: tw, height: ROW, color: ZEBRA });
         let x = M;
-        band.forEach((c, j) => {
-          const t = fit(font, r[c] ?? "", ws[j] - 8, SIZE);
-          text(t, s.right?.[c] ? x + ws[j] - 4 - font.widthOfTextAtSize(t, SIZE) : x + 4, y - 7);
-          x += ws[j];
-        });
-        page.drawLine({ start: { x: M, y: y - ROW + 4 }, end: { x: M + ws.reduce((a, b) => a + b, 0), y: y - ROW + 4 }, thickness: 0.3, color: LINE });
+        band.forEach((c, j) => { cell(c, j, x, r[c] ?? "", c === 0 ? bold : font, y - 7); x += ws[j]; });
+        page.drawLine({ start: { x: M, y: y - ROW + 4 }, end: { x: M + tw, y: y - ROW + 4 }, thickness: 0.3, color: LINE });
         y -= ROW;
       });
       if (!s.rows.length) { text("Nenhum registro.", M + 4, y - 7, { size: 8, color: MUTED }); y -= ROW; }
@@ -94,9 +130,10 @@ export async function buildPdf(input: PdfInput): Promise<Uint8Array> {
   }
   const pages = doc.getPages();
   pages.forEach((p, i) => {
-    p.drawText(`SDR FEY · ${when}`, { x: M, y: 14, size: 7, font, color: MUTED });
+    p.drawLine({ start: { x: M, y: 24 }, end: { x: W - M, y: 24 }, thickness: 0.4, color: LINE });
+    p.drawText(`SDR FEY · ${when}`, { x: M, y: 12, size: 7, font, color: MUTED });
     const t = `Página ${i + 1} de ${pages.length}`;
-    p.drawText(t, { x: W - M - font.widthOfTextAtSize(t, 7), y: 14, size: 7, font, color: MUTED });
+    p.drawText(t, { x: W - M - font.widthOfTextAtSize(t, 7), y: 12, size: 7, font, color: MUTED });
   });
   return doc.save();
 }
