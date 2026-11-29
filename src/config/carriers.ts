@@ -1,5 +1,5 @@
 /** Transportadoras: tipos de frete e cálculo de estimativa (sem banco: o navegador também usa). */
-export const FREIGHT_MODES = { CIF: "CIF (Fey paga)", FOB: "FOB (cliente paga)", RED: "Redespacho" } as const;
+export const FREIGHT_MODES = { CIF: "CIF (Fey paga)", FOB: "FOB (cliente paga)", RED: "Redespacho (só até SP)" } as const;
 export type FreightMode = keyof typeof FREIGHT_MODES;
 export const isMode = (m: string): m is FreightMode => m in FREIGHT_MODES;
 

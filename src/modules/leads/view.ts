@@ -45,6 +45,7 @@ export async function getLeadView(leadId: number) {
     uf: lead.uf,
     registrationStatus: lead.registrationStatus,
     timesWorked: lead.timesWorked,
+    mapQuery: lead.mapQuery,
     site: lead.site,
     instagram: lead.instagram,
     facebook: lead.facebook,

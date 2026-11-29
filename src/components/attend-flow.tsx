@@ -96,6 +96,8 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
   useBusyWhile(pending);
   const { ask, dialog } = useConfirm(pending);
   const [step, setStep] = useState(0);
+  const [tagStep, setTagStep] = useState(0); // mini-etapa das tags dentro da etapa 5; ao passar da última, mostra o restante
+  useEffect(() => { if (step !== 4) setTagStep(0); }, [step, lead.id]);
     const [used, setUsed] = useState<Set<string>>(new Set());
   const [temperature, setTemperature] = useState<string | null>(lead.tags.find((t) => t.groupKey === "temperatura")?.key ?? null);
   const [qualification, setQualification] = useState<"qualificado" | "desqualificado" | null>((lead.tags.find((t) => t.groupKey === "qualificacao")?.key as never) ?? null);
@@ -725,39 +727,65 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
         {step === 4 && (
           <section className="space-y-6">
             <StepTitle i={4} />
-            <div className="space-y-3">
-              <p className="text-sm font-semibold">Como termina este atendimento?</p>
-              <ResultPicker sales={!!sales} value={result} onChange={chooseResult} />
-              {autoNoContact && result !== "qualificado" && <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">Ninguém foi alcançado nos contatos: o lead fica como <b className="text-ink">Sem contato</b> e volta ao sorteio para uma nova tentativa em outro dia. Descartar só vale quando há motivo.{lead.timesWorked >= 3 && result !== "descartado" ? <> Já foram <b className="text-ink">{lead.timesWorked}</b> passagens por ele; se nunca respondeu, “Descartado → nunca respondeu” é o caminho.</> : null}</p>}
-            </div>
-            {([
+            {(() => {
+              const decks = (
+            [
               ["meio", "Meios de contato usados", "marque todos que usou", used.size, Phone, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const c = t.key in CH_OF ? countOf(t.key) : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={used.has(t.key) || (c?.n ?? 0) > 0} progress={c ?? undefined} onClick={() => { if ((c?.n ?? 0) > 0) return; toggleUsed(t.key); }} />; })],
               ["temperatura", "Temperatura do lead", "escolha 1", temperature ? 1 : 0, Flag, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={temperature === t.key} onClick={() => setTemperature(temperature === t.key ? null : t.key)} />)],
               ["qualificacao", "Qualificação", "escolha 1", qualification ? 1 : 0, Check, (g: TagCatalog[number]) => g.tags.map((t) => <FlashTag key={t.key} label={t.label} color={t.color} on={qualification === t.key} onClick={() => setQualification(qualification === t.key ? null : (t.key as "qualificado"))} />)],
               ["situacao", "Situação", "marque o que se aplica", situations.size, TriangleAlert, (g: TagCatalog[number]) => g.tags.filter((t) => !t.autoOnly).map((t) => { const inv = t.key === "telefone_errado" ? { n: phones.filter((c) => c.wrong).length, total: phones.length } : t.key === "email_errado" ? { n: emails.filter((c) => c.wrong).length, total: emails.length } : null; return <FlashTag key={t.key} label={t.label} color={t.color} on={situations.has(t.key) || (inv?.n ?? 0) > 0} progress={inv && inv.total > 0 ? inv : undefined} onClick={() => { if ((inv?.n ?? 0) > 0) return; toggle(situations, t.key, setSituations); }} />; })],
-            ] as const).map(([k, title, hint, n, GI, render]) => {
-              const g = groups[k];
-              if (!g) return null;
-              const cards = render(g);
-              return <TagDeck key={k} title={g.name ?? title} hint={hint} icon={GI} count={n} total={cards.length}>{cards}</TagDeck>;
-            })}
-            {result === "qualificado" && (
+              ] as const).filter(([k]) => groups[k]);
+              const TAGS_OF = decks.length;
+              const tagsDone = tagStep >= TAGS_OF;
+              const cur = decks[Math.min(tagStep, TAGS_OF - 1)];
+              return (<>
+                {!tagsDone && cur && (() => {
+                  const [k, title, hint, n, GI, render] = cur;
+                  const g = groups[k]!;
+                  const cards = render(g);
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2" aria-label="Etapas das tags">
+                        {decks.map(([dk, dt, , dn], di) => <button key={dk} type="button" onClick={() => setTagStep(di)} aria-current={di === tagStep ? "step" : undefined} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${di === tagStep ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:border-accent/50"}`}><span className="figure">{di + 1}</span> {groups[dk]?.name ?? dt}{dn > 0 && <Check size={12} aria-hidden className="text-ok" />}</button>)}
+                      </div>
+                      <TagDeck key={k} title={g.name ?? title} hint={hint} icon={GI} count={n} total={cards.length}>{cards}</TagDeck>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {tagStep > 0 && <button type="button" className={btnGhost} onClick={() => setTagStep(tagStep - 1)}><ChevronLeft size={16} aria-hidden /> Voltar</button>}
+                        <span className="flex-1 text-xs text-muted">Tags são opcionais: avance quando quiser.</span>
+                        <button type="button" className={btnPrimary} onClick={() => setTagStep(tagStep + 1)}>{tagStep + 1 < TAGS_OF ? "Próximo" : "Concluir tags"} <ChevronRight size={16} aria-hidden /></button>
+                      </div>
+                    </div>
+                  );
+                })()}
+                {tagsDone && (
+                  <>
+                    {TAGS_OF > 0 && <button type="button" className="text-xs font-semibold text-accent hover:underline" onClick={() => setTagStep(0)}>Rever as tags</button>}
             <div className="space-y-3">
-              <p className="flex items-center gap-2 text-sm font-semibold"><Send size={16} aria-hidden className="text-accent" /> {sales ? "O que fazer com este lead?" : "Encaminhar este lead"}</p>
-              <DestPicker value={dest} onChange={setDest} options={sales
-                ? ([["none", "Só salvar", "Registra o que você fez e segue sem encaminhar"], ["visit", "Agendar visita e levar ao meu painel", "A negociação abre no seu painel Novo; exige visita marcada"], ["sdr", "Devolver à fila dos SDR", "Volta a ser prospecção e entra no Shuffler dos SDR"]] as const)
-                : ([["none", "Sem encaminhamento", "Só registrar o atendimento"], ["sellers", "Vendedores SDR", "Negociação imediata; o vendedor entra na visita pelo Salesforce e confirma"], ["reps", "Representante", "Agenda uma visita (leva dias para confirmar)"]] as const)} />
-              {!sales && dest === "sellers" && <SellerQueue sellers={sellers} nextId={queue?.nextId ?? null} queueOn={!!queue?.on} value={sellerId} onChange={setSellerId} />}
-              {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} already={visitAlready} setAlready={setVisitAlready} />}
-              {showVisit && !sales && <p className="text-xs text-muted">{dest === "sellers" ? "Obrigatório: o lead só vai para os vendedores com a visita registrada (código, data e link do Salesforce)." : "Obrigatório: o lead só vai para o representante com a visita registrada (código, data e link). Agendar qualifica o lead e guarda o representante mais próximo e a distância."}</p>}
-            </div>
-            )}
-            {result === "descartado" && <DiscardReasons value={discardWhy} onChange={setDiscardWhy} />}
-            {result === "salvo" && <ReviewPicker value={reviewDays} onChange={setReviewDays} />}
-            <label className="block text-sm font-medium">Observação<textarea className={`${inputCls} mt-1 min-h-24 font-normal`} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-            {result === "descartado"
-              ? <button type="button" disabled={pending || !discardWhy} onClick={() => ask({ title: "Descartar este lead?", body: `${discardLabel()}. Ele sai do sorteio e você recebe o próximo.`, label: "Sim, descartar", icon: X, onConfirm: discardNow })} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-5 py-3.5 text-base font-extrabold uppercase tracking-wide text-danger transition hover:bg-danger/15 disabled:opacity-50"><Trash2 size={22} aria-hidden /> {discardWhy ? "Descartar lead" : "Escolha o motivo para descartar"}</button>
-              : <FinalActions pending={pending} onSave={save} onStop={saveAndStop} onDiscard={() => setResult("descartado")} />}
+                  <p className="text-sm font-semibold">Como termina este atendimento?</p>
+                  <ResultPicker sales={!!sales} value={result} onChange={chooseResult} />
+                  {autoNoContact && result !== "qualificado" && <p className="rounded-xl bg-sunk px-3 py-2 text-sm text-muted">Ninguém foi alcançado nos contatos: o lead fica como <b className="text-ink">Sem contato</b> e volta ao sorteio para uma nova tentativa em outro dia. Descartar só vale quando há motivo.{lead.timesWorked >= 3 && result !== "descartado" ? <> Já foram <b className="text-ink">{lead.timesWorked}</b> passagens por ele; se nunca respondeu, “Descartado → nunca respondeu” é o caminho.</> : null}</p>}
+                </div>
+                {result === "qualificado" && (
+                <div className="space-y-3">
+                  <p className="flex items-center gap-2 text-sm font-semibold"><Send size={16} aria-hidden className="text-accent" /> {sales ? "O que fazer com este lead?" : "Encaminhar este lead"}</p>
+                  <DestPicker value={dest} onChange={setDest} options={sales
+                    ? ([["none", "Só salvar", "Registra o que você fez e segue sem encaminhar"], ["visit", "Agendar visita e levar ao meu painel", "A negociação abre no seu painel Novo; exige visita marcada"], ["sdr", "Devolver à fila dos SDR", "Volta a ser prospecção e entra no Shuffler dos SDR"]] as const)
+                    : ([["none", "Sem encaminhamento", "Só registrar o atendimento"], ["sellers", "Vendedores SDR", "Negociação imediata; o vendedor entra na visita pelo Salesforce e confirma"], ["reps", "Representante", "Agenda uma visita (leva dias para confirmar)"]] as const)} />
+                  {!sales && dest === "sellers" && <SellerQueue sellers={sellers} nextId={queue?.nextId ?? null} queueOn={!!queue?.on} value={sellerId} onChange={setSellerId} />}
+                  {showVisit && <VisitFields code={visit} setCode={setVisit} date={visitDate} dateInput={<DateInput label="Data da visita" value={visitDate} onChange={setVisitDate} />} link={visitLink} setLink={setVisitLink} isPublic={visitPublic} setPublic={setVisitPublic} already={visitAlready} setAlready={setVisitAlready} />}
+                  {showVisit && !sales && <p className="text-xs text-muted">{dest === "sellers" ? "Obrigatório: o lead só vai para os vendedores com a visita registrada (código, data e link do Salesforce)." : "Obrigatório: o lead só vai para o representante com a visita registrada (código, data e link). Agendar qualifica o lead e guarda o representante mais próximo e a distância."}</p>}
+                </div>
+                )}
+                {result === "descartado" && <DiscardReasons value={discardWhy} onChange={setDiscardWhy} />}
+                {result === "salvo" && <ReviewPicker value={reviewDays} onChange={setReviewDays} />}
+                <label className="block text-sm font-medium">Observação<textarea className={`${inputCls} mt-1 min-h-24 font-normal`} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+                {result === "descartado"
+                  ? <button type="button" disabled={pending || !discardWhy} onClick={() => ask({ title: "Descartar este lead?", body: `${discardLabel()}. Ele sai do sorteio e você recebe o próximo.`, label: "Sim, descartar", icon: X, onConfirm: discardNow })} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-5 py-3.5 text-base font-extrabold uppercase tracking-wide text-danger transition hover:bg-danger/15 disabled:opacity-50"><Trash2 size={22} aria-hidden /> {discardWhy ? "Descartar lead" : "Escolha o motivo para descartar"}</button>
+                  : <FinalActions pending={pending} onSave={save} onStop={saveAndStop} onDiscard={() => setResult("descartado")} />}
+                      </>
+                )}
+              </>);
+            })()}
           </section>
         )}
       </div>

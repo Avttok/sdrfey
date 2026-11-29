@@ -71,7 +71,7 @@ export const DEFS: Record<ExDatasetKey, Def> = {
       capital_social: String.raw`(select case when v ~ '^[0-9]+(\.[0-9]+)?$' then v::numeric end from (select coalesce(l.brasilapi_data->>'capital_social', replace(l.receitaws_data->>'capital_social', ',', '.')) as v) q)`,
       opened_at: String.raw`case when l.brasilapi_data->>'data_inicio_atividade' ~ '^\d{4}-\d{2}-\d{2}$' then (l.brasilapi_data->>'data_inicio_atividade')::date when l.receitaws_data->>'abertura' ~ '^\d{2}/\d{2}/\d{4}$' then to_date(l.receitaws_data->>'abertura', 'DD/MM/YYYY') end`,
       partners: `coalesce((select string_agg(q->>'nome_socio', ', ') from jsonb_array_elements(${arr("l.brasilapi_data->'qsa'")}) q), (select string_agg(q->>'nome', ', ') from jsonb_array_elements(${arr("l.receitaws_data->'qsa'")}) q))`,
-      site: "l.site", instagram: "l.instagram", facebook: "l.facebook", linkedin: "l.linkedin",
+      mapQuery: "l.map_query", site: "l.site", instagram: "l.instagram", facebook: "l.facebook", linkedin: "l.linkedin",
       tag_interest: tagList("temperatura"), tag_channel: tagList("meio"),
       qualified: `(case when exists (select 1 from lead_tags lt join tags t on t.id = lt.tag_id where lt.lead_id = l.id and t.group_key = 'qualificacao' and t.key = 'qualificado') then 'SIM' when exists (select 1 from lead_tags lt join tags t on t.id = lt.tag_id where lt.lead_id = l.id and t.group_key = 'qualificacao') then 'NÃO' else '' end)`,
       tag_situation: tagList("situacao"), tag_size: tagList("porte"), tag_capital: tagList("capital"),

@@ -30,7 +30,8 @@ const toDraft = (c: CarrierRow): Draft => ({ id: c.id, aroundPct: c.aroundPct ==
 
 function Editor({ d, setD, onClose, onDelete }: { d: Draft; setD: (d: Draft) => void; onClose: () => void; onDelete?: () => void }) {
   const { run, pending } = useRun();
-  const save = () => run(() => saveCarrierAction({ id: d.id, uf: d.uf, mode: d.mode, name: d.name, ufs: d.id ? undefined : d.ufs, aroundPct: num(d.aroundPct), aroundDays: num(d.aroundDays), capitalPct: num(d.capitalPct), interiorPct: num(d.interiorPct), capitalDays: num(d.capitalDays), interiorDays: num(d.interiorDays), minCents: d.min.trim() ? parseMoneyToCents(d.min) : null, contact: d.contact.trim() || null, note: d.note.trim() || null, active: d.active }), undefined, onClose);
+  const red = d.mode === "RED";
+  const save = () => run(() => saveCarrierAction({ id: d.id, uf: d.uf, mode: d.mode, name: d.name, ufs: d.id ? undefined : d.ufs, aroundPct: red ? null : num(d.aroundPct), aroundDays: red ? null : num(d.aroundDays), capitalPct: red ? null : num(d.capitalPct), interiorPct: red ? null : num(d.interiorPct), capitalDays: red ? null : num(d.capitalDays), interiorDays: red ? null : num(d.interiorDays), minCents: !red && d.min.trim() ? parseMoneyToCents(d.min) : null, contact: d.contact.trim() || null, note: d.note.trim() || null, active: d.active }), undefined, onClose);
   const f = (k: keyof Draft, label: string, ph?: string) => <label className="block text-sm"><span className="mb-1 block text-muted">{label}</span><input className={inputCls} value={String(d[k] ?? "")} placeholder={ph} inputMode={["name", "contact", "note"].includes(k) ? "text" : "decimal"} onChange={(e) => setD({ ...d, [k]: e.target.value })} /></label>;
   return (
     <Modal onClose={onClose} locked={pending} size="lg" icon={Truck} title={d.id ? "Editar transportadora" : "Nova transportadora"} subtitle={d.id ? `${d.uf} · ${d.mode}` : "Cadastre uma vez e marque todos os estados que ela atende"}
@@ -49,7 +50,8 @@ function Editor({ d, setD, onClose, onDelete }: { d: Draft; setD: (d: Draft) => 
             </div>
           )}
         </Block>
-        <Block title="Frete e prazo por região" icon={Clock}>
+        {red && <p className="flex items-start gap-2 rounded-2xl border border-warn/40 bg-warn/10 p-3 text-sm"><Truck size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden /><span><b>Redespacho.</b> Leva o pedido só até São Paulo, por uma linha comum da Fey. De SP até a entrega, o cliente cuida do frete com a transportadora dele. Normalmente sem cobrança. Por isso não há % de frete nem prazo para preencher.</span></p>}
+        {!red && <Block title="Frete e prazo por região" icon={Clock}>
           <div className="grid gap-3 sm:grid-cols-3">
             {(["capital", "around", "interior"] as const).map((r) => (
               <div key={r} className="space-y-2 rounded-2xl border border-line bg-sunk/40 p-3">
@@ -59,9 +61,9 @@ function Editor({ d, setD, onClose, onDelete }: { d: Draft; setD: (d: Draft) => 
               </div>
             ))}
           </div>
-        </Block>
+        </Block>}
         <Block title="Condições" icon={Truck}>
-          <div className="grid gap-3 sm:grid-cols-2">{f("min", "Frete mínimo (R$)", "80,00")}{f("contact", "Contato")}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{!red && f("min", "Frete mínimo (R$)", "80,00")}{f("contact", "Contato")}</div>
           <label className="mt-3 block text-sm"><span className="mb-1 block text-muted">Observação</span><input className={inputCls} value={d.note} maxLength={400} onChange={(e) => setD({ ...d, note: e.target.value })} /></label>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} /> Ativa (aparece na calculadora de frete)</label>
         </Block>
@@ -107,7 +109,8 @@ export function CarriersView({ rows, canEdit }: { rows: CarrierRow[]; canEdit: b
     return list;
   }, [rows, uf, mode, status, sort, q]);
   const order = parseMoneyToCents(calcValue);
-  const calc = uf && order ? shown.filter((r) => r.active).map((r) => ({ r, e: estimateFreight(r, region, order) })).filter((x) => x.e).sort((a, b) => a.e!.cents - b.e!.cents) : [];
+  const redList = uf ? shown.filter((r) => r.active && r.mode === "RED") : [];
+  const calc = uf && order ? shown.filter((r) => r.active && r.mode !== "RED").map((r) => ({ r, e: estimateFreight(r, region, order) })).filter((x) => x.e).sort((a, b) => a.e!.cents - b.e!.cents) : [];
   const groups = useMemo(() => { const m = new Map<string, CarrierRow[]>(); for (const r of shown) m.set(r.uf, [...(m.get(r.uf) ?? []), r]); const e = [...m.entries()]; return sort === "uf" ? e.sort(([a], [b]) => a.localeCompare(b)) : e; }, [shown, sort]);
   const flat = sort !== "uf";
   const on = [q.trim(), uf, mode, status].filter(Boolean).length + (sort !== "uf" ? 1 : 0);
@@ -127,11 +130,13 @@ export function CarriersView({ rows, canEdit }: { rows: CarrierRow[]; canEdit: b
           </div>
           {canEdit && <button type="button" aria-label={`Editar ${r.name}`} title="Editar" className="rounded-xl border border-line p-2 text-muted transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent" onClick={() => setEdit(toDraft(r))}><Pencil size={15} /></button>}
         </div>
-        <div className="grid grid-cols-3 gap-2 text-center">
+        {r.mode === "RED" ? (
+          <div className="rounded-xl border border-warn/40 bg-warn/10 px-3 py-2.5 text-xs leading-relaxed"><p className="mb-0.5 flex items-center gap-1.5 font-bold"><Truck size={13} aria-hidden /> Só até São Paulo · sem cobrança</p><p className="text-muted">Levamos o pedido por uma linha comum até SP. De lá, o cliente cuida do frete com a transportadora dele.</p></div>
+        ) : <div className="grid grid-cols-3 gap-2 text-center">
           {([["Capital", r.capitalPct, r.capitalDays], ["Redondezas", r.aroundPct, r.aroundDays], ["Interior", r.interiorPct, r.interiorDays]] as const).map(([l, p, d]) => (
             <div key={l} className="rounded-xl bg-sunk/60 px-1 py-2"><p className="text-[11px] text-muted">{l}</p><p className="figure text-base font-bold">{pct(p)}</p><p className="flex items-center justify-center gap-0.5 text-[11px] text-muted"><Clock size={10} aria-hidden /> {days(d)}</p></div>
           ))}
-        </div>
+        </div>}
         {(r.minCents != null || r.contact || r.note) && (
           <p className="mt-auto border-t border-line pt-2 text-xs text-muted">{[r.minCents != null && `Mínimo ${fmtBRL(r.minCents)}`, r.contact, r.note].filter(Boolean).join(" · ")}</p>
         )}
@@ -162,6 +167,7 @@ export function CarriersView({ rows, canEdit }: { rows: CarrierRow[]; canEdit: b
           {!uf || !order ? <p className="text-xs text-muted">Escolha o estado e digite o valor para comparar as transportadoras.</p> : calc.length === 0 ? <p className="text-sm text-muted">Nenhuma transportadora ativa com % cadastrado nessa região.</p> : (
             <ol className="space-y-1.5">{calc.map(({ r, e }, i) => <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-sunk/50 px-3 py-2 text-sm"><span className="grid size-6 place-items-center rounded-full bg-grad-soft text-xs font-bold text-accent">{i + 1}</span><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${MODE_STYLE[r.mode]}`}>{r.mode}</span><b className="min-w-0 flex-1 truncate">{r.name}</b><span className="figure font-semibold">{fmtBRL(e!.cents)}</span><span className="text-xs text-muted">{e!.days != null ? `${e!.days} d.u.` : "prazo não informado"}</span></li>)}</ol>
           )}
+          {redList.length > 0 && <p className="mt-3 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2 text-xs"><b>Redespacho:</b> {redList.map((r) => r.name).join(", ")} — leva só até SP, sem cobrança. De SP em diante o cliente cuida do frete.</p>}
         </div>
       </Panel>
 

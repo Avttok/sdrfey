@@ -176,6 +176,8 @@ export const leads = pgTable(
     receitaWsData: jsonb("receitaws_data"),
     tradeName: text("trade_name"),
     /** Achados da internet pela consulta: site e Instagram do estabelecimento. */
+    /** Endereço usado só na busca do mapa (corrigido à mão); vazio = montar pelo cadastro. */
+    mapQuery: text("map_query"),
     site: text("site"),
     instagram: text("instagram"),
     facebook: text("facebook"),

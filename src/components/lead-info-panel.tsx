@@ -10,6 +10,7 @@ import { Spinner } from "@/components/spinner";
 import { useBusyWhile, useToast } from "@/components/toast";
 import { btnGhost } from "@/components/ui";
 import { cleanRole, fmtAge, fmtCnpj, fmtDate, fmtMoney } from "@/lib/format";
+import { setMapQueryAction } from "@/modules/leads/actions";
 import { selectedRows } from "@/modules/enrich/flatten";
 import type { LeadView } from "@/modules/leads/view";
 
@@ -57,11 +58,31 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
   const ageText = fmtAge(info?.openedAt);
   const a = info?.address;
   const addressLine = a && (a.street || a.district) ? [a.street && `${a.street}${a.number ? `, ${a.number}` : ""}`, a.complement, a.district, a.cep && `CEP ${a.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")}`].filter(Boolean).join(" · ") : null;
-  /** Sem número (vazio, S/N, SN, “sem número”…): busca por NOME DA EMPRESA + RUA + CIDADE + UF. */
+  /** Busca do mapa: NOME FANTASIA + RUA + N° + CIDADE + UF (o Google acerta mais assim; bairro e CEP costumam estar desatualizados). Sem número, omite o número. */
   const noNumber = !a?.number || /^(s\s*\/?\s*n|sn|sem\s+n[uú]mero|s\.?\s*n\.?|0+|-+)$/i.test(a.number.trim());
-  const mapsQuery = a?.street
-    ? (noNumber ? [lead.tradeName ?? lead.company, a.street, lead.city, lead.uf] : [a.street, a.number, lead.city, lead.uf]).filter(Boolean).join(", ")
-    : [lead.company, lead.city, lead.uf].filter(Boolean).join(" ");
+  const defaultMapQuery = a?.street
+    ? [lead.tradeName ?? lead.company, a.street, noNumber ? null : a.number, lead.city, lead.uf].filter(Boolean).join(" ")
+    : [lead.tradeName ?? lead.company, lead.city, lead.uf].filter(Boolean).join(" ");
+  const [tryQuery, setTryQuery] = useState<string | null>(null); // teste local, ainda não salvo
+  const [editMap, setEditMap] = useState(false);
+  const [mapDraft, setMapDraft] = useState("");
+  const [mapSet, setMapSet] = useState(false);
+  const mapsQuery = tryQuery ?? lead.mapQuery ?? defaultMapQuery;
+  const openMapEdit = () => { setMapDraft(mapsQuery); setMapSet(false); setEditMap(true); };
+  const saveMap = () => {
+    const q = mapDraft.replace(/\s+/g, " ").trim();
+    if (!mapSet) { setTryQuery(q || null); setEditMap(false); return; }
+    start(async () => {
+      const r = await setMapQueryAction(lead.id, q === defaultMapQuery ? null : q);
+      toast(r.ok ? "ok" : "warn", r.message ?? (r.ok ? "Salvo." : "Não consegui salvar."));
+      if (r.ok) { setTryQuery(null); setEditMap(false); router.refresh(); }
+    });
+  };
+  const resetMap = () => start(async () => {
+    const r = await setMapQueryAction(lead.id, null);
+    toast(r.ok ? "ok" : "warn", r.message ?? "");
+    if (r.ok) { setTryQuery(null); setEditMap(false); router.refresh(); }
+  });
   const mapsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
   const rep = lead.rep;
 
@@ -160,8 +181,20 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
         ) : <p className="text-sm">{missing}{!lead.city && !searching ? <span className="ml-1 text-xs text-muted">(cidade do lead desconhecida)</span> : null}</p>}
       </div>
       {showMap && (a?.street || lead.city) && (
-        <div className="min-h-60 flex-1 overflow-hidden rounded-3xl border border-line">
-          <iframe title={`Mapa de ${lead.tradeName ?? lead.company}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="block h-full min-h-60 w-full" src={`https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`} />
+        <div className="flex min-h-60 flex-1 flex-col overflow-hidden rounded-3xl border border-line">
+          <iframe key={mapsQuery} title={`Mapa de ${lead.tradeName ?? lead.company}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="block min-h-60 w-full flex-1" src={`https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`} />
+          <div className="border-t border-line bg-sunk/50 p-2.5 text-xs">
+            {editMap ? (
+              <div className="space-y-2">
+                <label className="block"><span className="mb-1 block text-muted">Endereço usado na busca do mapa</span><input className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm" value={mapDraft} maxLength={300} onChange={(e) => setMapDraft(e.target.value)} placeholder="Nome fantasia + rua + número + cidade + UF" autoFocus /></label>
+                <p className="text-muted">Dica: nome fantasia, rua, número, cidade e estado. Bairro e CEP costumam estar errados.</p>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={mapSet} onChange={(e) => setMapSet(e.target.checked)} /> Definir este endereço para esse lead</label>
+                <div className="flex flex-wrap items-center gap-2"><button type="button" className="rounded-xl bg-grad px-3 py-1.5 font-semibold text-on-accent disabled:opacity-60" disabled={pending} onClick={saveMap}>{mapSet ? "Salvar no lead" : "Ver no mapa"}</button><button type="button" className={btnGhost} disabled={pending} onClick={() => setEditMap(false)}>Cancelar</button></div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate text-muted" title={mapsQuery}>{mapsQuery}{lead.mapQuery && !tryQuery ? " · salvo no lead" : tryQuery ? " · só para testar" : ""}</span><button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={openMapEdit}>Editar endereço</button>{(lead.mapQuery || tryQuery) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-muted hover:bg-sunk" disabled={pending} onClick={() => (lead.mapQuery ? resetMap() : setTryQuery(null))}>Voltar ao do cadastro</button>}</div>
+            )}
+          </div>
         </div>
       )}
     </div>

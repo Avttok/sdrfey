@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getSettings } from "@/modules/settings/get";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db, leadChannels, presence } from "@/db";
+import { db, leadChannels, leads, presence } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { requirePerm, requireUser } from "@/modules/auth/guard";
 import { requireLeadScope } from "@/modules/auth/lead-scope";
@@ -205,4 +205,19 @@ export async function startTestAction() {
   if (!me.isAdmin) redirect("/painel");
   await claimNext(me.id, { test: true });
   redirect("/atender");
+}
+
+/** Grava (ou limpa) o endereço usado na busca do mapa deste lead. Não mexe no endereço oficial do cadastro. */
+export async function setMapQueryAction(leadId: number, query: string | null): Promise<ActionResult> {
+  const me = await requireLeadScope(leadId);
+  return guard(async () => {
+    const q = (query ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+    const [b] = await db.select({ q: leads.mapQuery }).from(leads).where(eq(leads.id, leadId));
+    if (!b) return { ok: false, message: "Lead não encontrado." };
+    await db.update(leads).set({ mapQuery: q, updatedAt: new Date() }).where(eq(leads.id, leadId));
+    await logAudit(db, { userId: me.id, leadId, entity: "lead", action: q ? "definiu endereço do mapa" : "voltou ao endereço do cadastro no mapa", field: "Endereço do mapa", oldValue: b.q, newValue: q });
+    revalidatePath(`/leads/${leadId}`);
+    revalidatePath("/atender");
+    return { ok: true, message: q ? "Endereço do mapa salvo neste lead." : "Voltou ao endereço do cadastro." };
+  });
 }
