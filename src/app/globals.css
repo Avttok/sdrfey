@@ -621,9 +621,10 @@ html[data-burn-hero], html[data-burn-hero] body { background: var(--fade); }
 html[data-burn-hero] footer { color: rgb(255 255 255 / 0.8); text-shadow: 0 1px 6px rgb(0 0 0 / 0.55); }
 
 /* Telas iniciais: tudo numa tela só (sem rolar), com o rodapé sempre visível. */
-html[data-fit], html[data-fit] body { height: 100dvh; overflow: hidden; }
-html[data-fit] .app-col { height: 100dvh; min-height: 0; }
+html[data-fit], html[data-fit] body { height: var(--fit-h, 100dvh); overflow: hidden; }
+html[data-fit] .app-col { height: var(--fit-h, 100dvh); min-height: 0; max-height: var(--fit-h, 100dvh); flex: none; }
 html[data-fit] .app-col > main { min-height: 0; padding-block: .5rem; overflow: hidden; }
+html[data-fit][data-fit-scroll] .app-col > main { overflow-y: auto; overscroll-behavior: contain; }
 html[data-fit] .app-col > footer { padding-bottom: .5rem; flex-shrink: 0; }
 html[data-fit] .app-col > :not(main):not(footer) { flex-shrink: 0; }
 html[data-fit] .app-col > main > * { min-height: 0; }
