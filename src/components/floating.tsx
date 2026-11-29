@@ -26,9 +26,11 @@ export function Floating({ anchor, open, onClose, children, align = "left", clas
     const maxH = Math.max(140, Math.min(h, down ? below : above));
     const top = down ? r.bottom + gap : Math.max(m, r.top - gap - maxH);
     const left = align === "right" ? Math.max(m, Math.min(r.right - w, vw - w - m)) : Math.max(m, Math.min(r.left, vw - w - m));
-    setPos({ top, left, maxH, w: matchWidth ? r.width : undefined });
+    const next = { top: Math.round(top), left: Math.round(left), maxH: Math.round(maxH), w: matchWidth ? Math.round(r.width) : undefined };
+    // só atualiza se mudou: senão cada medição gera nova renderização, que mede de novo, num laço sem fim
+    setPos((cur) => (cur && cur.top === next.top && cur.left === next.left && cur.maxH === next.maxH && cur.w === next.w ? cur : next));
   };
-  useLayoutEffect(() => { if (!open) { setPos(null); return; } place(); });
+  useLayoutEffect(() => { if (!open) { setPos(null); return; } place(); }, [open, children]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { const t = e.target as Node; if (!pop.current?.contains(t) && !anchor.current?.contains(t)) onClose(); };
