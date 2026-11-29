@@ -836,20 +836,20 @@ function EmailPreview({ subject, html, text }: { subject: string; html: string |
   useEffect(() => setOpen(false), [subject]);
   const big = full > MAIL_COLLAPSED + 40;
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white text-sm text-neutral-900 shadow-sm">
-      <p className="flex items-center gap-1.5 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 font-semibold"><FileText size={14} aria-hidden /> <span className="min-w-0 truncate">{subject}</span></p>
+    <div className="overflow-hidden rounded-2xl border border-line bg-white text-sm text-neutral-900 shadow-sm dark:bg-neutral-900 dark:text-neutral-100">
+      <p className="flex items-center gap-1.5 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 font-semibold dark:border-white/10 dark:bg-white/5"><FileText size={14} aria-hidden /> <span className="min-w-0 truncate">{subject}</span></p>
       <div className="relative">
         <div className="overflow-hidden transition-[max-height] duration-500 ease-out" style={{ maxHeight: big ? (open ? full : MAIL_COLLAPSED) : undefined }}>
-          <div ref={inner} className="p-4">
+          <div ref={inner} className="bg-white p-4 text-neutral-900 dark:[filter:invert(.92)_hue-rotate(180deg)] dark:[&_img]:[filter:invert(1)_hue-rotate(180deg)]">
             {html
               ? <div className="leading-relaxed [&_a]:text-blue-700 [&_a]:underline [&_img]:max-w-full" dangerouslySetInnerHTML={{ __html: html }} />
               : <p className="whitespace-pre-wrap leading-relaxed">{text}</p>}
           </div>
         </div>
-        {big && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent transition-opacity duration-300 ${open ? "opacity-0" : "opacity-100"}`} />}
+        {big && <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent dark:from-neutral-900 transition-opacity duration-300 ${open ? "opacity-0" : "opacity-100"}`} />}
       </div>
       {big && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-center gap-1.5 border-t border-neutral-200 bg-neutral-50 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100">
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-center gap-1.5 border-t border-neutral-200 bg-neutral-50 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100 dark:border-white/10 dark:bg-white/5 dark:text-neutral-200 dark:hover:bg-white/10">
           <ChevronDown size={14} className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`} aria-hidden /> {open ? "Minimizar e-mail" : "Expandir e-mail completo"}
         </button>
       )}

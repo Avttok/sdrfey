@@ -182,7 +182,7 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
       </div>
       {showMap && (a?.street || lead.city) && (
         <div className="flex min-h-60 flex-1 flex-col overflow-hidden rounded-3xl border border-line">
-          <iframe key={mapsQuery} title={`Mapa de ${lead.tradeName ?? lead.company}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="block min-h-60 w-full flex-1" src={`https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`} />
+          <iframe key={mapsQuery} title={`Mapa de ${lead.tradeName ?? lead.company}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="block min-h-60 w-full flex-1 dark:[filter:invert(.92)_hue-rotate(180deg)_contrast(.9)_saturate(.8)]" src={`https://www.google.com/maps?q=${encodeURIComponent(mapsQuery)}&output=embed`} />
           <div className="border-t border-line bg-sunk/50 p-2.5 text-xs">
             {editMap ? (
               <div className="space-y-2">
