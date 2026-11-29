@@ -556,3 +556,16 @@ html[data-hidden] *, html[data-hidden] *::before, html[data-hidden] *::after { a
 html[data-lite] .card-surface, html[data-lite] [role="dialog"], html[data-lite] [role="alertdialog"], html[data-lite] [role="menu"], html[data-lite] [role="listbox"], html[data-lite] [class*="backdrop-blur"] { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 html[data-lite] .card-surface { background-color: color-mix(in srgb, var(--panel) 82%, transparent); }
 /* o modo leve só encurta o blur do vidro: os efeitos e animações (cartas, botão do shuffler, brilhos) ficam sempre ligados */
+
+/* Dial Burner: discador animado */
+@keyframes burn-ring { 0% { transform: scale(0.8); opacity: 0.55; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes burn-eq { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+@keyframes burn-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@keyframes burn-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes burn-flash { 0% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.7); } 100% { box-shadow: 0 0 0 28px rgb(34 197 94 / 0); } }
+.burn-ring { animation: burn-ring 2.2s ease-out infinite; }
+.burn-eq { transform-origin: bottom; animation: burn-eq 0.9s ease-in-out infinite; }
+.burn-sweep { animation: burn-sweep 1.4s ease-in-out infinite; }
+.burn-pop { animation: burn-pop 0.45s ease-out; }
+.burn-flash { animation: burn-flash 0.9s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .burn-ring, .burn-eq, .burn-sweep, .burn-pop, .burn-flash { animation: none; } }

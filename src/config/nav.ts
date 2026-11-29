@@ -20,6 +20,7 @@ export const NAV: NavItem[] = [
   { href: "/metas", label: term("metas"), icon: Target, perm: "tab.metas", group: term("sdr") },
   { href: "/historico", label: term("historico"), icon: History, perm: "tab.historico", group: term("sdr") },
   { href: "/desempenho", label: term("desempenho"), icon: FileSpreadsheet, perm: "tab.desempenho", group: term("sdr") },
+  { href: "/dial-burner-vendas", label: "Dial Burner", icon: Flame, perm: "tab.dial_burner_vendas", group: term("vendas") },
   { href: "/negociacoes", label: term("negociacoes"), icon: Handshake, perm: "tab.negociacoes", group: term("vendas") },
   { href: "/shuffler-vendas", label: term("shuffler_sales"), icon: Play, perm: "tab.shuffler_vendas", group: term("vendas") },
   { href: "/lista-flow-vendas", label: term("lista_flow"), icon: Filter, perm: "tab.lista_flow_vendas", group: term("vendas") },

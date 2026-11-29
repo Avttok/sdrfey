@@ -294,7 +294,9 @@ export function PhoneDock() {
     try { const ok = await vocall.claim(); toast(ok ? "ok" : "warn", ok ? "Ramal assumido por aqui." : "Não consegui entrar no VocallAgent. Feche as janelas da EOX e tente de novo."); } finally { setClaiming(false); }
   };
   // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
-  const noQual = ended && !checking && !call?.qualUrl && !call?.qualLooking;
+  // no Dial Burner o discador mora dentro da própria tela: este botão flutuante some e não libera nada sozinho
+  const burnerPage = /^\/dial-burner/.test(pathname ?? "");
+  const noQual = !burnerPage && ended && !checking && !call?.qualUrl && !call?.qualLooking;
   const [autoLeft, setAutoLeft] = useState<number | null>(null);
   const freed = useRef<number | null>(null);
   useEffect(() => {
@@ -310,6 +312,8 @@ export function PhoneDock() {
   useEffect(() => { if (ended && call && durationSec != null) patchRecent(callDigits, { dur: durationSec, leadId: lead?.id, ficha: lead ? [lead.company, lead.city ? `${lead.city}/${lead.uf}` : null].filter(Boolean).join(" · ") : undefined }); }, [ended, call?.since]); // eslint-disable-line react-hooks/exhaustive-deps
   const tile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-sunk text-xs font-bold transition hover:bg-accent/10 active:scale-95";
   const ghostTile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line text-xs text-muted";
+
+  if (burnerPage) return null;
 
   return (
     <div className="contents embed-hide">

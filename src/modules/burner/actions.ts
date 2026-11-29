@@ -1,7 +1,7 @@
 "use server";
 
 import { and, eq, sql } from "drizzle-orm";
-import { attendanceSessions, db, leadChannels, leads } from "@/db";
+import { attendanceSessions, db, leads } from "@/db";
 import { hasRole } from "@/config/roles";
 import { logAudit } from "@/modules/audit/log";
 import { requirePerm } from "@/modules/auth/guard";
@@ -18,17 +18,20 @@ export type BurnNext = { ok: true; lead: BurnLead } | { ok: false; message: stri
 const asArea = (a: unknown): BurnArea => (a === "vendas" ? "vendas" : "sdr");
 
 async function requireBurner(area: BurnArea) {
-  const me = await requirePerm("tab.dial_burner");
   if (area === "vendas") {
+    const me = await requirePerm("tab.dial_burner_vendas");
     await requirePerm("tab.shuffler_vendas");
-    if (!hasRole(me.roles, "seller")) throw new Error("Só vendedores queimam leads inativos.");
-  } else await requirePerm("tab.comecar");
+    if (!hasRole(me.roles, "seller")) throw new Error("Só vendedores trabalham os leads inativos.");
+    return me;
+  }
+  const me = await requirePerm("tab.dial_burner");
+  await requirePerm("tab.comecar");
   return me;
 }
 
 /**
  * Próximo lead do Dial Burner: o mesmo sorteio do Shuffler (respeita lista ativa, bloqueios, descanso e "já vi hoje"),
- * só que sem abrir o atendimento: a pessoa só entra no atendimento de verdade quando um contato "fisga".
+ * só que sem abrir o atendimento: a pessoa só entra no atendimento de verdade quando um contato atende.
  * Leads sem nenhum número válido são pulados na hora.
  */
 export async function burnNextAction(areaIn: BurnArea): Promise<BurnNext> {
@@ -44,7 +47,7 @@ export async function burnNextAction(areaIn: BurnArea): Promise<BurnNext> {
         const [mine] = await db.execute<{ id: number; started: boolean }>(sql`
           select l.id, exists (select 1 from attendance_sessions s where s.lead_id = l.id and s.user_id = ${me.id} and s.outcome is null and s.started_at is not null) as started
           from leads l where l.locked_by = ${me.id} limit 1`);
-        if (mine?.started) return { ok: false, busy: true, message: "Você já tem um lead em atendimento. Termine em Começar antes de queimar." };
+        if (mine?.started) return { ok: false, busy: true, message: "Você já tem um lead em atendimento. Termine o atendimento antes de começar o Dial Burner." };
         id = await claimNext(me.id);
       } else {
         const s = await claimInactive(me.id);
@@ -90,16 +93,6 @@ export async function burnMissAction(leadId: number): Promise<{ ok: boolean; mes
   if (!r.length) return { ok: false, message: "Este lead não está mais com você." };
   await db.update(attendanceSessions).set({ outcome: "released" }).where(and(eq(attendanceSessions.userId, me.id), eq(attendanceSessions.leadId, leadId), sql`${attendanceSessions.outcome} is null`));
   await logAudit(db, { userId: me.id, leadId, entity: "session", action: "sem contato no Dial Burner", meta: { volta_em_dias: sem_contato_days } });
-  return { ok: true };
-}
-
-/** Marca o número como "Conferir número" (não completou nem caiu na caixa postal) sem invalidá-lo. */
-export async function burnCheckNumberAction(leadId: number, digits: string): Promise<{ ok: boolean }> {
-  const me = await requireBurner("sdr").catch(() => null);
-  if (!me || !Number.isInteger(leadId)) return { ok: false };
-  const d = String(digits ?? "").replace(/\D/g, "");
-  if (d.length < 10) return { ok: false };
-  await db.update(leadChannels).set({ check: true }).where(and(eq(leadChannels.leadId, leadId), eq(leadChannels.kind, "phone"), eq(leadChannels.value, d)));
   return { ok: true };
 }
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { Building2, Flame, Loader2, MapPin, Phone, PhoneOff, SkipForward, Voicemail, X, Zap } from "lucide-react";
+import { Building2, Flame, Loader2, MapPin, PhoneOff, SkipForward, Voicemail, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BurnerPhone } from "@/components/burner-phone";
 import { Portal } from "@/components/portal";
 import { useToast } from "@/components/toast";
 import { useVocall } from "@/components/vocall-provider";
@@ -23,13 +24,12 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * Dial Burner: um Shuffler ultra rápido. Sorteia leads do próprio sistema (mesmas regras do Shuffler), liga para os números de cada um
- * em sequência e só abre o atendimento quando um contato "fisga" (atende de verdade). Quem não atende é registrado e o próximo já sai.
+ * em sequência e só abre o atendimento quando um contato atende (atende de verdade). Quem não atende é registrado e o próximo já sai.
  */
-export function DialBurner({ canSales }: { canSales: boolean }) {
+export function DialBurner({ area }: { area: BurnArea }) {
   const vocall = useVocall();
   const toast = useToast();
   const router = useRouter();
-  const [area, setArea] = useState<BurnArea>("sdr");
   const [running, setRunning] = useState(false);
   const [lead, setLead] = useState<BurnLead | null>(null);
   const [pi, setPi] = useState(0);
@@ -134,12 +134,12 @@ export function DialBurner({ canSales }: { canSales: boolean }) {
     try { await settle(kind); await advance(); } finally { if (alive.current) setBusy(false); }
   };
 
-  /** "Fisgou": o atendimento começa agora. A ligação continua; o contato do número fica aberto para o atendimento registrar. */
+  /** "Atendeu": o atendimento começa agora. A ligação continua; o contato do número fica aberto para o atendimento registrar. */
   const bite = () => {
     if (!lead || busy) return;
     setBusy(true); runId.current += 1;
     setTally((t) => ({ ...t, bites: t.bites + 1 }));
-    toast("ok", "Fisgou! Abrindo o atendimento…");
+    toast("ok", "Atendeu! Abrindo o atendimento…");
     setRunning(false);
     router.push(lead.area === "sdr" ? "/atender" : "/shuffler-vendas");
   };
@@ -172,13 +172,13 @@ export function DialBurner({ canSales }: { canSales: boolean }) {
     return () => clearTimeout(t);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // atalhos: F fisgou · C caixa postal · U URA · N não atendeu · E número errado · P pular lead
+  // atalhos: A atendeu · C caixa postal · U URA · N não atendeu · E número errado · P pular lead
   useEffect(() => {
     if (!running) return;
     const h = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? "")) return;
       const k = e.key.toLowerCase();
-      if (k === "f") bite(); else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") void miss("wrong"); else if (k === "p") void skip();
+      if (k === "a") bite(); else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") void miss("wrong"); else if (k === "p") void skip();
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -188,71 +188,69 @@ export function DialBurner({ canSales }: { canSales: boolean }) {
       <section className="card-surface space-y-4 rounded-3xl p-5">
         <div className="space-y-1">
           <p className="display text-xl">Um Shuffler turbinado</p>
-          <p className="text-sm text-muted">Sorteia leads do sistema (mesmas regras do Shuffler: sua lista ativa primeiro) e liga para os números de cada um em sequência. O atendimento só começa quando um contato <b>fisga</b>, ou seja, atende de verdade. Quem não atende (ou cai na caixa postal ou na URA) é registrado e o próximo já sai.</p>
+          <p className="text-sm text-muted">Sorteia {area === "sdr" ? "leads da Prospecção" : "leads inativos"} (mesmas regras do Shuffler: sua lista ativa primeiro) e liga para os números de cada um em sequência. O atendimento só começa quando um contato <b>atende de verdade</b>. Quem não atende (ou cai na caixa postal ou na URA) é registrado e o próximo já sai.</p>
         </div>
-        {canSales && (
-          <div className="inline-flex rounded-xl bg-sunk p-1 text-sm font-semibold" role="group" aria-label="De onde sortear">
-            {([["sdr", "Prospecção"], ["vendas", "Vendas (inativos)"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={area === k} onClick={() => setArea(k)} className={`rounded-lg px-4 py-2 transition ${area === k ? "bg-accent text-on-accent" : "hover:bg-accent/10"}`}>{l}</button>)}
-          </div>
-        )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Ligar sozinho (sem apertar Ligar a cada número)</label>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={`${btnPrimary} !px-6`} onClick={start}><Flame size={18} aria-hidden /> Começar a queimar</button>
-          {tally.calls > 0 && <span className="text-xs text-muted">Última rodada: {tally.calls} ligações · {tally.bites} fisgada(s)</span>}
+          <button type="button" className={`${btnPrimary} !px-6`} onClick={start}><Flame size={18} aria-hidden /> Começar</button>
+          {tally.calls > 0 && <span className="text-xs text-muted">Última rodada: {tally.calls} ligações · {tally.bites} atendida(s)</span>}
         </div>
-        <p className="text-xs text-muted">Precisa do VocallPhone conectado e livre. Atalhos na tela: <kbd>F</kbd> fisgou · <kbd>C</kbd> caixa postal · <kbd>U</kbd> URA · <kbd>N</kbd> não atendeu · <kbd>E</kbd> número errado · <kbd>P</kbd> pular lead. Quem não tem nenhum número válido é pulado sozinho. Depois de cada ligação o VocallPhone leva uns 15 a 20 s para liberar o ramal.</p>
+        <p className="text-xs text-muted">Precisa do VocallPhone conectado e livre. O discador aparece dentro do Dial Burner (o botão flutuante some nesta tela). Atalhos: <kbd>A</kbd> atendeu · <kbd>C</kbd> caixa postal · <kbd>U</kbd> URA · <kbd>N</kbd> não atendeu · <kbd>E</kbd> número errado · <kbd>P</kbd> pular lead. Quem não tem nenhum número válido é pulado sozinho. Depois de cada ligação o VocallPhone leva uns 15 a 20 s para liberar o ramal.</p>
       </section>
     );
   }
 
-  const answered = !!call?.answered;
-  const ringing = phase === "dial" && live && !answered;
-  const btn = "flex min-h-16 items-center justify-center gap-2 rounded-2xl text-base font-bold transition active:scale-[0.98] disabled:opacity-50";
+  const answered = !!call?.answered && live;
+  const hex = area === "sdr" ? "from-orange-500 to-rose-600" : "from-emerald-500 to-teal-600";
+  const btn = "flex min-h-14 items-center justify-center gap-2 rounded-2xl text-base font-bold transition active:scale-[0.97] disabled:opacity-50";
+  const kbd = "rounded bg-black/10 px-1.5 text-xs";
+  const name = lead ? (lead.tradeName && lead.tradeName.toLowerCase() !== lead.company.toLowerCase() ? lead.tradeName : lead.company) : null;
   return (
     <Portal>
       <div className="fixed inset-0 z-[60] flex flex-col bg-bg text-ink">
         <header className="flex items-center gap-3 border-b border-line px-5 py-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-grad text-on-accent"><Flame size={20} aria-hidden /></span>
-          <div className="min-w-0 flex-1"><p className="display text-lg leading-tight">Dial Burner · {area === "sdr" ? "Prospecção" : "Vendas"}</p><p className="text-xs text-muted">{tally.leads} lead(s) · {tally.calls} ligações · {tally.bites} fisgada(s)</p></div>
+          <span className={`grid size-10 place-items-center rounded-xl bg-gradient-to-br ${hex} text-white shadow-md`}><Flame size={20} aria-hidden /></span>
+          <div className="min-w-0 flex-1"><p className="display text-lg leading-tight">Dial Burner · {area === "sdr" ? "Operador" : "Vendedor"}</p><p className="text-xs text-muted">{tally.leads} lead(s) · {tally.calls} ligações · {tally.bites} atendida(s)</p></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Ligar sozinho</label>
           <button type="button" onClick={() => void stop()} className={btnGhost}><X size={16} aria-hidden /> Sair</button>
         </header>
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6 overflow-y-auto p-6">
-          {phase === "loading" && <p className="flex items-center justify-center gap-2 text-muted"><Loader2 className="animate-spin" size={18} aria-hidden /> Sorteando o próximo lead…</p>}
-          {(phase === "empty" || phase === "error") && (
-            <div className="space-y-4 text-center">
-              <p className="display text-2xl">{phase === "empty" ? "Fim dos leads por agora" : "Opa"}</p>
-              <p className="text-muted">{msg}</p>
-              <div className="flex justify-center gap-2">
-                {phase === "error" && lead && <button type="button" className={btnPrimary} onClick={() => void dialPhone(lead, pi, runId.current)}>Tentar de novo</button>}
-                {phase === "error" && !lead && <button type="button" className={btnPrimary} onClick={() => void nextLead(runId.current)}>Sortear de novo</button>}
-                <button type="button" className={btnGhost} onClick={() => void stop()}>Sair</button>
+        <main className="mx-auto grid w-full max-w-5xl flex-1 content-center gap-6 overflow-y-auto p-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+          <BurnerPhone phase={phase} waitMsg={waitMsg} digits={phone?.value ?? null} name={name} sub={lead && phone ? [`Número ${pi + 1} de ${lead.phones.length}`, phone.person ?? lead.contactName, phone.check ? "conferir número" : null].filter(Boolean).join(" · ") : null} onDial={lead && phone && !auto ? () => void dialPhone(lead, pi, runId.current) : undefined} busy={busy} />
+          <div className="space-y-4">
+            {phase === "loading" && <p className="flex items-center gap-2 text-muted"><Loader2 className="animate-spin" size={18} aria-hidden /> Sorteando o próximo lead…</p>}
+            {(phase === "empty" || phase === "error") && (
+              <div className="card-surface space-y-3 rounded-3xl p-5 text-center">
+                <p className="display text-2xl">{phase === "empty" ? "Fim dos leads por agora" : "Opa"}</p>
+                <p className="text-muted">{msg}</p>
+                <div className="flex justify-center gap-2">
+                  {phase === "error" && lead && <button type="button" className={btnPrimary} onClick={() => void dialPhone(lead, pi, runId.current)}>Tentar de novo</button>}
+                  {phase === "error" && !lead && <button type="button" className={btnPrimary} onClick={() => void nextLead(runId.current)}>Sortear de novo</button>}
+                  <button type="button" className={btnGhost} onClick={() => void stop()}>Sair</button>
+                </div>
               </div>
-            </div>
-          )}
-          {lead && phone && phase !== "loading" && phase !== "empty" && (
-            <>
-              <div className="space-y-1.5 text-center">
-                <p className="flex items-center justify-center gap-2 text-sm text-muted"><Building2 size={15} aria-hidden /> {lead.tradeName && lead.tradeName.toLowerCase() !== lead.company.toLowerCase() ? lead.tradeName : lead.company}{lead.city ? <><MapPin size={14} aria-hidden /> {lead.city}/{lead.uf}</> : null}</p>
-                <p className="figure text-5xl font-bold tracking-wide">{fmtPhone(phone.value)}</p>
-                <p className="text-sm text-muted">Número {pi + 1} de {lead.phones.length}{phone.person ? ` · ${phone.person}` : lead.contactName ? ` · ${lead.contactName}` : ""}{phone.check ? " · conferir número" : ""}</p>
-                <p className="text-sm font-semibold" role="status">{phase === "wait" ? <span className="inline-flex items-center gap-2 text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> {waitMsg}</span> : answered ? <span className="text-ok">Atendeu. É gente ou é gravação?</span> : ringing ? <span className="inline-flex items-center gap-2 text-accent"><Phone size={15} className="script-shake" aria-hidden /> Chamando…</span> : call?.endedAt ? <span className="text-muted">Chamada encerrada</span> : <span className="text-muted">Pronto para ligar</span>}</p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {phase === "dial" && !auto && !call && <button type="button" className={`${btnPrimary} sm:col-span-2 !min-h-14 text-lg`} onClick={() => void dialPhone(lead, pi, runId.current)}><Phone size={20} aria-hidden /> Ligar</button>}
-                <button type="button" disabled={busy} onClick={bite} className={`${btn} sm:col-span-2 !min-h-24 bg-ok text-2xl font-extrabold text-white shadow-lg hover:brightness-110 ${answered ? "animate-pulse" : ""}`}><Zap size={26} aria-hidden /> Fisgou <kbd className="rounded bg-white/20 px-2 text-sm">F</kbd></button>
-                <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${btn} bg-sunk hover:bg-accent/10`}><Voicemail size={18} aria-hidden /> Caixa postal <kbd className="rounded bg-black/10 px-1.5 text-xs">C</kbd></button>
-                <button type="button" disabled={busy} onClick={() => void miss("ura")} className={`${btn} bg-sunk hover:bg-accent/10`}>URA / menu <kbd className="rounded bg-black/10 px-1.5 text-xs">U</kbd></button>
-                <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${btn} bg-sunk hover:bg-accent/10`}><PhoneOff size={18} aria-hidden /> Não atendeu <kbd className="rounded bg-black/10 px-1.5 text-xs">N</kbd></button>
-                <button type="button" disabled={busy} onClick={() => void miss("wrong")} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className="rounded bg-black/10 px-1.5 text-xs">E</kbd></button>
-                <button type="button" disabled={busy} onClick={() => void skip()} className={`${btn} border border-dashed border-line text-sm font-semibold text-muted hover:bg-sunk sm:col-span-2`}><SkipForward size={16} aria-hidden /> Pular este lead <kbd className="rounded bg-black/10 px-1.5 text-xs">P</kbd></button>
-              </div>
-              {busy && <p className="flex items-center justify-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
-            </>
-          )}
+            )}
+            {lead && phone && phase !== "loading" && phase !== "empty" && (
+              <>
+                <div key={lead.id} className="card-in card-surface space-y-1 rounded-3xl p-4">
+                  <p className="flex items-center gap-2 text-lg font-bold leading-tight"><Building2 size={18} className="shrink-0 text-accent" aria-hidden /> {lead.company}</p>
+                  <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">{lead.city && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden /> {lead.city}/{lead.uf}</span>}{lead.contactName && <span>{lead.contactName}{lead.roleTitle ? ` (${lead.roleTitle})` : ""}</span>}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">{lead.phones.map((p, k) => <span key={p.value} className={`figure rounded-full px-2.5 py-0.5 text-xs transition ${k === pi ? "bg-accent text-on-accent font-bold" : k < pi ? "bg-sunk text-muted line-through" : "bg-sunk"}`}>{fmtPhone(p.value)}</span>)}</div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button type="button" disabled={busy} onClick={bite} className={`${btn} sm:col-span-2 !min-h-24 bg-ok text-2xl font-extrabold text-white shadow-lg hover:brightness-110 ${answered ? "burn-flash" : ""}`}><Zap size={26} aria-hidden /> Atendeu <kbd className="rounded bg-white/20 px-2 text-sm">A</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${btn} bg-sunk hover:bg-accent/10`}><Voicemail size={18} aria-hidden /> Caixa postal <kbd className={kbd}>C</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => void miss("ura")} className={`${btn} bg-sunk hover:bg-accent/10`}>URA / menu <kbd className={kbd}>U</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${btn} bg-sunk hover:bg-accent/10`}><PhoneOff size={18} aria-hidden /> Não atendeu <kbd className={kbd}>N</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => void miss("wrong")} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
+                  <button type="button" disabled={busy} onClick={() => void skip()} className={`${btn} border border-dashed border-line text-sm font-semibold text-muted hover:bg-sunk sm:col-span-2`}><SkipForward size={16} aria-hidden /> Pular este lead <kbd className={kbd}>P</kbd></button>
+                </div>
+                {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
+              </>
+            )}
+          </div>
         </main>
         <footer className="grid grid-cols-5 gap-px border-t border-line bg-line text-center text-xs">
-          {([["Ligações", tally.calls], ["Fisgadas", tally.bites], ["Não atendeu", tally.none], ["Caixa postal", tally.voicemail], ["URA", tally.ura]] as const).map(([l, n]) => <div key={l} className="bg-panel py-2"><b className="figure block text-lg">{n}</b><span className="text-muted">{l}</span></div>)}
+          {([["Ligações", tally.calls], ["Atendidas", tally.bites], ["Não atendeu", tally.none], ["Caixa postal", tally.voicemail], ["URA", tally.ura]] as const).map(([l, n]) => <div key={l} className="bg-panel py-2"><b key={n} className="figure burn-pop block text-lg">{n}</b><span className="text-muted">{l}</span></div>)}
         </footer>
       </div>
     </Portal>
