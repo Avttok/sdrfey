@@ -377,6 +377,17 @@ body.dragging, body.dragging * { user-select: none !important; cursor: grabbing 
 .admin-content > * { animation: card-in .45s cubic-bezier(.2,.8,.2,1) backwards; }
 .admin-content section.rounded-2xl, .admin-content section[class*="panel"] { transition: border-color .2s, box-shadow .2s; }
 .admin-content section.rounded-2xl:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+/* Adm 2.0: cartões em vidro tintado, tabelas e campos no mesmo desenho do resto do sistema */
+.admin-content .card-edge.card-surface.rounded-2xl { background-image: linear-gradient(145deg, color-mix(in srgb, var(--accent) 7%, transparent), color-mix(in srgb, var(--accent) 1.5%, transparent) 72%); border-color: color-mix(in srgb, var(--accent) 20%, var(--line)); box-shadow: 0 10px 30px -20px rgb(0 0 0 / .35); }
+.admin-content .card-edge.card-surface.rounded-2xl:hover { box-shadow: 0 14px 36px -18px rgb(0 0 0 / .4); }
+.admin-content table { border-collapse: separate; border-spacing: 0; }
+.admin-content thead th { position: sticky; top: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(6px); }
+.admin-content tbody tr { transition: background-color .15s; }
+.admin-content tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.admin-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .admin-content select, .admin-content textarea { border-radius: .85rem; transition: border-color .15s, box-shadow .15s; }
+.admin-content input:not([type="checkbox"]):not([type="radio"]):focus, .admin-content select:focus, .admin-content textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.admin-content details > summary { list-style: none; }
+.admin-content details > summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .admin-content > * { animation: none; } }
 
 /* Sem barras de rolagem visíveis em todo o site (a rolagem continua funcionando) */
@@ -571,3 +582,6 @@ html[data-lite] .card-surface { background-color: color-mix(in srgb, var(--panel
 .burn-pop { animation: burn-pop 0.45s ease-out; }
 .burn-flash { animation: burn-flash 0.9s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .burn-ring, .burn-eq, .burn-sweep, .burn-pop, .burn-flash { animation: none; } }
+/* Adm 2.0: título de cada bloco com a barrinha de cor do sistema */
+.admin-content section > h2:first-child:not([class*="uppercase"]) { display: flex; align-items: center; gap: .6rem; }
+.admin-content section > h2:first-child:not([class*="uppercase"])::before { content: ""; width: .25rem; height: 1.05em; border-radius: 9999px; background: var(--accent); flex: none; }

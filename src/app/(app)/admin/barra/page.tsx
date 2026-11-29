@@ -1,8 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { PanelTop } from "lucide-react";
-import Link from "next/link";
 import { NavAlign } from "@/components/admin/nav-align";
 import { getSettings } from "@/modules/settings/get";
+import { NavPersonPicker } from "@/components/admin/nav-person-picker";
 import { NavCustomForm } from "@/components/admin/nav-custom-form";
 import { PageHead } from "@/components/page-head";
 import { panelCls } from "@/components/ui";
@@ -30,23 +30,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
   const gl = Object.fromEntries(Object.entries(merged.groups).map(([k, v]) => [k, v.label])), gi = Object.fromEntries(Object.entries(merged.groups).map(([k, v]) => [k, v.icon]));
   const tree = ownTree ?? globalTree ?? defaultTree(hrefs, gl, gi);
   const hadTree = !!(ownTree ?? globalTree);
-  const tab = (active: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold transition ${active ? "bg-grad text-on-accent shadow" : "text-muted hover:text-ink"}`;
   return (
     <div className="space-y-5">
-      <PageHead icon={PanelTop} hex="#6366f1" title="Barra de menus" />
+      <PageHead icon={PanelTop} hex="#6366f1" title="Barra de menus" subtitle="Ordem, nomes e ícones do menu para todos. Cada pessoa ainda pode reordenar o próprio." />
       <section className={`${panelCls} p-5`}><NavAlign initial={(await getSettings()).nav_align} /></section>
       <section className={`${panelCls} space-y-4 p-5`}>
         <h2 className="display text-lg">Nome, ícone e ordem</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <nav className="inline-flex rounded-full border border-line bg-sunk p-1"><Link href="/admin/barra" className={tab(!person)}>Para todos</Link><span className={tab(!!person)}>Individual</span></nav>
-          <form className="flex items-center gap-2">
-            <select name="u" defaultValue={person?.id ?? ""} className="h-9 rounded-lg border border-line bg-panel px-3 text-sm" aria-label="Pessoa">
-              <option value="">Escolher pessoa…</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <button className="h-9 rounded-lg border border-line bg-panel px-3 text-sm font-medium hover:text-accent">Editar</button>
-          </form>
-        </div>
+        <NavPersonPicker current={person?.id ?? 0} people={people.map((p) => ({ id: p.id, name: p.name, hex: "#6366f1" }))} />
         <p className="text-sm text-muted">{person ? `Vale só para ${person.name}; sobrepõe o que for definido para todos.` : "Vale para todo mundo. Só o Adm troca nomes e ícones; cada pessoa ainda reordena o próprio menu. A ordem aqui substitui as ordens pessoais."}</p>
         <NavCustomForm key={person?.id ?? "all"} scope={person ? person.id : "global"} initial={person ? own! : global} base={person ? global : { items: {}, groups: {} }} tree={tree} hadTree={hadTree} />
       </section>

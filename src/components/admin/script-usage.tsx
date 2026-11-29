@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -34,8 +35,9 @@ export function UsageView({ data, days, userId, withTests }: { data: Usage; days
     router.push(`/admin/roteiros/uso${p.size ? `?${p}` : ""}`);
   };
   const csv = `/api/roteiros-uso?${new URLSearchParams({ ...(days ? { days: String(days) } : {}), ...(userId ? { user: String(userId) } : {}), ...(withTests ? { tests: "1" } : {}) })}`;
-  async function purge() {
-    if (!confirm(`Apagar ${data.tests} ligação(ões) de teste do histórico? As ligações de verdade não são tocadas.`)) return;
+  const { ask, dialog } = useConfirm(busy);
+  const purge = () => ask({ title: "Apagar as ligações de teste?", body: `${data.tests} ligação(ões) de teste saem do histórico. As ligações de verdade não são tocadas.`, label: "Sim, apagar", icon: Trash2, onConfirm: doPurge });
+  async function doPurge() {
     setBusy(true); const r = await purgeTestRunsAction().catch(() => null); setBusy(false);
     if (r?.ok) { toast("ok", `${r.removed} ligação(ões) de teste apagada(s).`); router.refresh(); } else toast("bad", "Não consegui apagar.");
   }
@@ -61,6 +63,7 @@ export function UsageView({ data, days, userId, withTests }: { data: Usage; days
         <section className={`${panelCls} p-4`}><h2 className="mb-2 font-bold">Objeções mais enfrentadas</h2>{data.objections.length === 0 ? <p className="text-sm text-muted">Nenhuma ainda.</p> : <ul className="space-y-1 text-sm">{data.objections.map((o) => <li key={o.title} className="flex justify-between gap-3"><span>{o.title}</span><b>{o.times}</b></li>)}</ul>}</section>
         <section className={`${panelCls} p-4`}><h2 className="mb-2 font-bold">Onde as ligações param</h2>{data.stops.length === 0 ? <p className="text-sm text-muted">Nenhuma ligação parada.</p> : <ul className="space-y-1 text-sm">{data.stops.map((o) => <li key={o.title} className="flex justify-between gap-3"><span>{o.title}</span><b>{o.times}</b></li>)}</ul>}</section>
       </div>
+      {dialog}
     </div>
   );
 }

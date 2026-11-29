@@ -1,10 +1,11 @@
 "use client";
 
-import { Flame, Sparkles, Trash2 } from "lucide-react";
+import { Database, Flame, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useRun } from "@/components/use-run";
-import { btnGhost, inputCls, panelCls } from "@/components/ui";
+import { btnGhost, inputCls } from "@/components/ui";
+import { glass, Mark, StatRow, Tile } from "@/components/theme-kit";
 import { purgeCategoryAction, purgeEverythingAction } from "@/modules/admin/purge";
 import { cleanTempAction } from "@/modules/admin/temp-clean-action";
 import { CONFIRM_WORD, NUKE_WORD, PURGE_CATEGORIES, type PurgeCategory, type PurgeKey } from "@/modules/admin/purge-spec";
@@ -26,17 +27,22 @@ export function PurgeCategories({ counts }: { counts: Counts }) {
   const [withAudit, setWithAudit] = useState(false);
   const [withCatalog, setWithCatalog] = useState(false);
   const groups = [...new Set(PURGE_CATEGORIES.map((c) => c.group))];
+  const HUES = ["#6366f1", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6", "#14b8a6"];
+  const totalRows = PURGE_CATEGORIES.reduce((a, c) => a + (counts[c.key]?.total ?? 0), 0);
+  const totalBytes = PURGE_CATEGORIES.reduce((a, c) => a + (counts[c.key]?.bytes ?? 0), 0);
+  const totalTest = PURGE_CATEGORIES.reduce((a, c) => a + (counts[c.key]?.test ?? 0), 0);
 
   return (
     <div className="space-y-6">
-      <section className={`${panelCls} flex flex-wrap items-center gap-4 border-accent/40 bg-accent/5 p-4`}>
-        <span className="grid size-11 place-items-center rounded-xl bg-grad text-on-accent"><Sparkles size={20} aria-hidden /></span>
+      <StatRow stats={[{ label: "Registros no total", value: nf(totalRows), icon: Database, hex: "#6366f1" }, { label: "Espaço em disco", value: size(totalBytes), icon: Database, hex: "#0ea5e9" }, { label: "Dados de teste", value: nf(totalTest), icon: Sparkles, hex: "#ec4899" }]} />
+      <section className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl border-[1.5px] p-4" style={glass("#10b981", 16, 3)}>
+        <Tile icon={Sparkles} hex="#10b981" />
         <div className="min-w-0 flex-1"><h2 className="font-semibold">Limpeza rápida de temporários</h2><p className="text-sm text-muted">Remove só o que se refaz sozinho: capturas do Ao vivo, pulos vencidos, notificações lidas com mais de 30 dias, consultas de CNPJ com mais de 90 dias e presença antiga. Não toca em leads, negociações nem no Registro. O sistema também faz isso sozinho todo dia.</p></div>
         <button type="button" className={btnGhost} disabled={pending} onClick={() => run(() => cleanTempAction(), undefined, () => router.refresh(), "Limpando…")}><Sparkles size={15} aria-hidden /> Limpar agora</button>
       </section>
-      {groups.map((g) => (
+      {groups.map((g, gi) => { const hue = HUES[gi % HUES.length]; return (
         <section key={g} className="space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{g}</h2>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className="h-4 w-1 rounded-full" style={{ background: hue }} />{g}</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {PURGE_CATEGORIES.filter((c) => c.group === g).map((c) => {
               const n = counts[c.key];
@@ -44,7 +50,8 @@ export function PurgeCategories({ counts }: { counts: Counts }) {
               const bf = c.time ? before[c.key] ?? "" : "";
               const shown = sc === "test" ? n.test ?? 0 : n.total;
               return (
-                <article key={c.key} className={`${panelCls} flex flex-col gap-3 p-4`}>
+                <article key={c.key} className="relative flex flex-col gap-3 overflow-hidden rounded-3xl border-[1.5px] p-4" style={glass(hue, 10, 2)}>
+                  <Mark icon={Trash2} hex={hue} size={110} className="opacity-[.06]" />
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <h3 className="font-semibold leading-tight">{c.label}</h3>
@@ -75,9 +82,9 @@ export function PurgeCategories({ counts }: { counts: Counts }) {
             })}
           </div>
         </section>
-      ))}
+      ); })}
 
-      <section className="space-y-3 rounded-2xl border-2 border-danger/50 bg-danger/5 p-5">
+      <section className="space-y-3 rounded-3xl border-2 border-danger/50 p-5" style={glass("#dc2626", 14, 3)}>
         <h2 className="flex items-center gap-2 font-semibold text-danger"><Flame size={18} aria-hidden /> Zona de perigo: zerar o sistema</h2>
         <p className="text-sm text-muted">Apaga todos os leads e tudo que depende deles (negociações, cotações, visitas, interações, atendimentos) e o chat. <b className="text-ink">Continuam:</b> usuários, permissões, metas, tags, modelos de e-mail e parâmetros. Faça um backup em Exportar antes.</p>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   return (
     <div className="space-y-5">
-      <PageHead icon={Settings2} hex="#64748b" title="Parâmetros" />
+      <PageHead icon={Settings2} hex="#64748b" title="Parâmetros" subtitle="SDR: regras do sorteio · Vendas: avisos das negociações · Segurança do acesso." />
       <SettingsForm initial={await getSettings()} />
     </div>
   );

@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, FolderPlus, RotateCcw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react";
 import { useRun } from "@/components/use-run";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
+import { glass } from "@/components/theme-kit";
 import { NAV } from "@/config/nav";
 import { NAV_ICONS, type NavCustom } from "@/config/nav-icons";
 import { saveNavTreeAction } from "@/modules/admin/user-prefs";
@@ -62,7 +63,7 @@ export function NavCustomForm({ scope, initial, base, tree: tree0, hadTree }: { 
     const n = NAV.find((x) => x.href === href); if (!n) return null;
     const own = c.items[href] ?? {}, inh = base.items[href] ?? {};
     return (
-      <li key={href} className="flex flex-wrap items-center gap-2 rounded-xl bg-sunk px-3 py-2">
+      <li key={href} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-panel/70 px-3 py-2 transition hover:border-accent/40">
         <IconPick value={own.icon ?? inh.icon} fallback={(inh.icon && NAV_ICONS[inh.icon]) || n.icon} onChange={(k) => setItem(href, { icon: k })} />
         <input className={`${inputCls} !h-10 min-w-[8rem] flex-1`} maxLength={24} placeholder={`${n.group ? `${n.group} · ` : ""}${inh.label ?? n.label}`} value={own.label ?? ""} onChange={(e) => setItem(href, { label: e.target.value })} aria-label={`Nome de ${n.label}`} />
         <select aria-label={`Pasta de ${n.label}`} value={current} onChange={(e) => moveTo(href, e.target.value)} className="h-10 rounded-lg border border-line bg-panel px-2 text-xs">
@@ -82,7 +83,7 @@ export function NavCustomForm({ scope, initial, base, tree: tree0, hadTree }: { 
         {tree.map((n, i) => n.type === "link"
           ? itemRow(n.href, i, tree.length, (d) => moveTop(i, d), "")
           : (
-            <li key={n.id} className="rounded-2xl border-2 border-line p-2.5">
+            <li key={n.id} className="rounded-3xl border-[1.5px] p-3 shadow-sm" style={glass("#6366f1", 9, 2)}>
               <div className="flex flex-wrap items-center gap-2 pb-2">
                 <IconPick value={n.icon} fallback={NAV_ICONS.grid} onChange={(k) => patchFolder(n.id, { icon: k })} />
                 <input className={`${inputCls} !h-10 min-w-[8rem] flex-1 font-semibold`} maxLength={24} value={n.label} onChange={(e) => patchFolder(n.id, { label: e.target.value })} aria-label="Nome da pasta" />
@@ -101,7 +102,9 @@ export function NavCustomForm({ scope, initial, base, tree: tree0, hadTree }: { 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnGhost} onClick={addFolder}><FolderPlus size={16} aria-hidden /> Nova pasta</button>
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-panel/95 p-3 shadow-lg backdrop-blur">
+        {dirty && <span className="mr-1 text-sm font-medium text-warn">Alterações não salvas</span>}
+        <span className="flex-1" />
         <button type="button" className={btnPrimary} disabled={pending || !dirty} onClick={save}>{scope === "global" ? "Salvar para todos" : "Salvar para esta pessoa"}</button>
         <button type="button" className={btnGhost} disabled={pending} onClick={() => { setC({ items: {}, groups: {} }); setTree(defaultTree(NAV.map((n) => n.href))); setIsDefault(true); }}>Restaurar padrão</button>
       </div>

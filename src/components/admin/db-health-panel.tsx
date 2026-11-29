@@ -3,6 +3,7 @@
 import { TableBrowser } from "@/components/admin/table-browser";
 import { Activity, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { PageHead } from "@/components/page-head";
 import { btnGhost } from "@/components/ui";
 import { glass } from "@/components/theme-kit";
 import { Trash2, Sparkles } from "lucide-react";
@@ -64,15 +65,10 @@ export function DbHealthPanel() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-xl bg-grad-soft text-accent"><Activity size={22} aria-hidden /></span>
-        <div className="min-w-0 flex-1">
-          <h1 className="display text-2xl">Saúde do sistema</h1>
-          <p className="text-xs text-muted">{data ? `${data.version ?? "PostgreSQL"} · atualizado ${when(data.at)}` : "Consultando…"}</p>
-        </div>
+      <PageHead icon={Activity} hex="#0ea5e9" title="Saúde do sistema" subtitle={data ? `${data.version ?? "PostgreSQL"} · atualizado ${when(data.at)}` : "Consultando…"}>
         {worst && <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${tone[worst]}`}><i className={`size-2 rounded-full ${dot[worst]}`} />{worst === "ok" ? "Tudo certo" : worst === "warn" ? "Atenção" : "Problema"}</span>}
         <button type="button" className={`${btnGhost} !py-1.5`} onClick={load} disabled={pending}><RefreshCw size={14} className={pending ? "animate-spin" : ""} aria-hidden /> Atualizar</button>
-      </header>
+      </PageHead>
             <div className="space-y-5">
               {err && <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{err}</p>}
               {!data && !err && <p className="py-10 text-center text-sm text-muted">Consultando o banco…</p>}
