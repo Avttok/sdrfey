@@ -80,18 +80,18 @@ export function BurnerHero({ area, auto, onAuto, onStart, last, running, onOpen 
 
       <div className="relative z-[2] flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-2 pb-6 text-center text-white">
         <div className="sh-rise space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-[.4em] text-white/60">{warm ? "Prospecção" : "Vendas · leads inativos"}</p>
-          <h2 className="display text-4xl sm:text-6xl" style={{ backgroundImage: `linear-gradient(90deg,#fff,${c.c},${c.a})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>DIAL BURNER</h2>
+          <p className="font-bold uppercase tracking-[.4em] text-white/60" style={{ fontSize: "clamp(.65rem, 1.6dvh, 1rem)" }}>{warm ? "Prospecção" : "Vendas · leads inativos"}</p>
+          <h2 className="display leading-none" style={{ fontSize: "clamp(2.25rem, min(8.5vw, 11dvh), 7.5rem)", backgroundImage: `linear-gradient(90deg,#fff,${c.c},${c.a})`, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>DIAL BURNER</h2>
         </div>
 
-        <div className="sh-rise relative grid size-64 place-items-center" style={{ "--d": ".2s" } as React.CSSProperties}>
-          {[0, 1.2, 2.4].map((d) => <span key={d} aria-hidden className="burn-ripple absolute size-40 rounded-full border-2" style={{ borderColor: mix(c.a, 60), "--d": `${d}s` } as React.CSSProperties} />)}
+        <div className="sh-rise relative grid place-items-center" style={{ "--d": ".2s", "--s": "clamp(15rem, min(58dvh, 80vw), 42rem)", "--is": "clamp(2.25rem, calc(var(--s) * .11), 3.5rem)", width: "var(--s)", height: "var(--s)" } as React.CSSProperties}>
+          {[0, 1.2, 2.4].map((d) => <span key={d} aria-hidden className="burn-ripple absolute rounded-full border-2" style={{ width: "calc(var(--s) * .3)", height: "calc(var(--s) * .3)", borderColor: mix(c.a, 60), "--d": `${d}s` } as React.CSSProperties} />)}
           <div aria-hidden className="burn-orbit absolute inset-0" style={{ "--t": "34s" } as React.CSSProperties}>
             {ORBIT.map((I, i) => { const ang = (i / ORBIT.length) * 360; return (
-              <span key={i} className="absolute left-1/2 top-1/2 -ml-5 -mt-5 size-10" style={{ transform: `rotate(${ang}deg) translateY(-6.4rem) rotate(${-ang}deg)` }}><span className="grid size-10 place-items-center rounded-xl border border-white/15 bg-white/10 text-white/85 backdrop-blur"><I size={17} /></span></span>
+              <span key={i} className="absolute left-1/2 top-1/2" style={{ width: 0, height: 0, transform: `rotate(${ang}deg) translateY(calc(var(--s) * -.4)) rotate(${-ang}deg)` }}><span className="absolute grid place-items-center rounded-xl border border-white/15 bg-white/10 text-white/85 backdrop-blur" style={{ width: "var(--is)", height: "var(--is)", marginLeft: "calc(var(--is) * -.5)", marginTop: "calc(var(--is) * -.5)" }}><I size={20} /></span></span>
             ); })}
           </div>
-          <button type="button" onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid size-36 place-items-center">
+          <button type="button" style={{ width: "calc(var(--s) * .52)", height: "calc(var(--s) * .52)" }} onClick={running ? onOpen : onStart} aria-label={running ? "Abrir o Dial Burner em andamento" : "Começar o Dial Burner"} className="burn-go relative grid place-items-center">
             <Fire a={c.a} b={c.b} c={c.c} />
           </button>
         </div>

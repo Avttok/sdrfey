@@ -5,7 +5,7 @@ import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { outcomeOf } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { announceDone, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
-import { SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Mail, MessageCircle, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
+import { Pencil, SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Mail, MessageCircle, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { invalidReq } from "@/components/invalid-confirm";
@@ -673,21 +673,18 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
                     </div>
                     <div className="flex items-center gap-2">
                       {(acted("call", p.value) || outcomes[outKey("call", p.value)]) && <ResultMenu channel="call" target={fmtPhone(p.value)} onCheck={() => run(() => markCheckAction(lead.id, p.id, !p.check), p.check ? "Marca de conferir removida." : "Número marcado para conferir.")} checked={!!p.check} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("call", p.value)]} pulse={acted("call", p.value) && !outcomes[outKey("call", p.value)]} suggest={touchHint("call", p.value)} onPick={(r) => pickResult("call", p.value, p.personId ?? null, r)} />}
-                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); if (scripts.length) { setRightMode("script"); setTimeout(() => vocall.setPanel(false), 700); } }}><Phone size={15} aria-hidden /> Ligar</button>
-                      <button type="button" className={`${btnGhost} !px-3`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
+                      <button type="button" disabled={vocall.configured && vocall.ready === false} className={`${btnPrimary} flex-1 !min-h-9 !py-1.5 !text-sm disabled:opacity-50`} onClick={() => { setCallId(p.id); markSent("call", p.value); void callNumber(p.value, lead.tradeName ?? lead.company, toast, vocall, lead, p.personId ?? null); if (scripts.length) { setRightMode("script"); setTimeout(() => vocall.setPanel(false), 700); } }}><Phone size={14} aria-hidden /> Ligar</button>
+                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5`} aria-label="Copiar número" title="Copiar número" onClick={() => { void copy(p.value, toast); markSent("call", p.value); void trackTouch({ leadId: lead.id, channel: "call", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }}><Copy size={16} aria-hidden /></button>
+                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5`} aria-label="Editar número" title="Editar" onClick={() => setEditPhone({ id: p.id, v: fmtPhone(p.value) })}><Pencil size={16} aria-hidden /></button>
+                      <button type="button" className={`${btnGhost} !min-h-9 !px-2.5 text-danger`} aria-label="Apagar número" title="Apagar" onClick={() => ask({ title: "Remover este contato?", body: `${fmtPhone(p.value)} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, p.id), "Contato removido.") })}><Trash2 size={16} aria-hidden /></button>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs">
-                      {editPhone?.id === p.id ? (
-                        <form className="flex flex-1 gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = editPhone.v; setEditPhone(null); run(() => editChannelAction(lead.id, p.id, v), "Número corrigido."); }}>
-                          <input className={`${inputCls} !py-1`} value={editPhone.v} autoFocus onChange={(e) => setEditPhone({ id: p.id, v: e.target.value })} aria-label="Corrigir número" />
-                          <button type="submit" className={`${btnPrimary} !px-3 !py-1`}>Salvar</button>
-                          <button type="button" className={`${btnGhost} !px-3 !py-1`} onClick={() => setEditPhone(null)}>Cancelar</button>
-                        </form>
-                      ) : (<>
-                        <button type="button" className="rounded-lg px-2 py-1 text-muted hover:bg-sunk hover:text-ink" onClick={() => setEditPhone({ id: p.id, v: fmtPhone(p.value) })}>Editar</button>
-                        <button type="button" className="rounded-lg px-2 py-1 text-muted hover:bg-sunk hover:text-danger" onClick={() => ask({ title: "Remover este contato?", body: `${fmtPhone(p.value)} será removido do cadastro do lead.`, label: "Sim, remover", icon: Trash2, onConfirm: () => run(() => removeChannelAction(lead.id, p.id), "Contato removido.") })}>Remover</button>
-                      </>)}
-                    </div>
+                    {editPhone?.id === p.id && (
+                      <form className="flex gap-1.5 text-xs" onSubmit={(e) => { e.preventDefault(); const v = editPhone.v; setEditPhone(null); run(() => editChannelAction(lead.id, p.id, v), "Número corrigido."); }}>
+                        <input className={`${inputCls} !py-1`} value={editPhone.v} autoFocus onChange={(e) => setEditPhone({ id: p.id, v: e.target.value })} aria-label="Corrigir número" />
+                        <button type="submit" className={`${btnPrimary} !px-3 !py-1`}>Salvar</button>
+                        <button type="button" className={`${btnGhost} !px-3 !py-1`} onClick={() => setEditPhone(null)}>Cancelar</button>
+                      </form>
+                    )}
                     {p.check && <SentTag><SearchCheck size={12} aria-hidden className="mr-1 inline text-warn" />Conferir número: pode haver algo errado com ele</SentTag>}
                     {sentBy("call", p.value) && <SentTag>Ligação feita por {sentBy("call", p.value)}</SentTag>}
                   </li>

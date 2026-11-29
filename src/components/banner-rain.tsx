@@ -21,7 +21,7 @@ const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.
  * Chuva suave no banner: o ícone de perfil da pessoa, os ícones dos cargos dela e a marca da FEY caem devagar.
  * Fica atrás do conteúdo, não recebe cliques e para quando a pessoa pede menos animação.
  */
-export function BannerRain({ avatar, roles, count = 16, field = false, egg }: { /** Mostra ovos dourados na chuva (padrão: se a pessoa logada achou o segredo) */ egg?: boolean; avatar?: string | null; roles: readonly Role[]; count?: number; /** Tela cheia (Shuffler): mais ícones, do campo e da oficina, e a chuva cobre a tela toda. */ field?: boolean }) {
+export function BannerRain({ avatar, roles, count = 16, field = false, egg, slow = 1 }: { /** Multiplica a duração da queda (maior = mais lento) */ slow?: number; /** Mostra ovos dourados na chuva (padrão: se a pessoa logada achou o segredo) */ egg?: boolean; avatar?: string | null; roles: readonly Role[]; count?: number; /** Tela cheia (Shuffler): mais ícones, do campo e da oficina, e a chuva cobre a tela toda. */ field?: boolean }) {
   const mine = useMyEgg();
   const eggs = egg ?? mine;
   const Mine = (avatar && AVATAR_BY_KEY.get(avatar)?.icon) || UserRound;
@@ -39,7 +39,7 @@ export function BannerRain({ avatar, roles, count = 16, field = false, egg }: { 
         const z = rnd(i, 1);
         const size = Math.round(8 + z * 16) + (field ? 6 : 0);
         const blur = z < 0.3 ? 0.6 : z > 0.8 ? 1.6 : 0;
-        const style = { left: `${(i / count) * 100 + rnd(i, 2) * (100 / count) - 3}%`, "--dur": `${13 - z * 7 + rnd(i, 3) * 3}s`, "--del": `${-rnd(i, 4) * 14}s`, "--pos": ((i * 0.618034 + rnd(i, 8) * 0.25) % 1).toFixed(3), "--rot": `${Math.round((rnd(i, 5) - 0.5) * 80)}deg`, "--dist": field ? "112vh" : `${150 + Math.round(rnd(i, 7) * 90)}px`, opacity: k === "egg" ? 0.55 + z * 0.35 : (field ? 0.18 : 0.12) + z * (field ? 0.3 : 0.22) + rnd(i, 6) * 0.08, color: field ? "color-mix(in srgb, var(--accent) 65%, var(--ink))" : undefined, filter: blur ? `blur(${blur}px)` : undefined } as React.CSSProperties;
+        const style = { left: `${(i / count) * 100 + rnd(i, 2) * (100 / count) - 3}%`, "--dur": `${(13 - z * 7 + rnd(i, 3) * 3) * slow}s`, "--del": `${-rnd(i, 4) * 14}s`, "--pos": ((i * 0.618034 + rnd(i, 8) * 0.25) % 1).toFixed(3), "--rot": `${Math.round((rnd(i, 5) - 0.5) * 80)}deg`, "--dist": field ? "112vh" : `${150 + Math.round(rnd(i, 7) * 90)}px`, opacity: k === "egg" ? 0.55 + z * 0.35 : (field ? 0.18 : 0.12) + z * (field ? 0.3 : 0.22) + rnd(i, 6) * 0.08, color: field ? "color-mix(in srgb, var(--accent) 65%, var(--ink))" : undefined, filter: blur ? `blur(${blur}px)` : undefined } as React.CSSProperties;
         return (
           <span key={i} className={`rain-drop absolute -top-6 ${field ? "" : "text-white"}`} style={style}>
             {k === "egg" ? <EggBadge size={Math.round(size * 0.9)} title="" /> : typeof k === "number" ? (() => { const I = FIELD[k]; return <I size={size} />; })() : k === "fey" ? <FeyMark size={size} color="currentColor" /> : k === "me" ? <Mine size={size} /> : (() => { const I = ROLE_ICON[k]; return <I size={size} />; })()}

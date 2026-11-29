@@ -67,7 +67,7 @@ export function ShuffleAmbient({ avatar, roles }: { avatar?: string | null; role
       <AmbientFlag />
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 3%, var(--bg)) 48%, color-mix(in srgb, var(--accent) 9%, var(--bg)) 100%)" }} />
-        <BannerRain field count={36} avatar={avatar} roles={roles} />
+        <div className="absolute inset-0 opacity-60"><BannerRain field count={36} slow={2} avatar={avatar} roles={roles} /></div>
       </div>
     </>
   );
