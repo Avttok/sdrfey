@@ -32,7 +32,7 @@ export async function SellerHistory({ userId, sp }: { userId: number; sp: Record
         { icon: Trophy, label: "Vendas fechadas", value: won.length, hint: fmtBRL(total), hex: "#10b981" },
         { icon: PhoneCall, label: "Contatos feitos", value: rows.reduce((a, r) => a + r.contacts, 0), hex: "#3b82f6" },
         { icon: FileText, label: "Cotações enviadas", value: rows.reduce((a, r) => a + r.quotes, 0), hex: "#8b5cf6" },
-      ]} />
+      ]}><Link prefetch={false} className={btnPrimary} href="/atividade">Toda a atividade</Link></PageHead>
       <FilterBar id="historico-vendas" active={[f.q, f.stage, f.from, f.to].filter(Boolean).length}>
       <form className="flex flex-wrap items-end gap-3" action="/historico-vendas">
         <label className="block min-w-48 flex-1 text-sm"><span className="mb-1 block text-muted">Buscar cliente</span><input name="q" defaultValue={f.q} className={inputCls} placeholder="Nome da empresa" /></label>

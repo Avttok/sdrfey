@@ -72,6 +72,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <Link prefetch={false} className={btnGhost} href={preset(7)}>7 dias</Link>
         <Link prefetch={false} className={btnGhost} href={preset(30)}>30 dias</Link>
         <Link prefetch={false} className={btnGhost} href="/historico">Tudo</Link>
+        <Link prefetch={false} className={btnPrimary} href="/atividade">Toda a atividade</Link>
       </PageHead>
 
       {spark.length > 1 && (

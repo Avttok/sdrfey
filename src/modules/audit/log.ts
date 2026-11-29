@@ -7,7 +7,7 @@ export type AuditEntry = {
   /** Quem fez. Nulo = o sistema (automático / BOT). */
   userId?: number | null;
   leadId?: number | null;
-  entity: "lead" | "user" | "tag" | "setting" | "import" | "visit" | "rep" | "template" | "goal" | "session" | "deal" | "purge" | "shop" | "chat" | "script";
+  entity: "lead" | "user" | "tag" | "setting" | "import" | "visit" | "rep" | "template" | "goal" | "session" | "deal" | "purge" | "shop" | "chat" | "script" | "task" | "list";
   action: string;
   field?: string | null;
   oldValue?: unknown;

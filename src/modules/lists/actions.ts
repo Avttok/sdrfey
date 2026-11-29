@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, leadListItems, leadLists } from "@/db";
 import { LIST_MAX_PER_USER, cleanListFilters, type ListFilters } from "@/config/lists";
+import { logAudit } from "@/modules/audit/log";
 import { requirePerm } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
 import { claimNext } from "@/modules/leads/sorter";
@@ -58,8 +59,10 @@ export async function saveListAction(input: { id?: number; kind: ListKind; name:
     }
     reserved = await fillList(tx, kind, filters, me.id, id);
   });
+  await logAudit(db, { userId: me.id, entity: "list", action: "salvou lista", field: p.data.name, newValue: `${reserved} leads`, meta: { tipo: kind } });
   paths(kind);
-  const base = `${reserved} lead${reserved === 1 ? "" : "s"} reservado${reserved === 1 ? "" : "s"} na lista.`;
+  const base = `${reserved}
+   lead${reserved === 1 ? "" : "s"} reservado${reserved === 1 ? "" : "s"} na lista.`;
   return { ok: true, message: input.activate ? `Lista salva e ativa. ${base} O botão aparece no Shuffler.` : `Lista salva. ${base}` };
 }
 
@@ -70,6 +73,7 @@ export async function setActiveListAction(kindRaw: unknown, id: number | null): 
     await tx.update(leadLists).set({ active: false }).where(and(eq(leadLists.ownerId, me.id), eq(leadLists.kind, kind)));
     if (id) await tx.update(leadLists).set({ active: true }).where(and(eq(leadLists.id, id), eq(leadLists.ownerId, me.id), eq(leadLists.kind, kind), isNull(leadLists.sharedAt)));
   });
+  await logAudit(db, { userId: me.id, entity: "list", action: id ? "ativou lista" : "desativou lista", meta: { lista: id, tipo: kind } });
   paths(kind);
   return { ok: true, message: id ? "Lista ativada." : "Lista desativada: o Shuffler volta a sortear de tudo." };
 }
@@ -78,6 +82,7 @@ export async function deleteListAction(kindRaw: unknown, id: number): Promise<Ac
   const kind = kindOf(kindRaw);
   const me = await requirePerm(permOf(kind));
   await db.delete(leadLists).where(me.isAdmin ? and(eq(leadLists.id, id), eq(leadLists.kind, kind)) : and(eq(leadLists.id, id), eq(leadLists.ownerId, me.id), eq(leadLists.kind, kind)));
+  await logAudit(db, { userId: me.id, entity: "list", action: "excluiu lista", meta: { lista: id, tipo: kind } });
   paths(kind);
   return { ok: true, message: "Lista excluída. Os leads voltaram a ficar livres." };
 }
@@ -92,6 +97,7 @@ export async function zeroListAction(kindRaw: unknown, id: number): Promise<Acti
     await tx.delete(leadListItems).where(eq(leadListItems.listId, own));
     await tx.update(leadLists).set({ active: false, sharedAt: null }).where(eq(leadLists.id, own));
   });
+  await logAudit(db, { userId: me.id, entity: "list", action: "zerou lista", meta: { lista: own, tipo: kind } });
   paths(kind);
   return { ok: true, message: "Lista zerada: os leads foram liberados e o espaço está livre." };
 }
@@ -107,6 +113,7 @@ export async function shareListAction(kindRaw: unknown, id: number, share: boole
     if (!r?.n) return fail("Esta lista está vazia: não há leads para compartilhar.");
     await db.update(leadLists).set({ sharedAt: new Date(), active: false }).where(eq(leadLists.id, own));
   } else await db.update(leadLists).set({ sharedAt: null }).where(eq(leadLists.id, own));
+  await logAudit(db, { userId: me.id, entity: "list", action: share ? "compartilhou lista" : "cancelou compartilhamento da lista", meta: { lista: own, tipo: kind } });
   paths(kind);
   return { ok: true, message: share ? "Lista compartilhada. Ela continua ocupando seu espaço até alguém resgatar." : "Compartilhamento cancelado: a lista voltou para você." };
 }
@@ -119,6 +126,7 @@ export async function claimSharedListAction(kindRaw: unknown, id: number): Promi
   const r = await db.update(leadLists).set({ ownerId: me.id, sharedAt: null, active: false })
     .where(and(eq(leadLists.id, id), eq(leadLists.kind, kind), isNotNull(leadLists.sharedAt), ne(leadLists.ownerId, me.id))).returning({ id: leadLists.id });
   if (!r[0]) return fail("Esta lista não está mais disponível: alguém já resgatou ou ela foi retirada.");
+  await logAudit(db, { userId: me.id, entity: "list", action: "resgatou lista", meta: { lista: id, tipo: kind } });
   paths(kind);
   return { ok: true, message: "Lista resgatada! Ela já está em Minhas listas; ative-a para usar no Shuffler." };
 }
