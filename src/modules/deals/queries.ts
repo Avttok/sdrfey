@@ -73,7 +73,7 @@ export function onePerClient<T extends DealRow>(rows: T[]): T[] {
   }).sort((a, b) => (a.id === b.id ? 0 : rows.findIndex((r) => r.id === a.id) - rows.findIndex((r) => r.id === b.id)));
 }
 
-export async function listDeals(meId: number, team: boolean, opts: { includeTest?: boolean } = {}): Promise<DealRow[]> {
+export async function listDeals(meId: number, team: boolean, opts: { includeTest?: boolean; seeAll?: boolean } = {}): Promise<DealRow[]> {
   const cfg = await getSettings();
   const eoxBase = await eoxBaseUrl();
   const rules = { newUntouchedHours: cfg.deal_new_untouched_hours, poolHours: cfg.deal_pool_hours, quoteChaseDays: cfg.deal_quote_chase_days, staleDays: cfg.deal_stale_days };
@@ -86,7 +86,7 @@ export async function listDeals(meId: number, team: boolean, opts: { includeTest
     .innerJoin(leads, eq(leads.id, deals.leadId))
     .leftJoin(seller, eq(seller.id, deals.sellerId))
     .leftJoin(sdr, eq(sdr.id, deals.sdrId))
-    .where(and(sql`(${deals.sellerId} is null or ${seller.inMetrics} or ${deals.sellerId} = ${meId})`, team ? undefined : sql`(${deals.sellerId} = ${meId} or ${deals.sellerId} is null)`, opts.includeTest ? undefined : eq(deals.isTest, false), eq(deals.importPending, false)))
+    .where(and(opts.seeAll ? undefined : sql`(${deals.sellerId} is null or ${seller.inMetrics} or ${deals.sellerId} = ${meId})`, team ? undefined : sql`(${deals.sellerId} = ${meId} or ${deals.sellerId} is null)`, opts.includeTest ? undefined : eq(deals.isTest, false), eq(deals.importPending, false)))
     .orderBy(desc(deals.updatedAt));
   const iso = (v: Date | null) => (v ? v.toISOString() : null);
   const out = rows.map(({ d, ...x }) => {

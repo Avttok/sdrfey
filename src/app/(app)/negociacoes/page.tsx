@@ -53,7 +53,7 @@ export default async function DealsPage() {
   const team = !!me.permissions["deals.team"];
   const canClaim = me.roles.includes("seller") || team;
   const [all, waiting, terms] = await Promise.all([
-    listDeals(me.id, team), pendingDealImports(),
+    listDeals(me.id, team, { seeAll: me.roles.includes("admin") }), pendingDealImports(),
     canClaim ? db.select({ n: paymentTerms.name }).from(paymentTerms).where(eq(paymentTerms.active, true)).orderBy(asc(paymentTerms.name)) : Promise.resolve([]),
   ]);
   const deals = await withExtras(onePerClient(all));

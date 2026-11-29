@@ -71,7 +71,7 @@ export async function MetasView({ searchParams, kind }: { searchParams: Promise<
 
   const sdrData = async () => {
     const [list, done, sched, calls, conv] = await Promise.all([
-      db.select().from(users).where(and(eq(users.active, true), eq(users.inMetrics, true), sql`not (${users.roles} = array['seller']::text[])`, visibleUsers(me), onlySelf ? eq(users.id, me.id) : undefined)).orderBy(asc(users.name)),
+      db.select().from(users).where(and(eq(users.active, true), metricUsers(me), sql`not (${users.roles} = array['seller']::text[])`, visibleUsers(me), onlySelf ? eq(users.id, me.id) : undefined)).orderBy(asc(users.name)),
       db.select({ id: attendanceSessions.userId, n: sql<number>`count(*)::int` }).from(attendanceSessions)
         .where(sql`${attendanceSessions.outcome} = 'saved' and not ${attendanceSessions.isTest} and ${attendanceSessions.savedAt} >= ${dayFrom} and ${attendanceSessions.savedAt} < ${dayTo}`).groupBy(attendanceSessions.userId),
       db.execute<{ id: number; n: number }>(sql`select u as id, count(*)::int as n from (

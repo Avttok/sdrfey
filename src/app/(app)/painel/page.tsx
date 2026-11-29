@@ -99,7 +99,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const all = await db.select().from(users).where(and(eq(users.active, true), eq(users.inMetrics, true))).orderBy(asc(users.name));
+  const all = await db.select().from(users).where(and(eq(users.active, true), metricUsers(me))).orderBy(asc(users.name));
   const people = all.map((u) => ({ id: u.id, name: u.name, hex: bubbleHex(u.accent, u.id, u.roles) }));
   const sdrIds = new Set(all.filter((u) => !(u.roles.length === 1 && u.roles[0] === "seller")).map((u) => u.id));
   const sellerIds = new Set(all.filter((u) => u.roles.includes("seller")).map((u) => u.id));

@@ -22,7 +22,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const team = !!me.permissions["deals.team"];
-  const row = (await listDeals(me.id, team, { includeTest: true })).find((d) => d.id === id);
+  const row = (await listDeals(me.id, team, { includeTest: true, seeAll: me.roles.includes("admin") })).find((d) => d.id === id);
   if (!row) notFound();
   const extra = await getDeal(id);
   if (!extra) notFound();
