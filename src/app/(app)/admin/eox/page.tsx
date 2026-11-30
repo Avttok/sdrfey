@@ -4,15 +4,18 @@ import { PageHead } from "@/components/page-head";
 import { requireAdmin } from "@/modules/auth/guard";
 import { eoxCoverage } from "@/modules/eox/actions";
 import { eoxReady } from "@/modules/eox/config";
+import { loadConsultOptions } from "@/modules/eox/consult";
+import { eoxDock } from "@/modules/eox/consult-daemon";
 import { loadEox } from "@/modules/eox/sync";
 import { importHistory } from "@/modules/import/history";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export default async function Page() {
-  await requireAdmin();
-  const [cfg, cov, hist] = await Promise.all([loadEox(), eoxCoverage(), importHistory(60)]);
+export default async function Page({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+  const me = await requireAdmin();
+  const { aba } = await searchParams;
+  const [cfg, cov, hist, dock, options] = await Promise.all([loadEox(), eoxCoverage(), importHistory(60), eoxDock(me), loadConsultOptions()]);
   // a chave de acesso nunca sai do servidor
-  return <div className="space-y-5"><PageHead icon={Link2} hex="#8b5cf6" title="Integração com a EOX" subtitle="Códigos dos clientes, retrato da EOX, importação das planilhas e conexão com a API." /><EoxHub cfg={{ ...cfg, accessKey: "" }} hasKey={!!cfg.accessKey} coverage={cov} history={hist} ready={eoxReady(cfg)} /></div>;
+  return <div className="space-y-5"><PageHead icon={Link2} hex="#8b5cf6" title="EOX" subtitle="Conexão com a API, consulta dos leads, busca dos Códigos, importação das planilhas e qualificação pelo discador." /><EoxHub cfg={{ ...cfg, accessKey: "" }} hasKey={!!cfg.accessKey} coverage={cov} history={hist} ready={eoxReady(cfg)} dock={dock} options={options} initialTab={aba} /></div>;
 }

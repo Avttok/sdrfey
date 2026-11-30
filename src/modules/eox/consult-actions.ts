@@ -16,7 +16,7 @@ export async function saveConsultOptionsAction(input: unknown): Promise<ActionRe
   await db.insert(settings).values({ key: CONSULT_KEY, value: o, updatedBy: me.id }).onConflictDoUpdate({ target: settings.key, set: { value: o, updatedAt: new Date(), updatedBy: me.id } });
   invalidateSettings();
   await logAudit(db, { userId: me.id, entity: "setting", action: "alterou as opções da Consulta EOX", field: CONSULT_KEY, newValue: JSON.stringify(o).slice(0, 300) });
-  revalidatePath("/admin/consulta-eox");
+  revalidatePath("/admin/eox");
   return { ok: true, message: "Opções salvas.", options: o };
 }
 

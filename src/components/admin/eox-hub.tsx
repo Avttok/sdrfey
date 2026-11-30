@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, BadgeCheck, Building2, FileSpreadsheet, History, PlugZap, ScanSearch, ShoppingCart, Link2, LayoutDashboard } from "lucide-react";
+import { Ban, BadgeCheck, Building2, FileSpreadsheet, History, PlugZap, ScanSearch, ShoppingCart, Link2, LayoutDashboard, Search } from "lucide-react";
 import { EoxConnection } from "@/components/admin/eox-admin";
+import { EoxConsultAdmin } from "@/components/admin/eox-consult-admin";
 import { EoxImport } from "@/components/admin/eox-import";
 import { EoxScan } from "@/components/admin/eox-scan";
 import { ImportHistory } from "@/components/import-history";
 import { panelCls } from "@/components/ui";
 import type { EoxCoverage } from "@/modules/eox/actions";
 import type { EoxConfig } from "@/modules/eox/config";
+import type { EoxDock } from "@/modules/eox/consult-daemon";
+import type { ConsultOptions } from "@/modules/eox/consult-options";
 import type { BatchRow } from "@/modules/import/history";
 
 const nf = new Intl.NumberFormat("pt-BR");
 const TABS = [
-  { key: "geral", label: "Visão geral", Icon: LayoutDashboard }, { key: "buscar", label: "Buscar Códigos", Icon: ScanSearch }, { key: "importar", label: "Importar planilhas", Icon: FileSpreadsheet },
+  { key: "geral", label: "Visão geral", Icon: LayoutDashboard }, { key: "consulta", label: "Consulta dos leads", Icon: Search }, { key: "buscar", label: "Buscar Códigos", Icon: ScanSearch }, { key: "importar", label: "Importar planilhas", Icon: FileSpreadsheet },
   { key: "conexao", label: "Conexão", Icon: PlugZap }, { key: "historico", label: "Histórico", Icon: History },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
@@ -31,8 +34,10 @@ function Meter({ label, n, total, Icon, hint }: { label: string; n: number; tota
 }
 
 /** Tela da integração com a EOX: visão geral, busca dos Códigos, importação das planilhas, conexão e histórico. */
-export function EoxHub({ cfg, hasKey, coverage, history, ready }: { cfg: EoxConfig; hasKey: boolean; coverage: EoxCoverage; history: BatchRow[]; ready: boolean }) {
-  const [tab, setTab] = useState<Tab>("geral");
+export function EoxHub({ cfg, hasKey, coverage, history, ready, dock, options, initialTab }: { cfg: EoxConfig; hasKey: boolean; coverage: EoxCoverage; history: BatchRow[]; ready: boolean; dock: EoxDock; options: ConsultOptions; initialTab?: string }) {
+  const [tab, setTabState] = useState<Tab>(TABS.some((t) => t.key === initialTab) ? (initialTab as Tab) : "geral");
+  /** A aba fica no endereço (?aba=), para recarregar e compartilhar o link sem perder o lugar. */
+  const setTab = (t: Tab) => { setTabState(t); try { const u = new URL(window.location.href); u.searchParams.set("aba", t); window.history.replaceState(null, "", u); } catch { /* sem histórico */ } };
   const remaining = coverage.total - coverage.withCode;
   return (
     <div className="space-y-4">
@@ -65,6 +70,7 @@ export function EoxHub({ cfg, hasKey, coverage, history, ready }: { cfg: EoxConf
           </div>
         </div>
       )}
+      {tab === "consulta" && <EoxConsultAdmin initial={dock} ready={ready} options={options} />}
       {tab === "buscar" && <EoxScan total={coverage.total} remaining={remaining} ready={ready} />}
       {tab === "importar" && <EoxImport />}
       {tab === "conexao" && <EoxConnection initial={{ ...cfg, accessKey: "" }} hasKey={hasKey} />}

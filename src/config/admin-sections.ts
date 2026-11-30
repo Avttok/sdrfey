@@ -1,4 +1,4 @@
-import { Headset, BarChart3, Puzzle, Merge, Brain, Activity, BookA, Archive, Megaphone, Coins, Clock, DatabaseZap, Plug, Download, Eraser, ScrollText, Truck, Handshake, KeyRound, PhoneCall, Link2, Mail, PanelTop, Settings2, Tags, Upload, Users, FlaskConical, MessagesSquare, FileClock, type LucideIcon } from "lucide-react";
+import { BarChart3, Puzzle, Merge, Brain, Activity, BookA, Archive, Megaphone, Coins, Clock, DatabaseZap, Plug, Download, Eraser, ScrollText, Truck, Handshake, KeyRound, PhoneCall, Mail, PanelTop, Settings2, Tags, Upload, Users, FlaskConical, MessagesSquare, FileClock, type LucideIcon } from "lucide-react";
 
 export type AdminItem = { href: string; label: string; hint: string; icon: LucideIcon };
 export type AdminSection = { id: string; title: string; hue: string; items: AdminItem[] };
@@ -28,14 +28,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     { href: "/admin/roteiros/modulos", label: "Galeria de módulos", hint: "Sequência dos roteiros e desempenho de cada módulo", icon: Puzzle },
     { href: "/admin/roteiros/uso", label: "Uso dos roteiros", hint: "Ligações, objetivos, objeções e onde param", icon: BarChart3 },
     { href: "/admin/consulta-cnpj", label: "Consulta de CNPJ", hint: "Buscar dados dos leads em lote", icon: DatabaseZap },
-    { href: "/admin/consulta-eox", label: "Consulta EOX", hint: "Completar os leads com o cadastro da EOX", icon: Plug },
+    { href: "/admin/eox", label: "EOX", hint: "Conexão, consulta dos leads, Códigos, planilhas e qualificar pelo discador", icon: Plug },
     { href: "/admin/exportar", label: "Exportar / backup", hint: "Baixar o banco com segurança", icon: Download },
     { href: "/admin/apagar", label: "Apagar", hint: "Excluir dados com segurança", icon: Eraser },
   ] },
   { id: "sistema", title: "Sistema", hue: "#ec4899", items: [
-    { href: "/admin/ligacoes", label: "Ligações (VocallPhone)", hint: "Botão Ligar direto do sistema", icon: PhoneCall },
-    { href: "/admin/telefone-web", label: "Telefone no navegador (teste)", hint: "Ligar sem o app VocallPhone: teste de viabilidade", icon: Headset },
-    { href: "/admin/eox", label: "Integração com a EOX", hint: "Preencher sozinho o link do cadastro de cada lead", icon: Link2 },
+    { href: "/admin/ligacoes", label: "Ligações (VocallPhone)", hint: "Botão Ligar direto do sistema, roteiro e telefone no navegador (teste)", icon: PhoneCall },
     { href: "/admin/glossario", label: "Glossário", hint: "Nomes do sistema e troca de termos", icon: BookA },
     { href: "/admin/barra", label: "Barra de menus", hint: "Ordem do menu para todos", icon: PanelTop },
     { href: "/admin/parametros", label: "Parâmetros", hint: "SDR: sorteio · Vendas: avisos das negociações · Segurança", icon: Settings2 },

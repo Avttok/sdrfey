@@ -117,15 +117,3 @@ export async function eoxDisconnectAction(): Promise<ActionResult> {
   revalidatePath("/admin/eox");
   return { ok: true, message: "Conta EOX desconectada." };
 }
-
-/** Teste ao vivo: digite um CNPJ ou o ID EOX e veja o Código EOX (record) que a EOX devolve. */
-export async function eoxTryLookupAction(query: string): Promise<ActionResult & { record?: string | null }> {
-  await requireAdmin();
-  const cfg = await loadEox();
-  if (!eoxReady(cfg)) return fail("Conecte a conta EOX e escolha o campo do CNPJ primeiro.");
-  const q = String(query ?? "").trim();
-  try {
-    const rec = await withEox(cfg, async (s) => (digitsOf(q).length === 14 ? await eoxFindByCnpj(s, q) : null) ?? (await eoxFindByCode(s, q)));
-    return rec ? { ok: true, record: rec, message: `Código EOX (record): ${rec}` } : fail("A EOX não tem cadastro com esse CNPJ/ID.");
-  } catch (e) { return fail(`A EOX não respondeu: ${(e as Error).message}`); }
-}

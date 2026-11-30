@@ -65,7 +65,7 @@ export function EoxConsultAdmin({ initial, ready, options: optionsIn }: { initia
 
   return (
     <div className="space-y-5">
-      {!ready && <p className="flex items-start gap-2 rounded-2xl border-2 border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn"><TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />A integração com a EOX está desligada ou incompleta. Ligue e preencha em <a className="font-semibold underline" href="/admin/eox">Admin → Integração com a EOX</a> (endereço, usuário, chave e o campo do CNPJ: <code>cnpj</code>; campo do ID EOX: <code>id_erp_original</code>).</p>}
+      {!ready && <p className="flex items-start gap-2 rounded-2xl border-2 border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn"><TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />A integração com a EOX está desligada ou incompleta. Ligue e preencha em <a className="font-semibold underline" href="/admin/eox">Admin → Integração com a EOX</a> (endereço, usuário, chave e o campo do CNPJ: <code className="break-all">cnpj</code>; campo do ID EOX: <code className="break-all">id_erp_original</code>).</p>}
       <StatRow stats={[
         { icon: CheckCircle2, label: "Consultados", value: stats.done, hint: `${stats.total ? Math.round((stats.done / stats.total) * 100) : 0}% da base`, hex: "#22c55e" },
         { icon: Link2, label: "Com link do perfil", value: stats.linked, hint: "Código EOX gravado", hex: "#6366f1" },

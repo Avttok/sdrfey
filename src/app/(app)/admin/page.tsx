@@ -44,7 +44,7 @@ export default async function AdminHome() {
     c.mustchange > 0 ? { level: "info" as const, text: `${c.mustchange} ${c.mustchange === 1 ? "pessoa ainda está" : "pessoas ainda estão"} com a senha inicial (troca pendente).`, href: "/admin/usuarios", cta: "Ver equipe" } : null,
     c.late > 0 ? { level: "warn" as const, text: `${c.late} ${c.late === 1 ? "tarefa atrasada" : "tarefas atrasadas"} na equipe.`, href: "/tarefas", cta: "Abrir tarefas" } : null,
     c.leads - c.consulted > 0 ? { level: "info" as const, text: `${(c.leads - c.consulted).toLocaleString("pt-BR")} leads ainda sem consulta de CNPJ.`, href: "/admin/consulta-cnpj", cta: "Consultar" } : null,
-    c.noeox > 0 ? { level: "info" as const, text: `${c.noeox.toLocaleString("pt-BR")} leads sem o cadastro da EOX ligado.`, href: "/admin/consulta-eox", cta: "Consultar EOX" } : null,
+    c.noeox > 0 ? { level: "info" as const, text: `${c.noeox.toLocaleString("pt-BR")} leads sem o cadastro da EOX ligado.`, href: "/admin/eox?aba=consulta", cta: "Consultar EOX" } : null,
     c.tests > 0 ? { level: "info" as const, text: `${c.tests} ${c.tests === 1 ? "lead de teste existe" : "leads de teste existem"} (não entram nos números).`, href: "/admin/modo-teste", cta: "Modo teste" } : null,
   ].filter((x): x is Alert => !!x);
   const quick: { href: string; label: string; I: LucideIcon; hex: string }[] = [

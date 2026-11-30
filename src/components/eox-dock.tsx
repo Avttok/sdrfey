@@ -152,7 +152,7 @@ export function EoxDockPanel({ side }: { side?: boolean }) {
           <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted"><Gauge size={12} className="mt-0.5 shrink-0" aria-hidden />Roda em qualquer página. Só preenche o que está vazio. Não para sozinha: só quando você clicar em parar. Com a fila vazia ela espera leads novos; se você sair, outro Adm com o painel aberto assume.</p>
 
           <section aria-label="Últimas consultas">
-            <h3 className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted"><span>Últimas consultas</span><a href="/admin/consulta-eox" className="normal-case tracking-normal text-accent hover:underline">ver tudo</a></h3>
+            <h3 className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-muted"><span>Últimas consultas</span><a href="/admin/eox?aba=consulta" className="normal-case tracking-normal text-accent hover:underline">ver tudo</a></h3>
             <ul className="divide-y divide-line/70 overflow-hidden rounded-xl border border-line" aria-live="polite">
               {d.rows.slice(1).map((r) => (
                 <li key={r.id} className="flex items-start gap-2.5 px-3 py-2">
