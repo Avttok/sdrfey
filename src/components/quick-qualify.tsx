@@ -104,11 +104,25 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
   );
 }
 
-/** Depois de qualificar e liberar o ramal: confere em segundos se a EOX criou um Atendimento a mais para a mesma chamada e avisa. */
-export function watchDuplicateAtendimento(qualUrl: string, notify: (msg: string) => void): void {
+/** Link da aba Atendimentos do cadastro na EOX (a mesma lista que a EOX mostra). */
+export function atendimentosUrl(qualUrl: string): string | null {
+  try { const u = new URL(qualUrl); const { record } = fromLink(qualUrl); return record ? `${u.origin}/index.php?module=Accounts&relatedModule=Atendimentos&view=Detail&record=${record}&mode=showRelatedList&tab_label=Atendimentos` : null; }
+  catch { return null; }
+}
+
+/**
+ * Depois de qualificar: confere na EOX (pela chamada) se o Atendimento do usuário existe e avisa. O "Televendas / Delay" que a central
+ * cria sozinho para Caixa postal é esperado e não conta; só avisa se não achou o seu ou se há mais de um do usuário.
+ */
+export function watchDuplicateAtendimento(qualUrl: string, notify: (msg: string, level?: "ok" | "warn") => void): void {
   const sid = fromLink(qualUrl).sourceuuid;
   if (!sid) return;
   setTimeout(() => {
-    void checkAtendimentoDupAction(sid).then((d) => { if (d.ok && d.count > 1) notify(`A EOX criou ${d.count} atendimentos para esta ligação (${d.others.map((o) => `“${o.summary}”`).join(", ")}). Apague o extra na EOX.`); }).catch(() => {});
-  }, 7000);
+    void checkAtendimentoDupAction(sid).then((d) => {
+      if (!d.ok) return;
+      if (d.mine === 0) notify("Não encontrei o seu Atendimento na EOX para esta ligação. Confira na aba Atendimentos do cadastro.", "warn");
+      else if (d.mine > 1) notify(`A EOX tem ${d.mine} atendimentos seus para esta ligação. Apague o extra na EOX.`, "warn");
+      else notify("Atendimento confirmado na EOX.", "ok");
+    }).catch(() => {});
+  }, 4000);
 }

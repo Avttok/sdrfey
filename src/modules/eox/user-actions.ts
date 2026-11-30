@@ -191,19 +191,20 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
 }
 
 
-export type AtendimentoDup = { ok: boolean; count: number; others: { id: string; summary: string; owner: string }[] };
+export type AtendimentoDup = { ok: boolean; count: number; mine: number; others: { id: string; summary: string; owner: string }[] };
 
 /** Depois de liberar o ramal: quantos Atendimentos a EOX tem para esta chamada? Mais de um = a EOX/central criou um extra (ex.: "Atendimento ao Cliente" do Televendas). Só avisa; não apaga nada. */
 export async function checkAtendimentoDupAction(sourceuuid: string): Promise<AtendimentoDup> {
   const sid = String(sourceuuid ?? "").trim();
-  if (!/^[\w-]{1,80}$/.test(sid)) return { ok: false, count: 0, others: [] };
+  if (!/^[\w-]{1,80}$/.test(sid)) return { ok: false, count: 0, mine: 0, others: [] };
   const r = await requireMyEoxSession();
-  if (!("s" in r)) return { ok: false, count: 0, others: [] };
+  if (!("s" in r)) return { ok: false, count: 0, mine: 0, others: [] };
   try {
     const rows = await eoxQuery(r.s, `select id, summary, assigned_user_id from Atendimentos where sourceuuid = '${sid}';`);
     const mine = String(r.s.userId ?? "");
     const others = rows.filter((x) => String(x.assigned_user_id ?? "") !== mine).map((x) => ({ id: String(x.id ?? ""), summary: String(x.summary ?? ""), owner: String(x.assigned_user_id ?? "") }));
-    if (rows.length > 1) await logAudit(db, { userId: r.me.id, entity: "setting", action: "EOX criou Atendimento extra para a mesma ligação", field: sid, newValue: others.map((o) => `${o.id} · ${o.summary}`).join("; ").slice(0, 200) });
-    return { ok: true, count: rows.length, others };
-  } catch { return { ok: false, count: 0, others: [] }; }
+    const mineN = rows.length - others.length;
+    if (mineN > 1) await logAudit(db, { userId: r.me.id, entity: "setting", action: "EOX criou Atendimento extra para a mesma ligação", field: sid, newValue: others.map((o) => `${o.id} · ${o.summary}`).join("; ").slice(0, 200) });
+    return { ok: true, count: rows.length, mine: mineN, others };
+  } catch { return { ok: false, count: 0, mine: 0, others: [] }; }
 }
