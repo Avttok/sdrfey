@@ -21,6 +21,7 @@ export async function GET() {
   const root = process.cwd();
   const files: { url: string; size: number }[] = [];
   await walk(path.join(root, ".next", "static"), "/_next/static", files);
+  await walk(path.join(root, "public", "vendor"), "/vendor", files); // fontes e imagens fixas
   const id = await readFile(path.join(root, ".next", "BUILD_ID"), "utf8").catch(() => "dev");
   return Response.json({ v: id.trim(), files }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=300" } });
 }

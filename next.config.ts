@@ -17,7 +17,7 @@ const BUILD_ID = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMM
 const config: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   // a lista de arquivos da tela de carregamento lê .next/static em tempo de execução
-  outputFileTracingIncludes: { "/api/precache": ["./.next/static/**/*", "./.next/BUILD_ID"] },
+  outputFileTracingIncludes: { "/api/precache": ["./.next/static/**/*", "./.next/BUILD_ID", "./public/vendor/**/*"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

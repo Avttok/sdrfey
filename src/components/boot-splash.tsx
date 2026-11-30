@@ -5,7 +5,7 @@ import { BannerRain } from "@/components/banner-rain";
 import { FeyMark } from "@/components/logo";
 
 /** Mesmo nome do cache usado em public/sw.js. */
-const CACHE = "sdrfey-static-v2";
+const CACHE = "sdrfey-static-v3";
 type Manifest = { v: string; files: { url: string; size: number }[] };
 
 /**
@@ -28,9 +28,16 @@ export function BootSplash() {
     let finished = false;
     const finish = () => {
       if (finished) return; finished = true;
-      const wait = Math.max(0, 900 - (performance.now() - t0)); // dá tempo de ver a tela mesmo quando já está tudo guardado
       setPct(100);
-      setTimeout(() => { setLeaving(true); setTimeout(() => setGone(true), 450); }, wait);
+      // só sai quando a página terminou de carregar (scripts, imagens) e as fontes estão prontas; o limite de 25 s evita travar
+      const ready = Promise.all([
+        document.readyState === "complete" ? null : new Promise<void>((ok) => window.addEventListener("load", () => ok(), { once: true })),
+        document.fonts?.ready ?? null,
+      ]);
+      void Promise.race([ready, new Promise((ok) => setTimeout(ok, 8000))]).catch(() => {}).then(() => {
+        const wait = Math.max(0, 900 - (performance.now() - t0)); // dá tempo de ver a tela mesmo quando já está tudo guardado
+        setTimeout(() => { setLeaving(true); setTimeout(() => setGone(true), 450); }, wait);
+      });
     };
     const lateTimer = setTimeout(() => setLate(true), 8000);
     const hard = setTimeout(finish, 25000);
@@ -70,13 +77,13 @@ export function BootSplash() {
 
   if (gone) return null;
   return (
-    <div id="boot" role="status" aria-live="polite" aria-label="Carregando sistema" className={`fixed inset-0 z-[200] grid place-items-center overflow-hidden bg-bg text-ink transition-opacity duration-500 ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+    <div id="boot" role="status" aria-live="polite" aria-label="Carregando o sistema SDR FEY" className={`fixed inset-0 z-[200] grid place-items-center overflow-hidden bg-bg text-ink transition-opacity duration-500 ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}>
       <noscript><style>{"#boot{display:none}"}</style></noscript>
       {mounted && <BannerRain roles={["seller", "user"]} count={34} field />}
       <div className="relative z-10 flex w-[min(22rem,86vw)] flex-col items-center gap-6 text-center">
         <span className="text-accent"><FeyMark animated size={120} color="currentColor" /></span>
         <div className="w-full space-y-2.5">
-          <p className="display text-xl">Carregando sistema…</p>
+          <p className="display text-xl">Carregando o sistema SDR FEY...</p>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2.5 w-full overflow-hidden rounded-full bg-line/70">
             <span className="block h-full rounded-full bg-grad transition-[width] duration-300 ease-out" style={{ width: `${Math.max(4, pct)}%` }} />
           </div>
