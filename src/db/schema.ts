@@ -145,7 +145,7 @@ export const leads = pgTable(
     notes: text("notes"),
     /** Texto da coluna VISITA da planilha antiga. */
     legacyVisit: text("legacy_visit"),
-    /** Link do perfil do cliente no Salesforce e no CRM (EOX). */
+    /** Link do perfil do cliente no Salesforce e na EOX. */
     salesforceUrl: text("salesforce_url"),
     eoxUrl: text("eox_url"),
     /** Código do cadastro na EOX (o "record=" do link) e o Id do Salesforce. Vêm da importação ou da integração. */
