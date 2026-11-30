@@ -2,7 +2,7 @@
 
 import { QUAL_DEFAULT } from "@/config/eox-qualify-fields";
 import { Loader2, Save } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EoxPick } from "@/modules/eox/client";
 import { norm } from "@/config/eox-atendimento";
 import { Select } from "@/components/select";
@@ -39,6 +39,16 @@ export function canQualifyHere(opts: AtendimentoOptions | null, qualUrl: string 
   return !!record && !!sourceuuid;
 }
 
+/**
+ * Tempo de assentamento antes de enviar à EOX: o envio instantâneo (logo ao clicar / logo após a central fechar a ligação) era o que quebrava.
+ * Espera 2 s depois do clique e, se a ligação acabou há pouco, até 4 s depois do fim. Sem texto de espera na tela (só o giro do botão).
+ */
+export async function settleBeforeSend(endedAt?: number | null): Promise<void> {
+  const byEnd = endedAt ? 4000 - (Date.now() - endedAt) : 0;
+  const ms = Math.max(2000, byEnd);
+  await new Promise((r) => setTimeout(r, ms));
+}
+
 /** Qual resultado da EOX corresponde a cada resultado rápido (o padrão de "Não atendeu" é Caixa Postal, como o botão do discador). */
 const EOX_MATCH: Record<"none" | "voicemail" | "ura" | "wrong", RegExp> = { none: /caixa postal/, voicemail: /caixa postal/, ura: /\bura\b|menu/, wrong: /numero errado|errad|inexistent/ };
 
@@ -72,7 +82,7 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
 export const saveNoAnswer = (a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }) => saveQuickQualify("none", a);
 
 /** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
-export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: { qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
+export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, endedAt }: { endedAt?: number | null; qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
   const toast = useToast();
   const [resultado, setResultado] = useState("");
   const [motivo, setMotivo] = useState(() => opts.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)))?.value ?? "");
@@ -80,18 +90,20 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
   const [err, setErr] = useState("");
   const [summary, setSummary] = useState("Atendimento ao Cliente");
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false); // trava síncrona contra clique duplo
   const { record, sourceuuid } = fromLink(qualUrl);
   const save = async () => {
-    if (busy || !resultado || !summary.trim()) return;
-    setBusy(true); setErr("");
+    if (busy || lock.current || !resultado || !summary.trim()) return;
+    lock.current = true; setBusy(true); setErr("");
     try {
+      await settleBeforeSend(endedAt);
       const t0 = Date.now();
       const r = await saveMyAtendimentoAction({ via: "formulário", record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
       qtrace("salvar Atendimento (formulário)", { ok: r.ok, ms: Date.now() - t0, resultado, msg: r.ok ? undefined : r.message });
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
     } catch { setErr("Não consegui falar com a EOX agora."); toast("bad", "Não consegui falar com a EOX agora."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); lock.current = false; }
   };
   return (
     <div className="space-y-2 rounded-2xl border border-line bg-sunk/60 p-3">

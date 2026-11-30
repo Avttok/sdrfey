@@ -25,7 +25,7 @@ import { logClaimAction } from "@/modules/vocall/actions";
 import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { myAtendimentoOptionsAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
 import { qtrace } from "@/lib/qual-trace";
-import { canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions } from "@/components/quick-qualify";
+import { canQualifyHere, QuickQualifyForm, saveNoAnswer, settleBeforeSend, useAtendimentoOptions } from "@/components/quick-qualify";
 import { Floating } from "@/components/floating";
 import { menuItemCls, menuPanelCls } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -357,9 +357,7 @@ export function PhoneDock() {
         // as opções da EOX podem não ter carregado (ou falhado) ao discar: busca de novo na hora, sem liberar o ramal às cegas
         const opts = qopts?.ok ? qopts : await myAtendimentoOptionsAction().catch(() => ({ ok: false, message: "Não consegui falar com a EOX agora." } as AtendimentoOptions));
         if (opts.ok) {
-          // dá tempo da central/EOX fecharem a ligação (o Qualificar manual sempre espera uns segundos; o clique rápido era a diferença)
-          const wait = call.endedAt ? 4000 - (Date.now() - call.endedAt) : 0;
-          if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+          await settleBeforeSend(call.endedAt); // mesmo tempo de assentamento do formulário
           const r = await saveNoAnswer({ opts, qualUrl: call.qualUrl, telefone: call.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
           if (!r.ok) { setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
           setQDone(call.since); toast(r.warn ? "warn" : "ok", r.warn ?? "Atendimento salvo na EOX.");
@@ -526,7 +524,7 @@ export function PhoneDock() {
                             </button>}
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
-                          {qOpen && formOk && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                          {qOpen && formOk && qopts && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
                           {qOpen && !formOk && qopts !== null && resultGrid}
                         </>
                       ) : resultGrid}
