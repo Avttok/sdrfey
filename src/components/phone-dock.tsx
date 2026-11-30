@@ -20,7 +20,7 @@ import { dueFromDays, toLocalInput } from "@/config/tasks";
 import { CHANNELS, outcomeLabel } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { chatproUrl, fmtPhone } from "@/lib/format";
-import { CallStage } from "@/components/call-stage";
+import { CallStage, initialsOf } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
 import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions } from "@/components/quick-qualify";
@@ -271,6 +271,8 @@ export function PhoneDock() {
   const qualified = !!call && qDone === call.since;
   const needQual = ended && !!call?.qualUrl && !qualified;
   const [res, setRes] = useState<{ since: number; key: string } | null>(null);
+  const resRef = useRef(res); resRef.current = res;
+  const autoTouch = useRef<{ since: number; id: number } | null>(null);
   const chosen = call && res?.since === call.since ? res.key : null;
   const durationSec = call?.endedAt ? Math.max(0, Math.round((call.endedAt - call.since) / 1000)) : null;
   const pickRes = async (key: string, origin: string | null = null) => {
@@ -279,7 +281,7 @@ export function PhoneDock() {
     patchRecent(callDigits, { outcome: key, dur: durationSec ?? undefined });
     if (!lead) return;
     const open = touchFor(lead.id, "call", callDigits);
-    let id = open?.id ?? null;
+    let id = open?.id ?? (autoTouch.current?.since === call.since ? autoTouch.current.id : null);
     if (id == null) { const t = await startTouchAction({ leadId: lead.id, channel: "call", target: callDigits, personId: null }).catch(() => ({ ok: false as const })); if (!t.ok || !("id" in t)) { toast("bad", "Não consegui registrar o resultado."); return; } id = t.id; }
     const info = call.info;
     const r = await resolveTouchAction({ id, outcome: key, personId: null, note: origin, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
@@ -295,6 +297,23 @@ export function PhoneDock() {
     };
     window.addEventListener("fey:touch-done", h); return () => window.removeEventListener("fey:touch-done", h);
   }, [call?.since, callDigits]); // eslint-disable-line react-hooks/exhaustive-deps
+  // toda ligação com lead entra nas métricas: ao encerrar, registra um resultado provisório (a pessoa corrige depois em Qualificar/Resultado)
+  useEffect(() => {
+    if (!ended || !call || !lead) return;
+    const since = call.since, leadId = lead.id, digits = callDigits;
+    const t = setTimeout(async () => {
+      if (autoTouch.current?.since === since || resRef.current?.since === since) return;
+      const talk = call.info?.talkSec ?? 0;
+      const key = talk >= 20 ? "atendeu" : call.answered ? "caixa_postal" : "nao_atendeu";
+      const open = touchFor(leadId, "call", digits);
+      let id = open?.id ?? null;
+      if (id == null) { const r = await startTouchAction({ leadId, channel: "call", target: digits, personId: null }).catch(() => ({ ok: false as const })); if (!r.ok || !("id" in r)) return; id = r.id; }
+      autoTouch.current = { since, id };
+      const r = await resolveTouchAction({ id, outcome: key, personId: null, note: "Registro automático ao encerrar a ligação", durationSec: talk || (call.endedAt ? Math.max(0, Math.round((call.endedAt - since) / 1000)) : null), retryDays: null, ringSec: call.info?.ringSec ?? null, endCause: call.info?.cause ?? null, recording: call.info?.recording ?? null }).catch(() => ({ ok: false }));
+      if (r.ok) { announceDone({ id, leadId, channel: "call", target: digits, outcome: key }); settleTouch(id, false); patchRecent(digits, { outcome: key }); }
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [ended, call?.since, lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const newCall = async (result?: string) => {
     if (releasing) return;
     setReleasing(true);
@@ -303,7 +322,7 @@ export function PhoneDock() {
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
   };
-  const qopts = useAtendimentoOptions(ended && !!call?.qualUrl);
+  const qopts = useAtendimentoOptions(!!call);
   const hereOk = canQualifyHere(qopts, call?.qualUrl);
   const [qOpenFor, setQOpenFor] = useState<number | null>(null);
   const qOpen = !!call && (!call.qualUrl && !call.qualLooking ? true : qOpenFor === call.since);
@@ -372,6 +391,15 @@ export function PhoneDock() {
   const tile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-sunk text-xs font-bold transition hover:bg-accent/10 active:scale-95";
   const ghostTile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line text-xs text-muted";
 
+  const resultGrid = (
+    <div className="space-y-1.5">
+      <p className="text-xs font-semibold text-muted">{call?.qualUrl || call?.qualLooking ? "Resultado da ligação" : "Como foi a ligação?"}{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => (o.wrong && chosen !== o.key ? setWrongAsk(o.key) : void pickRes(o.key))} className={`min-h-10 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+      </div>
+    </div>
+  );
+
   if (burnerPage) return null;
 
   return (
@@ -425,6 +453,24 @@ export function PhoneDock() {
 
               {inCall && !(sheet && lead) && (
                 <div className="space-y-4">
+                  {ended && (
+                    <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-slate-600/90 to-slate-800/90 p-3 text-white shadow-lg ring-1 ring-white/10">
+                      <span className="relative grid size-12 shrink-0 place-items-center rounded-full bg-white/15 text-base font-extrabold ring-1 ring-white/25">
+                        {initialsOf(contactName ?? companyName) || <PhoneOff size={18} aria-hidden />}
+                        <span aria-hidden className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-slate-500 ring-2 ring-slate-700"><PhoneOff size={10} /></span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold leading-tight" title={contactName ?? companyName ?? undefined}>{contactName ?? companyName ?? fmtPhone(callDigits)}</p>
+                        <p className="figure truncate text-xs text-white/70">{[contactName && companyName ? companyName : null, fmtPhone(callDigits)].filter(Boolean).join(" · ")}</p>
+                        {call!.info && <p className="truncate text-[11px] text-white/55">{[call!.info.ringSec != null ? `tocou ${call!.info.ringSec}s` : null, call!.info.talkSec ? `conversa ${mmss(call!.info.talkSec)}` : null, causeLabel(call!.info.cause)].filter(Boolean).join(" · ")}</p>}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <Timer since={call!.since} endedAt={call!.endedAt} className="text-xl font-bold" />
+                        <p className="text-[11px] text-white/55">Encerrada</p>
+                      </div>
+                    </div>
+                  )}
+                  {!ended && (
                   <CallStage state={ended ? "ended" : call!.answered ? "talking" : "ringing"} seed={contactName ?? companyName} status={ended ? (label || "Ligação encerrada") : call!.answered ? "Em chamada" : "Chamando…"}>
                     <div className="w-full space-y-0.5 text-center">
                       {contactName && <p className="break-words text-xl font-bold leading-tight">{contactName}</p>}
@@ -434,6 +480,7 @@ export function PhoneDock() {
                     </div>
                     <Timer since={call!.since} endedAt={call!.endedAt} className="text-4xl font-bold" />
                   </CallStage>
+                  )}
 
                   {live && (
                     <>
@@ -447,34 +494,31 @@ export function PhoneDock() {
                   )}
 
                   {ended && (
-                    <div className="space-y-2.5">
-                      <div className="grid grid-cols-2 gap-2">
-                        <QualifySplit qualUrl={call!.qualUrl ?? null} looking={!!call!.qualLooking} here={hereOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
-                        <button type="button" disabled={checking || releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
-                          {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
-                        </button>
-                      </div>
-                      {!call!.qualUrl && !call!.qualLooking && <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
-                      {call!.info && <p className="text-center text-xs text-muted">{[call!.info.ringSec != null ? `tocou ${call!.info.ringSec}s` : null, call!.info.talkSec ? `conversa ${mmss(call!.info.talkSec)}` : null, causeLabel(call!.info.cause)].filter(Boolean).join(" · ")}</p>}
-                      {qOpen && hereOk && call!.qualUrl && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
-                      {qOpen && !hereOk && (
-                        <div className="space-y-1.5">
-                          <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => (o.wrong && chosen !== o.key ? setWrongAsk(o.key) : void pickRes(o.key))} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+                    <div className="space-y-3">
+                      {call!.qualUrl ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-2">
+                            <QualifySplit qualUrl={call!.qualUrl} looking={false} loading={qopts === null} here={hereOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
+                            <button type="button" disabled={checking || releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
+                              {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
+                            </button>
                           </div>
-                        </div>
-                      )}
+                          {qOpen && hereOk && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                          {qOpen && !hereOk && qopts !== null && resultGrid}
+                        </>
+                      ) : call!.qualLooking ? (
+                        <p className="flex items-center justify-center gap-2 rounded-2xl bg-sunk px-3 py-4 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Procurando a qualificação…</p>
+                      ) : resultGrid}
                       {autoLeft != null && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
                       <button type="button" disabled={checking || needQual || releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
                         {checking || releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {checking ? "Conferindo a qualificação…" : releasing ? "Liberando o ramal…" : "Nova ligação"}
                       </button>
                       {needQual && <p className="text-center text-xs text-muted">Use “Qualificar” (ou “Não atendeu”) para liberar a nova ligação.</p>}
                       {lead && (
-                        <div className="space-y-1.5 border-t border-line pt-3">
-                          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Clock size={13} aria-hidden /> Ligar de novo</p>
-                          {retried ? <p className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">Tarefa criada para {retried}.</p>
-                            : <div className="grid grid-cols-3 gap-1.5">{[[1, "Amanhã"], [3, "3 dias"], [7, "1 semana"]].map(([d, l]) => <button key={d} type="button" onClick={() => void retry(d as number)} className="min-h-10 rounded-xl bg-sunk text-xs font-semibold transition hover:bg-accent/10">{l}</button>)}</div>}
+                        <div className="flex items-center gap-2 border-t border-line pt-3">
+                          <p className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-muted"><Clock size={13} aria-hidden /> Ligar de novo</p>
+                          {retried ? <p className="min-w-0 flex-1 truncate rounded-xl bg-ok/10 px-3 py-1.5 text-xs text-ok">Tarefa criada para {retried}.</p>
+                            : <div className="grid min-w-0 flex-1 grid-cols-3 gap-1">{[[1, "Amanhã"], [3, "3 dias"], [7, "1 sem."]].map(([d, l]) => <button key={d} type="button" onClick={() => void retry(d as number)} className="min-h-9 rounded-lg bg-sunk text-[11px] font-semibold transition hover:bg-accent/10">{l}</button>)}</div>}
                         </div>
                       )}
                     </div>
@@ -586,7 +630,7 @@ function EoxMark({ size = 20 }: { size?: number }) {
 }
 
 /** Botão “Qualificar” com menu: Qualificar (aqui no sistema) e Qualificar EOX (abre a página da EOX com a chamada). */
-function QualifySplit({ qualUrl, looking, here, done, open, onToggle, onEox }: { qualUrl: string | null; looking: boolean; here: boolean; done: boolean; open: boolean; onToggle: () => void; onEox: () => void }) {
+function QualifySplit({ qualUrl, looking, loading = false, here, done, open, onToggle, onEox }: { qualUrl: string | null; looking: boolean; loading?: boolean; here: boolean; done: boolean; open: boolean; onToggle: () => void; onEox: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   if (!qualUrl) return <span aria-disabled title={looking ? "Procurando a qualificação…" : "Número sem cadastro na EOX"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sunk text-sm font-bold text-muted opacity-60">{looking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <EoxMark size={16} />} Qualificar</span>;
@@ -594,8 +638,8 @@ function QualifySplit({ qualUrl, looking, here, done, open, onToggle, onEox }: {
   const bg = { background: done ? "linear-gradient(135deg,#475569,#334155)" : "linear-gradient(135deg,#7c3a97,#692e81)" };
   return (
     <div ref={box} className="flex min-h-12 w-full items-stretch overflow-hidden rounded-2xl text-white shadow-lg" style={bg}>
-      <button type="button" onClick={here ? onToggle : openEox} aria-expanded={here ? open : undefined} className="flex min-w-0 flex-1 items-center justify-center gap-2 text-sm font-bold transition hover:brightness-110 active:scale-[0.98]">
-        <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {here ? "Qualificar" : done ? "EOX aberta" : "Qualificar EOX"}
+      <button type="button" disabled={loading} onClick={here ? onToggle : openEox} aria-expanded={here ? open : undefined} className="flex min-w-0 flex-1 disabled:opacity-70 items-center justify-center gap-2 text-sm font-bold transition hover:brightness-110 active:scale-[0.98]">
+        <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {loading ? <><Loader2 size={14} className="animate-spin" aria-hidden /> Qualificar</> : here ? "Qualificar" : done ? "EOX aberta" : "Qualificar EOX"}
       </button>
       <button type="button" onClick={() => setMenu((v) => !v)} aria-label="Mais opções de qualificação" aria-haspopup="menu" aria-expanded={menu} className="grid w-9 place-items-center border-l border-white/25 transition hover:bg-white/15">
         <ChevronDown size={16} aria-hidden className={`transition ${menu ? "rotate-180" : ""}`} />
