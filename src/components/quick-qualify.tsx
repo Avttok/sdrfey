@@ -51,12 +51,12 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
   // prefere o texto EXATO da lista da EOX ("Caixa postal"); só cai no parecido se não houver igual (o formulário manual sempre manda o item exato)
   const EXACT: Record<typeof kind, string> = { none: "caixa postal", voicemail: "caixa postal", ura: "ura", wrong: "numero errado" };
   const res = a.opts?.resultado?.find((p) => norm(p.label).trim() === EXACT[kind] || norm(p.value).trim() === EXACT[kind]) ?? a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
-  if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
+  if (!res) return { ok: false, message: `O resultado “${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa postal"}” não existe na lista da EOX ou o Adm não liberou para você.` };
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
   try {
     const t0 = Date.now();
-    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot?.value, origem: ori?.value, summary: "Atendimento ao Cliente" });
+    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot ? mot.value : a.opts?.motivo?.length ? undefined : "Contato inicial", origem: ori?.value ?? "Telefone Ativo", summary: "Atendimento ao Cliente" });
     qtrace("salvar Atendimento (um clique)", { ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }

@@ -16,3 +16,14 @@ describe("campos enviados na qualificação", () => {
     expect(parseQualRules({ global: ["x"], roles: { "a b": ["motivo"] } })).toEqual({ global: ["summary", "resultado", "origem_atendimento"] });
   });
 });
+
+import { isBlocked, parseBlockRules, resolveBlocked } from "@/config/eox-qualify-fields";
+describe("valores bloqueados", () => {
+  it("pessoa > cargo > global; compara sem diferenciar maiúsculas", () => {
+    const r = parseBlockRules({ global: { resultado: ["Caixa postal"] }, roles: { user: { resultado: ["Ocupado"] } }, users: { "5": { resultado: [] } } });
+    expect(isBlocked(resolveBlocked(r, ["manager"], 1), "resultado", "caixa postal")).toBe(true);
+    expect(isBlocked(resolveBlocked(r, ["user"], 1), "resultado", "Caixa postal")).toBe(false);
+    expect(isBlocked(resolveBlocked(r, ["user"], 1), "resultado", "Ocupado")).toBe(true);
+    expect(isBlocked(resolveBlocked(r, ["user"], 5), "resultado", "Ocupado")).toBe(false);
+  });
+});

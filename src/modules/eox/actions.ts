@@ -7,8 +7,8 @@ import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
 import { invalidateSettings } from "@/modules/settings/get";
-import { digitsOf, eoxFields, eoxFindByCnpj, eoxFindByCode, eoxForget, eoxLoginCached, withEox } from "./client";
-import { parseQualRules, QUAL_RULES_KEY } from "@/config/eox-qualify-fields";
+import { digitsOf, eoxDescribeFull, eoxFields, eoxFindByCnpj, eoxFindByCode, eoxForget, eoxLoginCached, withEox } from "./client";
+import { parseBlockRules, parseQualRules, QUAL_BLOCKS_KEY, QUAL_RULES_KEY } from "@/config/eox-qualify-fields";
 import { EOX_KEY, eoxReady, parseEox } from "./config";
 import { ensureEoxId, eoxBaseUrl, eoxProfileUrl, eoxRecordForCall, eoxStep, loadEox, syncEoxLinks, type EoxStep } from "./sync";
 
@@ -128,4 +128,28 @@ export async function saveQualFieldsAction(input: unknown): Promise<ActionResult
   await logAudit(db, { userId: me.id, entity: "setting", action: "alterou campos enviados na qualificação", field: QUAL_RULES_KEY, newValue: JSON.stringify(rules).slice(0, 200) });
   revalidatePath("/admin/eox");
   return { ok: true, message: "Campos da qualificação salvos." };
+}
+
+/** Adm: valores de lista (Resultado, Motivo, Origem) bloqueados, global/cargo/pessoa. */
+export async function saveQualBlocksAction(input: unknown): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const rules = parseBlockRules(input);
+  await db.insert(settings).values({ key: QUAL_BLOCKS_KEY, value: rules, updatedBy: me.id }).onConflictDoUpdate({ target: settings.key, set: { value: rules, updatedAt: new Date(), updatedBy: me.id } });
+  invalidateSettings();
+  await logAudit(db, { userId: me.id, entity: "setting", action: "alterou valores bloqueados na qualificação", field: QUAL_BLOCKS_KEY, newValue: JSON.stringify(rules).slice(0, 200) });
+  revalidatePath("/admin/eox");
+  return { ok: true, message: "Bloqueios salvos." };
+}
+
+/** Adm: lê da EOX as listas de Resultado, Motivo e Origem do Atendimento (para marcar o que bloquear). */
+export async function qualOptionsAction(): Promise<ActionResult & { lists?: Record<"resultado" | "motivo" | "origem", { value: string; label: string }[]> }> {
+  await requireAdmin();
+  const c = await loadEox();
+  if (!c.baseUrl || !c.username || !c.accessKey) return fail("Salve a conexão com a EOX primeiro.");
+  try {
+    const s = await eoxLoginCached(c);
+    const d = await eoxDescribeFull(s, "Atendimentos");
+    const pick = (n: string) => (d.fields.find((f) => f.name === n)?.picklist ?? []).map((p) => ({ value: p.value, label: p.label }));
+    return { ok: true, lists: { resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") } };
+  } catch (e) { return fail(`A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.`); }
 }

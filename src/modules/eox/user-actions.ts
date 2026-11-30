@@ -6,7 +6,7 @@ import { db, users } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
-import { parseQualRules, QUAL_RULES_KEY, resolveQualFields } from "@/config/eox-qualify-fields";
+import { isBlocked, parseBlockRules, parseQualRules, QUAL_BLOCKS_KEY, QUAL_RULES_KEY, resolveBlocked, resolveQualFields } from "@/config/eox-qualify-fields";
 import { settingValue } from "@/modules/settings/get";
 import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, type EoxPick } from "./client";
 import { loadEox } from "./sync";
@@ -144,6 +144,10 @@ async function myQualFields(me: { id: number; shownRoles: readonly string[] }): 
   return resolveQualFields(parseQualRules(await settingValue(QUAL_RULES_KEY)), me.shownRoles, me.id);
 }
 
+async function myBlocked(me: { id: number; shownRoles: readonly string[] }) {
+  return resolveBlocked(parseBlockRules(await settingValue(QUAL_BLOCKS_KEY)), me.shownRoles, me.id);
+}
+
 export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; /** Adm liberou o formulário Qualificar no sistema */ form?: boolean; /** campos que podem ser enviados (Adm) */ fields?: string[]; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
@@ -154,8 +158,10 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
   if ("err" in r) return { ok: false, message: r.err };
   try {
     const d = await eoxDescribeFull(r.s, "Atendimentos");
-    const pick = (n: string) => d.fields.find((f) => f.name === n)?.picklist ?? [];
-    return { ok: true, form: r.cfg.qualifyForm, fields: await myQualFields(r.me), resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") };
+    const bl = await myBlocked(r.me);
+    // o que o Adm bloqueou nem aparece para a pessoa
+    const pick = (n: string, kind: "resultado" | "motivo" | "origem") => (d.fields.find((f) => f.name === n)?.picklist ?? []).filter((p) => !isBlocked(bl, kind, p.value) && !isBlocked(bl, kind, p.label));
+    return { ok: true, form: r.cfg.qualifyForm, fields: await myQualFields(r.me), resultado: pick("resultado", "resultado"), motivo: pick("motivo", "motivo"), origem: pick("origem_atendimento", "origem") };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 
@@ -176,6 +182,10 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
     const acc = await eoxDescribeFull(r.s, r.cfg.module);
     if (!acc.idPrefix) return fail("A EOX não informou o prefixo dos IDs do módulo de clientes.");
     const sid = String(input.sourceuuid ?? "").trim();
+    const bl = await myBlocked(r.me);
+    for (const [kind, v, nome] of [["resultado", resultado, "Resultado"], ["motivo", input.motivo, "Motivo"], ["origem", input.origem, "Origem"]] as const) {
+      if (isBlocked(bl, kind, v)) return fail(`${nome} “${v}” não está liberado para você pelo Adm.`);
+    }
     const allowed = await myQualFields(r.me); // o Adm decide quais campos opcionais seguem (servidor manda, o navegador só esconde)
     const element: Record<string, unknown> = {
       parent_id: `${acc.idPrefix}x${record}`,
