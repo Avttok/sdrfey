@@ -43,6 +43,26 @@ export async function saveSettingsAction(values: Record<(typeof PARAM_KEYS)[numb
   return { ok: true, message: "Parâmetros salvos." };
 }
 
+/* ───── Recursos em teste (valem para todos, acima de cargo e pessoa) ───── */
+/** Chaves em teste = só o Adm usa. Chaves que não existem ou valores diferentes são ignorados. */
+export async function saveGlobalPermissionsAction(input: Record<string, "admin">): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const next: Record<string, "admin"> = {};
+  for (const [k, v] of Object.entries(input ?? {})) if (PERMISSION_KEYS.includes(k) && v === "admin") next[k] = "admin";
+  const [row] = await db.select().from(settings).where(eq(settings.key, "permission_global"));
+  const before = (row?.value ?? {}) as Record<string, string>;
+  const was = new Set(Object.keys(before)), now = new Set(Object.keys(next));
+  const changes = [...new Set([...was, ...now])].filter((k) => was.has(k) !== now.has(k));
+  if (!changes.length) return { ok: true, message: "Nada mudou." };
+  await db.transaction(async (tx) => {
+    await tx.insert(settings).values({ key: "permission_global", value: next, updatedBy: me.id }).onConflictDoUpdate({ target: settings.key, set: { value: next, updatedAt: new Date(), updatedBy: me.id } });
+    for (const k of changes) await logAudit(tx, { userId: me.id, entity: "setting", action: "alterou recurso em teste", field: k, oldValue: was.has(k) ? "só Adm" : "liberado", newValue: now.has(k) ? "só Adm" : "liberado" });
+  });
+  invalidateSettings();
+  revalidatePath("/", "layout");
+  return { ok: true, message: now.size ? `Salvo. ${now.size} recurso(s) só para o Adm; o resto está liberado conforme cargo e pessoa.` : "Salvo. Tudo liberado conforme cargo e pessoa." };
+}
+
 /* ───── Permissões padrão de um cargo ───── */
 export async function saveRolePermissionsAction(role: Exclude<Role, "admin">, map: PermissionMap): Promise<ActionResult> {
   const me = await requireAdmin();

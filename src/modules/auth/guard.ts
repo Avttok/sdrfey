@@ -6,7 +6,7 @@ import { cache } from "react";
 import { db, users } from "@/db";
 import { hasRole, type Role } from "@/config/roles";
 import type { PermissionMap, RoleOverrides } from "@/config/permissions";
-import { resolvePermissions } from "@/modules/permissions/resolve";
+import { resolvePermissions, type GlobalPerms } from "@/modules/permissions/resolve";
 import { settingValue } from "@/modules/settings/get";
 import { cleanCustom, mergeCustom, type NavCustom } from "@/config/nav-icons";
 import { SESSION_COOKIE, readToken, sessionMaxAge, signToken } from "./token";
@@ -76,7 +76,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const adminView: "all" | "me" = isAdmin && (await cookies()).get(ADMIN_VIEW_COOKIE)?.value === "me" ? "me" : "all";
   const real = u.roles.filter((r) => r !== "admin");
   const asUser: Role[] = real.length ? real : ["user"];
-  const permissions = resolvePermissions(adminView === "me" ? asUser : u.roles, u.permissions, ((await settingValue("role_permissions")) ?? {}) as RoleOverrides);
+  const permissions = resolvePermissions(adminView === "me" ? asUser : u.roles, u.permissions, ((await settingValue("role_permissions")) ?? {}) as RoleOverrides, ((await settingValue("permission_global")) ?? {}) as GlobalPerms);
   if (u.canManageGoals) permissions["goals.edit"] = true;
 
   return {

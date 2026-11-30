@@ -21,3 +21,14 @@ describe("permissões", () => {
     expect(resolvePermissions(["user", "manager"], { "tab.registro": false })["tab.registro"]).toBe(false);
   });
 });
+
+describe("recursos em teste (camada global)", () => {
+  it("some para todos os outros, acima do cargo e do ajuste individual, e o Adm continua com tudo", () => {
+    const g = { "tab.dial_burner": "admin" as const };
+    expect(resolvePermissions(["user"], {}, {}, g)["tab.dial_burner"]).toBe(false);
+    expect(resolvePermissions(["manager"], { "tab.dial_burner": true }, { manager: { "tab.dial_burner": true } }, g)["tab.dial_burner"]).toBe(false);
+    expect(resolvePermissions(["admin"], {}, {}, g)["tab.dial_burner"]).toBe(true);
+    expect(resolvePermissions(["user"], {}, {}, g)["tab.comecar"]).toBe(true);
+    expect(resolvePermissions(["user"], {}, {}, {})["tab.dial_burner"]).toBe(true);
+  });
+});

@@ -547,6 +547,13 @@
       "when": 1796900000000,
       "tag": "0077_user_eox_key",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0078_global_permissions",
+      "breakpoints": true
     }
   ]
 }

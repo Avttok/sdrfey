@@ -9,7 +9,8 @@ import { resolveAccent } from "@/config/theme";
 import { db, presence, settings, users } from "@/db";
 import { fmtDateTime } from "@/lib/format";
 import { requireAdmin } from "@/modules/auth/guard";
-import { resolvePermissions } from "@/modules/permissions/resolve";
+import { settingValue } from "@/modules/settings/get";
+import { resolvePermissions, type GlobalPerms } from "@/modules/permissions/resolve";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,9 @@ export default async function Page() {
   const lastSeen = new Map(seen.map((r) => [r.id, r.at]));
   const lastAccess = (u: (typeof rows)[number]) => { const a = [u.lastLoginAt, lastSeen.get(u.id)].filter((x): x is Date => !!x); return a.length ? new Date(Math.max(...a.map((d) => d.getTime()))) : null; };
   const byRole = (row?.value ?? {}) as RoleOverrides;
+  const glob = ((await settingValue("permission_global")) ?? {}) as GlobalPerms;
   const initial = (r: "user" | "seller" | "manager"): PermissionMap => Object.fromEntries(PERMISSIONS.map((p) => [p.key, byRole[r]?.[p.key] ?? p.defaults.includes(r)]));
-  const list: UserRow[] = rows.map((u) => ({ accent: u.accent, id: u.id, username: u.username, name: u.name, roles: u.roles, active: u.active, dailyGoal: u.dailyGoal, canManageGoals: u.canManageGoals, inMetrics: u.inMetrics, permissions: u.permissions, hex: resolveAccent(u.accent, u.roles).hex, navLayout: u.navLayout === "side" ? "side" : "top", navHrefs: orderNav(visibleNav(resolvePermissions(u.roles, u.permissions, byRole), u.roles.includes("admin")).filter((i) => i.href !== "/conta"), u.navOrder ?? []).map((i) => i.href), lastLoginAt: lastAccess(u) ? fmtDateTime(lastAccess(u)!) : null, online: online.has(u.id) }));
+  const list: UserRow[] = rows.map((u) => ({ accent: u.accent, id: u.id, username: u.username, name: u.name, roles: u.roles, active: u.active, dailyGoal: u.dailyGoal, canManageGoals: u.canManageGoals, inMetrics: u.inMetrics, permissions: u.permissions, hex: resolveAccent(u.accent, u.roles).hex, navLayout: u.navLayout === "side" ? "side" : "top", navHrefs: orderNav(visibleNav(resolvePermissions(u.roles, u.permissions, byRole, glob), u.roles.includes("admin")).filter((i) => i.href !== "/conta"), u.navOrder ?? []).map((i) => i.href), lastLoginAt: lastAccess(u) ? fmtDateTime(lastAccess(u)!) : null, online: online.has(u.id) }));
   const matrixUsers = rows.filter((u) => u.active && !u.roles.includes("admin")).map((u) => ({ id: u.id, name: u.name, roles: u.roles, perms: (u.permissions ?? {}) as PermissionMap, hex: resolveAccent(u.accent, u.roles).hex }));
   return (
     <div className="space-y-5">
