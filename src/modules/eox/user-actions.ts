@@ -6,7 +6,7 @@ import { db, users } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
-import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, type EoxPick } from "./client";
+import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, eoxQuery, type EoxPick } from "./client";
 import { loadEox } from "./sync";
 import { decryptKey, encryptKey } from "./user-key";
 
@@ -181,6 +181,15 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
       ...(input.telefone && /^\d{8,15}$/.test(input.telefone) ? { telefone: input.telefone } : {}),
     };
     const created = await eoxCreate(r.s, "Atendimentos", element);
+    // como a página da EOX faz (verificar_sessao): só segue (e libera o ramal) quando a EOX já enxerga o Atendimento desta chamada;
+    // liberar antes disso faz a central/EOX criar um "Atendimento ao Cliente" próprio (Televendas), duplicando
+    if (/^[\w-]{1,80}$/.test(sid)) {
+      for (let n = 0; n < 8; n++) {
+        const seen = await eoxQuery(r.s, `select id from Atendimentos where sourceuuid = '${sid}' limit 1;`).catch(() => null);
+        if (seen === null || seen.length) break;
+        await new Promise((ok) => setTimeout(ok, 600));
+      }
+    }
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });
     // a EOX devolve o registro como guardou: confere se o Resultado/Motivo escolhidos ficaram mesmo
     const same = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
@@ -188,4 +197,22 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
     if (lost.length) return { ok: true, message: `Atendimento criado na EOX, mas ela não guardou: ${lost.join(" e ")} (veio “${String(created.resultado ?? "")}”${input.motivo ? ` / “${String(created.motivo ?? "")}”` : ""}). Confira na EOX.`, id: String(created.id ?? "") };
     return { ok: true, message: "Atendimento salvo na EOX.", id: String(created.id ?? "") };
   } catch (e) { return fail(`A EOX recusou salvar: ${e instanceof Error ? e.message : "erro"}.`); }
+}
+
+
+export type AtendimentoDup = { ok: boolean; count: number; others: { id: string; summary: string; owner: string }[] };
+
+/** Depois de liberar o ramal: quantos Atendimentos a EOX tem para esta chamada? Mais de um = a EOX/central criou um extra (ex.: "Atendimento ao Cliente" do Televendas). Só avisa; não apaga nada. */
+export async function checkAtendimentoDupAction(sourceuuid: string): Promise<AtendimentoDup> {
+  const sid = String(sourceuuid ?? "").trim();
+  if (!/^[\w-]{1,80}$/.test(sid)) return { ok: false, count: 0, others: [] };
+  const r = await requireMyEoxSession();
+  if (!("s" in r)) return { ok: false, count: 0, others: [] };
+  try {
+    const rows = await eoxQuery(r.s, `select id, summary, assigned_user_id from Atendimentos where sourceuuid = '${sid}';`);
+    const mine = String(r.s.userId ?? "");
+    const others = rows.filter((x) => String(x.assigned_user_id ?? "") !== mine).map((x) => ({ id: String(x.id ?? ""), summary: String(x.summary ?? ""), owner: String(x.assigned_user_id ?? "") }));
+    if (rows.length > 1) await logAudit(db, { userId: r.me.id, entity: "setting", action: "EOX criou Atendimento extra para a mesma ligação", field: sid, newValue: others.map((o) => `${o.id} · ${o.summary}`).join("; ").slice(0, 200) });
+    return { ok: true, count: rows.length, others };
+  } catch { return { ok: false, count: 0, others: [] }; }
 }

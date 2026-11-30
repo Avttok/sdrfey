@@ -7,7 +7,7 @@ import { norm } from "@/config/eox-atendimento";
 import { Select } from "@/components/select";
 import { useToast } from "@/components/toast";
 import { btnPrimary, inputCls } from "@/components/ui";
-import { myAtendimentoOptionsAction, saveMyAtendimentoAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
+import { checkAtendimentoDupAction, myAtendimentoOptionsAction, saveMyAtendimentoAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
 
 let cache: AtendimentoOptions | null = null;
 
@@ -102,4 +102,13 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
       </button>
     </div>
   );
+}
+
+/** Depois de qualificar e liberar o ramal: confere em segundos se a EOX criou um Atendimento a mais para a mesma chamada e avisa. */
+export function watchDuplicateAtendimento(qualUrl: string, notify: (msg: string) => void): void {
+  const sid = fromLink(qualUrl).sourceuuid;
+  if (!sid) return;
+  setTimeout(() => {
+    void checkAtendimentoDupAction(sid).then((d) => { if (d.ok && d.count > 1) notify(`A EOX criou ${d.count} atendimentos para esta ligação (${d.others.map((o) => `“${o.summary}”`).join(", ")}). Apague o extra na EOX.`); }).catch(() => {});
+  }, 7000);
 }
