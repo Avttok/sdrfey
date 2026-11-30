@@ -9,7 +9,6 @@ import { FeyMark } from "@/components/logo";
 import { MorphMark } from "@/components/logo-morph";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBurner } from "@/lib/burner-store";
-import { onIdle } from "@/lib/idle";
 import { callNumber } from "@/components/call-number";
 import { estadoLabel, Timer } from "@/components/call-ui";
 import { LeadLinks } from "@/components/lead-links";
@@ -375,15 +374,6 @@ export function PhoneDock() {
   const burnerPage = /^\/dial-burner/.test(pathname ?? "");
   // com o Dial Burner rodando (em qualquer tela) ele é o dono da ligação: o discador não aparece, só a barra do Burner
   const burnerOwns = burnerPage || burner.view.running;
-  // ligação acabou com qualificação pendente e a pessoa não fez nada em 10 s: o padrão é "Não atendeu" (Caixa postal)
-  const autoNoAns = useRef<number | null>(null);
-  const naoRef = useRef(naoAtendeu); naoRef.current = naoAtendeu; // sempre a versão mais nova (o relógio não é reiniciado a cada desenho da tela)
-  useEffect(() => {
-    if (burnerOwns || !call || !ended || checking || !call.qualUrl || qualified || chosen || qOpen || noAnsBusy || releasing || autoNoAns.current === call.since) return;
-    if (qopts?.noAnswer === false || !qopts?.ok) return; // o Adm escondeu o botão (ou não dá para qualificar aqui): não decide por ela
-    const since = call.since;
-    return onIdle(10_000, () => { if (autoNoAns.current === since) return; autoNoAns.current = since; qtrace("10 s sem ação: Não atendeu automático", { since }); void naoRef.current(); });
-  }, [burnerOwns, call?.since, ended, checking, !!call?.qualUrl, qualified, !!chosen, qOpen, noAnsBusy, releasing, qopts?.ok, qopts?.noAnswer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrongAsk, setWrongAsk] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const claimNow = async () => {
