@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Building2, Flame, Loader2, Maximize2, MapPin, Minimize2, PhoneOff, SkipForward, Square, Voicemail, X, Zap } from "lucide-react";
+import { Ban, Building2, ChevronDown, ChevronUp, Flame, Loader2, Maximize2, MapPin, Minimize2, PhoneOff, SkipForward, Square, Voicemail, X, Zap } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BurnerPhone } from "@/components/burner-phone";
@@ -17,7 +17,8 @@ import { burnerZero, publishBurner, useBurner, type BurnerApi } from "@/lib/burn
 import { myAtendimentoOptionsAction } from "@/modules/eox/user-actions";
 import { onIdle } from "@/lib/idle";
 import { qtrace } from "@/lib/qual-trace";
-import { saveQuickQualify, settleBeforeSend } from "@/components/quick-qualify";
+import { canQualifyHere, QuickQualifyForm, saveQuickQualify, settleBeforeSend, useAtendimentoOptions } from "@/components/quick-qualify";
+import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { announceDone, settleTouch, trackTouch } from "@/lib/touch-bus";
 import { skipAction } from "@/modules/leads/actions";
 import { burnLogAction, burnMissAction, burnNextAction, burnReleaseAction, type BurnArea, type BurnLead } from "@/modules/burner/actions";
@@ -137,7 +138,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
   };
 
   /** Registra o resultado do número atual (toque), qualifica na central e libera o ramal. */
-  const settle = async (kind: Kind) => {
+  const settle = async (kind: Kind, pre?: { central: string; outcome: string }) => {
     const l = leadRef.current; const p = l?.phones[piRef.current];
     if (!l || !p) return;
     await hangUp();
@@ -147,15 +148,15 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     let id = touchId.current;
     if (id == null) { const t = await startTouchAction({ leadId: l.id, channel: "call", target: p.value, personId: null }).catch(() => null); id = t && t.ok ? t.id : null; }
     if (id != null) {
-      const r = await resolveTouchAction({ id, outcome: o.outcome, personId: null, note: "Dial Burner", durationSec: info?.talkSec ?? null, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
-      if (r.ok) { announceDone({ id, leadId: l.id, channel: "call", target: p.value, outcome: o.outcome, by: "burner" }); settleTouch(id, false); }
+      const r = await resolveTouchAction({ id, outcome: pre?.outcome ?? o.outcome, personId: null, note: "Dial Burner", durationSec: info?.talkSec ?? null, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
+      if (r.ok) { announceDone({ id, leadId: l.id, channel: "call", target: p.value, outcome: pre?.outcome ?? o.outcome, by: "burner" }); settleTouch(id, false); }
     }
     touchId.current = null;
     // igual ao discador: com qualificação pendente na EOX, grava o Atendimento pelo sistema (acesso pessoal) e manda o resultado à central
-    let central: string = o.central;
+    let central: string = pre?.central ?? o.central;
     for (let n = 0; n < 32 && vc.current.checking; n++) await sleep(250); // espera a central dizer se há qualificação
     const qc = vc.current.call;
-    if (qc?.qualUrl) {
+    if (!pre && qc?.qualUrl) {
       const opts = await myAtendimentoOptionsAction().catch(() => null);
       if (opts?.ok) {
         await settleBeforeSend(qc.endedAt ?? hungAt); // igual ao discador: nunca enviar na hora
@@ -307,6 +308,22 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     publishBurner({ running, area, expanded, leadName: name, phoneLabel: lead && phone ? `${fmtPhone(phone.value)} · ${pi + 1}/${lead.phones.length}` : null, phase, tally, auto, areas, configured: vocall.configured }, api);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // painel do discador dentro da barra: qualificar (formulário completo) e todos os resultados, sem sair da tela em que está
+  const [det, setDet] = useState(false);
+  const qopts = useAtendimentoOptions(running && !!call);
+  const qualifiedHere = async (val: string) => {
+    if (busy || !lead) return;
+    setBusy(true);
+    try {
+      const lbl = qopts?.resultado?.find((p) => p.value === val)?.label ?? val;
+      handled.current = call?.since ?? handled.current;
+      // o formulário já gravou o Atendimento na EOX: só registra o toque, libera o ramal e segue (sem gravar de novo)
+      await settle("none", { central: val, outcome: touchOutcomeFor(lbl) ?? "nao_atendeu" });
+      await advance();
+      setDet(false);
+    } finally { if (alive.current) setBusy(false); }
+  };
+  useEffect(() => { if (running && call?.endedAt && call.answered) setDet(true); }, [running, call?.since, !!call?.endedAt, !!call?.answered]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!running) return null;
   const barBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50";
   if (!expanded) {
@@ -329,10 +346,31 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
           )}
           {phase === "error" && lead && <button type="button" className={`${barBtn} bg-white/15 hover:bg-white/25`} onClick={() => void dialPhone(lead, pi, runId.current)}>Tentar de novo</button>}
           {phase === "error" && !lead && <button type="button" className={`${barBtn} bg-white/15 hover:bg-white/25`} onClick={() => void nextLead(runId.current, areaRef.current)}>Sortear de novo</button>}
+          {lead && phone && phase === "dial" && <button type="button" onClick={() => setDet((v) => !v)} aria-expanded={det} className={`${barBtn} bg-white/10 hover:bg-white/20`} title={det ? "Recolher o discador" : "Abrir o discador (qualificar e resultados)"}>{det ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}</button>}
           <button type="button" onClick={() => setExpanded(true)} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Abrir o painel cheio"><Maximize2 size={16} aria-hidden /></button>
           <button type="button" onClick={() => void stop()} className={`${barBtn} bg-rose-600 hover:bg-rose-500`} title="Parar o Dial Burner"><Square size={15} aria-hidden /> Parar</button>
         </div>
-        {busy && <p className="mt-1.5 flex items-center gap-2 text-xs text-white/70"><Loader2 size={12} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
+        <ConfirmDialog open={wrongAsk} tone="warn" icon={Ban} title="Marcar o número como inválido?" confirmLabel="Sim, marcar como inválido" onCancel={() => setWrongAsk(false)} onConfirm={() => { setWrongAsk(false); void miss("wrong"); }}>
+          <span className="block space-y-2"><b className="block text-ink">{phone ? fmtPhone(phone.value) : ""}</b><span className="block">O número <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações.</span></span>
+        </ConfirmDialog>
+        {det && lead && phone && phase === "dial" && (
+          <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+            <p className="text-xs text-white/70">{live ? (call?.answered ? "Em conversa…" : "Chamando…") : call?.endedAt ? "Ligação encerrada: escolha como foi." : "Aguardando a ligação…"}</p>
+            {!live && call?.endedAt && call.qualUrl && qopts?.ok && qopts.form !== false && canQualifyHere(qopts, call.qualUrl) && (
+              <div className="rounded-2xl bg-white/5 p-1 text-ink [&_*]:text-inherit">
+                <QuickQualifyForm endedAt={call.endedAt} qualUrl={call.qualUrl} telefone={call.telefone} empresa={name} opts={qopts} onSaved={(v) => void qualifiedHere(v)} />
+              </div>
+            )}
+            {!live && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${barBtn} bg-white/10 hover:bg-white/20`}><PhoneOff size={16} aria-hidden /> Não atendeu</button>
+                <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${barBtn} bg-white/10 hover:bg-white/20`}><Voicemail size={16} aria-hidden /> Caixa postal</button>
+                <button type="button" disabled={busy} onClick={() => void miss("ura")} className={`${barBtn} bg-white/10 hover:bg-white/20`}>URA</button>
+                <button type="button" disabled={busy} onClick={() => setWrongAsk(true)} className={`${barBtn} bg-white/10 hover:bg-white/20`}><Ban size={16} aria-hidden /> Número errado</button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -381,7 +419,6 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
                   <button type="button" disabled={busy || live} onClick={() => setWrongAsk(true)} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
                   <button type="button" disabled={busy} onClick={() => void skip()} className={`${btn} border border-dashed border-line text-sm font-semibold text-muted hover:bg-sunk sm:col-span-2`}><SkipForward size={16} aria-hidden /> Pular este lead <kbd className={kbd}>P</kbd></button>
                 </div>
-                {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
               </>
             )}
           </div>
