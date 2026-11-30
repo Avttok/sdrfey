@@ -23,7 +23,8 @@ export function useAtendimentoOptions(enabled: boolean): AtendimentoOptions | nu
   useEffect(() => {
     if (!enabled || cache) return;
     let live = true;
-    void myAtendimentoOptionsAction().then((r) => { if (r.ok || r.noKey) cache = r; if (live) setOpts(r); }).catch(() => { if (live) setOpts({ ok: false }); });
+    const load = (left: number) => void myAtendimentoOptionsAction().then((r) => { if (r.ok || r.noKey || r.off) { cache = r; if (live) setOpts(r); } else if (left > 0) setTimeout(() => live && load(left - 1), 2000); else if (live) setOpts(r); }).catch(() => { if (left > 0) setTimeout(() => live && load(left - 1), 2000); else if (live) setOpts({ ok: false }); });
+    load(2);
     return () => { live = false; };
   }, [enabled]);
   return opts;
@@ -37,14 +38,14 @@ export function canQualifyHere(opts: AtendimentoOptions | null, qualUrl: string 
 }
 
 /** "Não atendeu" em um clique: grava na EOX Resultado = Caixa Postal, Motivo = Contato Inicial, Descrição = "Ligação para [lead]". */
-export async function saveNoAnswer(a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }): Promise<{ ok: boolean; message?: string; resultado?: string }> {
+export async function saveNoAnswer(a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }): Promise<{ ok: boolean; message?: string; warn?: string; resultado?: string }> {
   const { record, sourceuuid } = fromLink(a.qualUrl);
   const res = a.opts?.resultado?.find((p) => /caixa postal/.test(norm(`${p.label} ${p.value}`)));
   if (!res) return { ok: false, message: "A EOX não tem o resultado “Caixa Postal” na lista." };
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   try {
     const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
-    return r.ok ? { ok: true, resultado: res.value } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
+    return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
 
