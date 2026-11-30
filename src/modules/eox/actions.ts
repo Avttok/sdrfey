@@ -8,6 +8,7 @@ import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
 import { invalidateSettings } from "@/modules/settings/get";
 import { digitsOf, eoxFields, eoxFindByCnpj, eoxFindByCode, eoxForget, eoxLoginCached, withEox } from "./client";
+import { parseQualRules, QUAL_RULES_KEY } from "@/config/eox-qualify-fields";
 import { EOX_KEY, eoxReady, parseEox } from "./config";
 import { ensureEoxId, eoxBaseUrl, eoxProfileUrl, eoxRecordForCall, eoxStep, loadEox, syncEoxLinks, type EoxStep } from "./sync";
 
@@ -116,4 +117,15 @@ export async function eoxDisconnectAction(): Promise<ActionResult> {
   invalidateSettings();
   revalidatePath("/admin/eox");
   return { ok: true, message: "Conta EOX desconectada." };
+}
+
+/** Adm: quais campos do Atendimento seguem para a EOX (global, por cargo, por pessoa). Descrição, Resultado e Origem são sempre enviados. */
+export async function saveQualFieldsAction(input: unknown): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const rules = parseQualRules(input);
+  await db.insert(settings).values({ key: QUAL_RULES_KEY, value: rules, updatedBy: me.id }).onConflictDoUpdate({ target: settings.key, set: { value: rules, updatedAt: new Date(), updatedBy: me.id } });
+  invalidateSettings();
+  await logAudit(db, { userId: me.id, entity: "setting", action: "alterou campos enviados na qualificação", field: QUAL_RULES_KEY, newValue: JSON.stringify(rules).slice(0, 200) });
+  revalidatePath("/admin/eox");
+  return { ok: true, message: "Campos da qualificação salvos." };
 }

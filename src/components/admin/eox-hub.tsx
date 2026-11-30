@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Ban, BadgeCheck, Building2, FileSpreadsheet, History, PlugZap, ScanSearch, ShoppingCart, Link2, LayoutDashboard, Search } from "lucide-react";
 import { EoxConnection } from "@/components/admin/eox-admin";
+import { QualFieldsAdmin } from "@/components/admin/qual-fields-admin";
+import type { QualRules } from "@/config/eox-qualify-fields";
 import { EoxConsultAdmin } from "@/components/admin/eox-consult-admin";
 import { EoxImport } from "@/components/admin/eox-import";
 import { EoxScan } from "@/components/admin/eox-scan";
@@ -34,7 +36,7 @@ function Meter({ label, n, total, Icon, hint }: { label: string; n: number; tota
 }
 
 /** Tela da integração com a EOX: visão geral, busca dos Códigos, importação das planilhas, conexão e histórico. */
-export function EoxHub({ cfg, hasKey, coverage, history, ready, dock, options, initialTab }: { cfg: EoxConfig; hasKey: boolean; coverage: EoxCoverage; history: BatchRow[]; ready: boolean; dock: EoxDock; options: ConsultOptions; initialTab?: string }) {
+export function EoxHub({ cfg, hasKey, coverage, history, ready, dock, options, initialTab, qualRules, people }: { qualRules: QualRules; people: { id: number; name: string }[]; cfg: EoxConfig; hasKey: boolean; coverage: EoxCoverage; history: BatchRow[]; ready: boolean; dock: EoxDock; options: ConsultOptions; initialTab?: string }) {
   const [tab, setTabState] = useState<Tab>(TABS.some((t) => t.key === initialTab) ? (initialTab as Tab) : "geral");
   /** A aba fica no endereço (?aba=), para recarregar e compartilhar o link sem perder o lugar. */
   const setTab = (t: Tab) => { setTabState(t); try { const u = new URL(window.location.href); u.searchParams.set("aba", t); window.history.replaceState(null, "", u); } catch { /* sem histórico */ } };
@@ -73,7 +75,7 @@ export function EoxHub({ cfg, hasKey, coverage, history, ready, dock, options, i
       {tab === "consulta" && <EoxConsultAdmin initial={dock} ready={ready} options={options} />}
       {tab === "buscar" && <EoxScan total={coverage.total} remaining={remaining} ready={ready} />}
       {tab === "importar" && <EoxImport />}
-      {tab === "conexao" && <EoxConnection initial={{ ...cfg, accessKey: "" }} hasKey={hasKey} />}
+      {tab === "conexao" && <><EoxConnection initial={{ ...cfg, accessKey: "" }} hasKey={hasKey} /><QualFieldsAdmin initial={qualRules} people={people} /></>}
       {tab === "historico" && <ImportHistory rows={history.filter((h) => h.kind === "eox")} />}
     </div>
   );

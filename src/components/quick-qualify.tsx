@@ -1,5 +1,6 @@
 "use client";
 
+import { QUAL_DEFAULT } from "@/config/eox-qualify-fields";
 import { Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { EoxPick } from "@/modules/eox/client";
@@ -91,7 +92,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
       <label className="block text-xs font-semibold text-muted">Resultado
         <Select className={`${inputCls} mt-1`} value={resultado} onChange={(e) => setResultado(e.target.value)}><option value="">Escolha…</option>{(opts.resultado ?? []).map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </label>
-      {!!opts.motivo?.length && (
+      {!!opts.motivo?.length && (opts.fields ?? QUAL_DEFAULT).includes("motivo") && (
         <label className="block text-xs font-semibold text-muted">Motivo do contato (opcional)
           <Select className={`${inputCls} mt-1`} value={motivo} onChange={(e) => setMotivo(e.target.value)}><option value="">—</option>{opts.motivo.map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
         </label>
