@@ -59,7 +59,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     <div className="space-y-5">
       <PageHead icon={Users} title="Leads" subtitle="Toda a base de contatos" hex="#6366f1" stats={stat ? [{ icon: Users, label: "Na base", value: stat.all, hex: "#6366f1" }, { icon: Sparkles, label: "Livres", value: stat.free, hex: "#10b981" }, { icon: Activity, label: "Em atendimento agora", value: stat.busy, hex: "#f59e0b" }, { icon: Handshake, label: "Em vendas", value: stat.deals, hex: "#14b8a6" }] : undefined}>
         {hasRole(me.roles, "admin") ? (
-          <Link href="/admin/banco" title="Saúde do sistema" className="rounded-full bg-accent/15 px-3.5 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent/25"><span className="figure">{new Intl.NumberFormat("pt-BR").format(total)}</span> {total === 1 ? "lead" : "leads"}</Link>
+          <Link href="/admin/banco" title="Saúde do sistema" className="rounded-xl bg-accent/15 px-3.5 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent/25"><span className="figure">{new Intl.NumberFormat("pt-BR").format(total)}</span> {total === 1 ? "lead" : "leads"}</Link>
         ) : (
           <p className="rounded-full bg-accent/15 px-3.5 py-1.5 text-sm font-semibold text-accent"><span className="figure">{new Intl.NumberFormat("pt-BR").format(total)}</span> {total === 1 ? "lead" : "leads"}</p>
         )}

@@ -62,7 +62,9 @@ export function socialLinks(html: string): Socials {
 
 const SKIP_EXT = /\.(?:pdf|jpe?g|png|gif|svg|webp|zip|rar|docx?|xlsx?|pptx?|mp4|mp3|css|js|ico|xml)(?:[?#]|$)/i;
 const HINT_HIGH = /contat|fale|contact|atendimento|whats|orcamento|orçamento|cotac|cotaç/i;
-const HINT_MID = /sobre|quem-?somos|empresa|instituc|unidade|loja|onde|localiza|represent|revend|distribu|suporte|sac\b|ouvidoria|endere|filia|nossos?-?contatos|a-?fey/i;
+const HINT_MID = /sobre|quem-?somos|empresa|instituc|unidade|localiza|suporte|sac\b|ouvidoria|endere|filia|nossos?-?contatos|a-?fey/i;
+/** Páginas e trechos sobre OUTRAS empresas (representantes, revendas, clientes, parceiros…): os contatos dali não são do lead. */
+export const OTHERS = /represent|revend|distribui|parceir|cliente|onde-?comprar|ponto-?s?-?de-?venda|rede-?(?:autorizada|credenciada)|assist[eê]ncia|fornecedor|lojas?-?parceiras|seja-?(?:um|nosso)|trabalhe|carreira|vagas|portf[oó]lio|depoimento|cases?\b/i;
 
 const strip = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 const bare = (h: string) => h.replace(/^www\./i, "").toLowerCase();
@@ -80,6 +82,7 @@ export function internalLinks(html: string, base: URL): { url: string; score: nu
     const key = u.toString().replace(/\/$/, "");
     if (key === base.toString().replace(/\/$/, "")) continue;
     const text = strip(m[2]);
+    if (OTHERS.test(u.pathname + " " + text)) continue;
     const score = HINT_HIGH.test(u.pathname + " " + text) ? 5 : HINT_MID.test(u.pathname + " " + text) ? 2 : 0;
     if (score) seen.set(key, Math.max(seen.get(key) ?? 0, score));
   }
@@ -136,4 +139,17 @@ export function belongsToCompany(html: string, c: { cnpj: string; names: (string
   const toks = nameTokens(c.names);
   const hit = toks.filter((t) => head.includes(t));
   return hit.length >= Math.min(2, toks.length) && hit.length > 0;
+}
+
+
+const OTHERS_HEADING = /representantes?|revendedor(?:es)?|revendas?|distribuidor(?:es)?|nossos clientes|clientes|parceiros?|rede (?:autorizada|credenciada)|onde comprar|pontos? de venda|assist[eê]ncias? t[eé]cnicas?|fornecedores/i;
+
+/**
+ * Tira da página os trechos que falam de outras empresas (lista de representantes, revendas, clientes, parceiros): do título da seção
+ * até o próximo título. Página inteira dedicada a isso (título da aba) é descartada.
+ */
+export function stripOthers(html: string): string {
+  const title = strip(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+  if (OTHERS_HEADING.test(title) && !/contat|fale conosco/i.test(title)) return "";
+  return html.replace(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>[\s\S]*?(?=<h[1-6]\b|$)/gi, (all, _t, inner: string) => (OTHERS_HEADING.test(strip(inner)) && strip(inner).length <= 80 ? " " : all));
 }

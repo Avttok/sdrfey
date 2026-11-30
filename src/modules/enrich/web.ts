@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { belongsToCompany, bioLinks, candidateDomains, decodeCfEmail, decodeEntities, deobfuscate, internalLinks, jsonLdContacts, socialLinks } from "./site-parse";
+import { belongsToCompany, bioLinks, candidateDomains, decodeCfEmail, decodeEntities, deobfuscate, internalLinks, jsonLdContacts, socialLinks, stripOthers } from "./site-parse";
 
 const UA = "Mozilla/5.0 (compatible; SDRFEY/1.0; +https://sdr-fey.vercel.app)";
 const MAX_BYTES = 600_000;
@@ -66,7 +66,7 @@ function normPhone(raw: string): string | null {
  * e-mail protegido pelo Cloudflare, "nome [at] site"); depois números e e-mails soltos no texto.
  */
 export function extractContacts(rawHtml: string): WebFind {
-  const html = decodeEntities(rawHtml);
+  const html = decodeEntities(stripOthers(rawHtml));
   const phones = new Set<string>(), emails = new Set<string>();
   const addMail = (e: string) => { const m = e.trim().toLowerCase(); if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m) && !JUNK_EMAIL.test(m)) emails.add(m); };
   const addPhone = (v: string) => { const p = normPhone(v); if (p) phones.add(p); };

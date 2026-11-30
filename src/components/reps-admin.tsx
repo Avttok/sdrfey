@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { CopyVal } from "@/components/copy-val";
 import { Block, Modal } from "@/components/modal";
 import { useRun } from "@/components/use-run";
-import { btnGhost, btnPrimary, inputCls, panelCls } from "@/components/ui";
+import { btnGhost, btnPrimary, btnSmAccent, inputCls, panelCls } from "@/components/ui";
 import { deleteRepAction, saveRepAction } from "@/modules/reps/actions";
 
 export type RepRow = { id?: number; sapCode: string; repName: string; managerName: string; team: string; cnpj: string; address: string; cep: string; city: string; uf: string; active: boolean; visits?: number; lastVisit?: string | null };
@@ -110,8 +110,8 @@ export function RepsAdmin({ rows, canEdit, isAdmin = false }: { rows: RepRow[]; 
               <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 text-xs">
                 <span className="text-muted">{r.lastVisit ? `Última visita ${new Date(r.lastVisit).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "Sem visitas ainda"}</span>
                 <span className="flex items-center gap-1">
-                  {addr && <a className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold text-accent transition hover:bg-accent/10" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`}><ExternalLink size={12} aria-hidden /> Mapa</a>}
-                  <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent transition hover:bg-accent/10" onClick={() => setEdit(r)}>{canEdit ? "Editar" : "Detalhes"}</button>
+                  {addr && <a className={btnSmAccent} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`}><ExternalLink size={12} aria-hidden /> Mapa</a>}
+                  <button type="button" className={btnSmAccent} onClick={() => setEdit(r)}>{canEdit ? "Editar" : "Detalhes"}</button>
                 </span>
               </div>
             </div>

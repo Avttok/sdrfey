@@ -2,7 +2,7 @@
 
 import { Check, MessageCircle, UserPlus } from "lucide-react";
 import { useEffect, useRef, useTransition } from "react";
-import { inputCls } from "@/components/ui";
+import { btnSmAccent, inputCls } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { captureContactAction, type CapturedPerson } from "@/modules/leads/capture";
 
@@ -30,7 +30,7 @@ export function TalkingTo({ value, people, knownId, leadId, onChange, onEnter, o
         <input ref={ref} list="talking-people" enterKeyHint="next" className={`${inputCls} min-w-48 flex-1 !text-base`} value={value} maxLength={80} autoComplete="off" onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed) { e.preventDefault(); onEnter?.(); } }} placeholder="Digite o nome de quem atendeu" />
         <datalist id="talking-people">{people.map((p) => <option key={p.id} value={p.name} />)}</datalist>
         {typed && knownId == null && (
-          <button type="button" disabled={pending} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl border border-accent/50 bg-accent/10 px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-60"><UserPlus size={15} aria-hidden /> Guardar no lead</button>
+          <button type="button" disabled={pending} onClick={save} className={btnSmAccent}><UserPlus size={15} aria-hidden /> Guardar no lead</button>
         )}
         {typed && knownId != null && <span className="inline-flex items-center gap-1 text-xs font-medium text-ok"><Check size={14} aria-hidden /> já está no lead</span>}
       </label>

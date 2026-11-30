@@ -1,7 +1,8 @@
-import { BadgeDollarSign, CalendarCheck, FileText, Handshake, ListChecks, ListTodo, Mail, MessageCircle, PhoneCall, type LucideIcon } from "lucide-react";
+import { WhatsAppIcon } from "@/components/brand-icons";
+import { BadgeDollarSign, CalendarCheck, FileText, Handshake, ListChecks, ListTodo, Mail, PhoneCall, type LucideIcon } from "lucide-react";
 import { TASK_KINDS, dueBucket, type TaskKind } from "@/config/tasks";
 
-export const TASK_ICON: Record<TaskKind, LucideIcon> = { ligar: PhoneCall, email: Mail, whatsapp: MessageCircle, visita: CalendarCheck, conferir: ListChecks, negociacao: Handshake, cotacao: FileText, pedido: BadgeDollarSign, outro: ListTodo };
+export const TASK_ICON: Record<TaskKind, LucideIcon> = { ligar: PhoneCall, email: Mail, whatsapp: WhatsAppIcon, visita: CalendarCheck, conferir: ListChecks, negociacao: Handshake, cotacao: FileText, pedido: BadgeDollarSign, outro: ListTodo };
 export const TASK_HEX: Record<TaskKind, string> = { ligar: "#0ea5e9", email: "#ef4444", whatsapp: "#22c55e", visita: "#8b5cf6", conferir: "#14b8a6", negociacao: "#6366f1", cotacao: "#f59e0b", pedido: "#16a34a", outro: "#64748b" };
 
 export function KindBadge({ kind, size = 14 }: { kind: TaskKind; size?: number }) {

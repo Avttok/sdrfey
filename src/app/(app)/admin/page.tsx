@@ -57,7 +57,7 @@ export default async function AdminHome() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2" aria-label="Atalhos">
-        {quick.map(({ href, label, I, hex }) => <Link key={href} href={href} className="lift inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3.5 py-2 text-sm font-semibold shadow-sm hover:border-accent/50"><span className="grid size-6 place-items-center rounded-full text-white" style={{ background: hex }}><I size={13} aria-hidden /></span>{label}</Link>)}
+        {quick.map(({ href, label, I, hex }) => <Link key={href} href={href} className="lift inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-3.5 py-2 text-sm font-semibold shadow-sm hover:border-accent/50"><span className="grid size-6 place-items-center rounded-full text-white" style={{ background: hex }}><I size={13} aria-hidden /></span>{label}</Link>)}
       </div>
 
       <section className="overflow-hidden rounded-3xl border-[1.5px]" style={glass(alerts.some((a) => a.level === "warn") ? "#f59e0b" : "#10b981", 12, 3)}>

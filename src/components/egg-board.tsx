@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Eraser, Loader2, MapPin, PenLine, Pin, Sparkles } from "lucide-react";
+import { btnPrimary } from "@/components/ui";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { NOTE_COLORS, NOTE_MAX, NOTE_STICKERS, noteColor, noteSticker } from "@/config/egg-board";
@@ -70,9 +71,9 @@ export function EggBoard() {
         <Link href="/conquistas" className="rounded-xl border border-line px-3.5 py-2 text-sm font-medium transition hover:bg-sunk">Conquistas</Link>
       </header>
       <div className="flex flex-wrap items-center gap-2">
-        {!compose ? <button type="button" onClick={openEditor} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-grad px-4 py-2 font-semibold text-on-accent transition hover:brightness-110 active:scale-[0.98]"><PenLine size={16} aria-hidden /> {mine ? "Trocar meu post-it" : "Colar meu post-it"}</button> : (
+        {!compose ? <button type="button" onClick={openEditor} className={btnPrimary}><PenLine size={16} aria-hidden /> {mine ? "Trocar meu post-it" : "Colar meu post-it"}</button> : (
           <>
-            <button type="button" disabled={pending || !draft.text.trim()} onClick={save} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-grad px-4 py-2 font-semibold text-on-accent transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60">{pending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} {mine ? "Salvar e colar de novo" : "Colar no mural"}</button>
+            <button type="button" disabled={pending || !draft.text.trim()} onClick={save} className={btnPrimary}>{pending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} {mine ? "Salvar e colar de novo" : "Colar no mural"}</button>
             {mine && <button type="button" onClick={() => setCompose(false)} className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 font-medium transition hover:bg-sunk">Cancelar</button>}
           </>
         )}

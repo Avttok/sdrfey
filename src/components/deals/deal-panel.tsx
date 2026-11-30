@@ -3,7 +3,7 @@
 import { Select } from "@/components/select";
 import { TaskForLead } from "@/components/task-for-lead";
 import { ClientIds } from "@/components/client-ids";
-import { SocialLink } from "@/components/brand-icons";
+import { SocialLink, WhatsAppIcon } from "@/components/brand-icons";
 import { MARKER_BY_KEY } from "@/config/markers";
 import { PrefDetail, useDealPrefs } from "./deal-prefs";
 import { chatproUrl } from "@/lib/format";
@@ -38,7 +38,7 @@ type Ev = { id: number; kind: string; note: string | null; valueCents: number | 
 const STEPS = ["novo", "contato", "cotacao", "ganho"] as const;
 type Kind = "ligacao" | "whatsapp" | "email";
 
-const EV_ICON: Record<string, typeof Phone> = { ligacao: PhoneCall, whatsapp: MessageCircle, email: Mail, cotacao: FileText, nota: NotebookPen, ganho: Trophy, perdido: XCircle, retorno: CalendarClock, criado: UserPlus, assumido: UserPlus };
+const EV_ICON: Record<string, typeof Phone> = { ligacao: PhoneCall, whatsapp: WhatsAppIcon, email: Mail, cotacao: FileText, nota: NotebookPen, ganho: Trophy, perdido: XCircle, retorno: CalendarClock, criado: UserPlus, assumido: UserPlus };
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-1"><span className="text-xs font-medium text-muted">{label}</span>{children}{hint && <span className="text-[11px] text-muted">{hint}</span>}</div>;
@@ -101,7 +101,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
           {(marks.length > 0 || net.length > 0 || waDigits.length >= 10) && (
             <div className="relative flex flex-wrap items-center gap-1.5">
               {marks.map((k) => { const m = MARKER_BY_KEY.get(k); return m ? <span key={k} title={m.hint} className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: `color-mix(in srgb, ${m.color} 16%, transparent)`, color: `color-mix(in srgb, ${m.color} 72%, var(--ink))` }}>{m.label}</span> : null; })}
-              {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={13} aria-hidden /> WhatsApp</a>}
+              {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><WhatsAppIcon size={13} aria-hidden /> WhatsApp</a>}
               {net.map(([k, u]) => <SocialLink key={k} kind={k} href={u} />)}
             </div>
           )}
@@ -177,7 +177,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
             {!closed && (
               <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => logContactAction(deal.id, { kinds: kinds.length ? kinds : ["nota"], note, nextAt: nextAt || null, nextNote: nextNote || null }), undefined, reset); }}>
                 <div className="flex flex-wrap items-center gap-2">
-                  {([["ligacao", "Ligação", PhoneCall], ["whatsapp", "WhatsApp", MessageCircle], ["email", "E-mail", Mail]] as const).map(([k, l, I]) => (
+                  {([["ligacao", "Ligação", PhoneCall], ["whatsapp", "WhatsApp", WhatsAppIcon], ["email", "E-mail", Mail]] as const).map(([k, l, I]) => (
                     <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => setKinds((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]))} className={`inline-flex items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-sm font-medium transition ${kinds.includes(k) ? "border-accent bg-accent/10" : "border-line hover:bg-sunk"}`}><I size={15} aria-hidden />{l}</button>
                   ))}
                 </div>
@@ -289,7 +289,7 @@ export function DealPanel({ chaseMax, tasks, deal, events, quotes, tags, terms, 
                     <textarea aria-label="Mensagem de cobrança" className={`${inputCls} min-h-24`} value={text} onChange={(e) => setMsg(e.target.value)} />
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={`${btnGhost} !min-h-9 !px-3.5 !text-sm`} onClick={() => { void navigator.clipboard?.writeText(text); }}><Copy size={14} aria-hidden /> Copiar</button>
-                      {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" onClick={() => { void navigator.clipboard?.writeText(text); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /> Copiar e abrir WhatsApp</a>}
+                      {waDigits.length >= 10 && <a href={deal.chatLink || chatproUrl(waDigits)} target="_blank" rel="noreferrer" onClick={() => { void navigator.clipboard?.writeText(text); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><WhatsAppIcon size={14} aria-hidden /> Copiar e abrir WhatsApp</a>}
                       {silent && <button type="button" className={`${btnGhost} !min-h-9 !border-danger !px-3.5 !text-sm text-danger`} onClick={() => { setLostKey("Sem resposta do cliente"); setLostOpen(true); }}><XCircle size={14} aria-hidden /> Dar como perdida</button>}
                     </div>
                     <p className="text-[11px] text-muted">Depois de falar com o cliente, registre o contato abaixo para a próxima cobrança contar.</p>

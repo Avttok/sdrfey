@@ -1,6 +1,7 @@
 "use client";
 
-import { Link2, Mail, MessageCircle, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/brand-icons";
+import { Link2, Mail, Phone } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChatLinkInput } from "@/components/attend-final";
@@ -29,7 +30,7 @@ export function PhoneActions({ lead, value, label, personId, chat }: { lead: Lea
     <span className="flex flex-wrap items-center gap-2">
       <span className="figure font-medium">{fmtPhone(value)}</span>
       <button type="button" disabled={vocall.configured && vocall.ready === false} onClick={() => void callNumber(value.replace(/\D/g, ""), label, toast, vocall, lead, personId ?? null)} className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent hover:brightness-110"><Phone size={12} aria-hidden /> Ligar</button>
-      <a href={chat?.link || chatproUrl(value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: value, label, personId: personId ?? null })} title={chat?.link ? "Abre a conversa que já existe no ChatPro" : undefined} className="inline-flex items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-semibold text-ok hover:brightness-110"><MessageCircle size={12} aria-hidden /> WhatsApp</a>
+      <a href={chat?.link || chatproUrl(value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: value, label, personId: personId ?? null })} title={chat?.link ? "Abre a conversa que já existe no ChatPro" : undefined} className="inline-flex items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-semibold text-ok hover:brightness-110"><WhatsAppIcon size={12} aria-hidden /> WhatsApp</a>
       {chat && <button type="button" aria-expanded={edit} onClick={() => setEdit(!edit)} title={chat.link ? "Trocar ou apagar o link do chat" : "Colar o link de um chat que já existe"} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-muted hover:bg-sunk hover:text-ink"><Link2 size={12} aria-hidden />{chat.link ? "Chat salvo" : "Adicionar link do chat"}</button>}
       {chat && edit && <span className="block w-full"><ChatLinkInput initial={chat.link ?? ""} onSave={(v) => void saveLink(v)} /></span>}
     </span>

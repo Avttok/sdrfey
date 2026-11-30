@@ -1,12 +1,13 @@
 "use client";
 
+import { WhatsAppIcon } from "@/components/brand-icons";
 import { Select } from "@/components/select";
 import { callNumber } from "@/components/call-number";
 import { ResultMenu, type ResultPick } from "@/components/result-menu";
 import { outcomeOf } from "@/config/touches";
 import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions";
 import { announceDone, settleTouch, touchFor, trackTouch, useTouchScope, useTouchVersion, type TouchDone } from "@/lib/touch-bus";
-import { Pencil, SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Mail, MessageCircle, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
+import { Pencil, SearchCheck, Timer, UserRound, Flag, Ban, Building2, CalendarCheck, Check, ClipboardList, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Mail, Phone, Send, Plus, RotateCcw, History, SkipForward, ScrollText, Square, Tag, TriangleAlert, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { invalidReq } from "@/components/invalid-confirm";
@@ -50,7 +51,7 @@ type Template = { id: number; name: string; subject: string; body: string; bodyH
 /** Estas situações vêm do resultado escolhido no passo seguinte (qualificar, salvar ou descartar): não são marcadas na etapa das tags. */
 const HIDDEN_SITUATIONS = new Set(["descartado", "inexistente", "segmento_errado"]);
 const STEPS = ["Perfil", "E-mail", "WhatsApp", "Ligação", "Finalizar"] as const;
-const STEP_ICON = [UserRound, Mail, MessageCircle, Phone, Flag] as const;
+const STEP_ICON = [UserRound, Mail, WhatsAppIcon, Phone, Flag] as const;
 /** Cada etapa tem sua cor, como os objetivos do roteiro. */
 const STEP_HEX = ["#6366f1", "#ef4444", "#22c55e", "#0ea5e9", "#f59e0b"] as const;
 const stTint = (hex: string, a = 18, b = 4) => `linear-gradient(145deg, color-mix(in srgb, ${hex} ${a}%, var(--panel)), color-mix(in srgb, ${hex} ${b}%, var(--panel)) 70%)`;
@@ -574,7 +575,7 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
           </div>
         )}
 
-        {step > 0 && step !== 4 && step !== 3 && (
+        {step > 0 && step !== 4 && (
           <LeadGlance
             chips={[
               { k: "Empresa", v: <b>{lead.tradeName ?? lead.company}</b> },
@@ -636,13 +637,13 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
             <StepTitle i={2} />
             <ul className="space-y-1.5">
               {goodPhones.filter((p) => p.noWhatsapp).map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-2.5 opacity-70"><MessageCircle size={16} aria-hidden className="text-muted" /><span className="figure flex-1 line-through">{fmtPhone(p.value)}</span><span className="text-xs font-semibold text-muted">Sem WhatsApp (já registrado) · segue válido para ligar</span></li>
+                <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-2.5 opacity-70"><WhatsAppIcon size={16} aria-hidden className="text-muted" /><span className="figure flex-1 line-through">{fmtPhone(p.value)}</span><span className="text-xs font-semibold text-muted">Sem WhatsApp (já registrado) · segue válido para ligar</span></li>
               ))}
               {goodPhones.filter((p) => !p.noWhatsapp).map((p) => (
-                <li key={p.id} className="lift relative flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-sunk/60 px-4 py-3"><span aria-hidden className="grid size-10 place-items-center rounded-xl bg-ok/15 text-ok"><MessageCircle size={18} /></span>
+                <li key={p.id} className="lift relative flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-sunk/60 px-4 py-3"><span aria-hidden className="grid size-10 place-items-center rounded-xl bg-ok/15 text-ok"><WhatsAppIcon size={18} /></span>
                   <span className="flex-1"><CopyVal text={p.value}><span className="figure text-lg">{fmtPhone(p.value)}</span></CopyVal>{done.whatsapp?.has(keyOf("whatsapp", p.value)) && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-xs font-bold text-ok"><Check size={12} aria-hidden /> registrado</span>}</span>
                   {(acted("whatsapp", p.value) || outcomes[outKey("whatsapp", p.value)]) && <ResultMenu channel="whatsapp" target={fmtPhone(p.value)} onInvalid={() => run(() => markWrongAction(lead.id, p.id, true), "Número marcado como inválido.")} people={allPeople.map((x) => ({ id: x.id, name: x.name, role: x.roleTitle }))} linkedId={p.personId ?? null} current={outcomes[outKey("whatsapp", p.value)]} pulse={acted("whatsapp", p.value) && !outcomes[outKey("whatsapp", p.value)]} onPick={(r) => pickResult("whatsapp", p.value, p.personId ?? null, r)} />}
-                  <a href={p.chatLink || chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => { markSent("whatsapp", p.value); void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }} className={btnPrimary}><MessageCircle size={16} aria-hidden /> Abrir no ChatPro</a>
+                  <a href={p.chatLink || chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => { markSent("whatsapp", p.value); void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: lead.tradeName ?? lead.company, personId: p.personId ?? null, defer: true }); }} className={btnPrimary}><WhatsAppIcon size={16} aria-hidden /> Abrir no ChatPro</a>
                   {sentBy("whatsapp", p.value) && <SentTag>Enviado por {sentBy("whatsapp", p.value)}</SentTag>}
                   {(acted("whatsapp", p.value) || outcomes[outKey("whatsapp", p.value)]) && outcomes[outKey("whatsapp", p.value)] !== "sem_whatsapp" && <ChatLinkInput key={`${p.id}:${p.chatLink ?? ""}`} initial={p.chatLink ?? ""} onSave={(v) => run(() => setChatLinkAction(lead.id, p.id, v), v ? "Link do ChatPro salvo." : "Link apagado.")} />}
                 </li>
@@ -693,14 +694,6 @@ export function AttendFlow({ touched = [], knowledge, autoEnrichOn = false, lead
               })}
               {goodPhones.length === 0 && <li className="text-sm text-muted">Sem telefone válido.</li>}
             </ul>
-                <div className="grid gap-x-5 gap-y-2 rounded-2xl bg-sunk p-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
-                  <Info label="Empresa"><b>{lead.tradeName ?? lead.company}</b>{lead.tradeName && lead.company !== lead.tradeName && <span className="block truncate text-[11px] text-muted">{lead.company}</span>}</Info>
-                  <Info label="CNPJ"><CopyVal text={lead.cnpj}>{fmtCnpj(lead.cnpj)}</CopyVal></Info>
-                  <Info label="Cidade">{lead.city ? `${lead.city}/${lead.uf}` : <span className="text-warn">Sem informação</span>}</Info>
-                  <Info label="Situação">{lead.registrationStatus ? <b className={lead.registrationStatus.toUpperCase() === "ATIVA" ? "text-ok" : "text-danger"}>{lead.registrationStatus.toUpperCase()}</b> : <span className="text-warn">Sem informação</span>}</Info>
-                  <Info label="Sócios" wide>{lead.info?.partners.length ? <ul className="flex flex-wrap gap-x-3 gap-y-0.5">{lead.info.partners.map((q, i) => <li key={i}><b>{q.name}</b>{cleanRole(q.role) ? <span className="text-muted"> · {cleanRole(q.role)}</span> : null}</li>)}</ul> : <span className="text-warn">Sem informação</span>}</Info>
-                  <Info label="Atividade" wide>{lead.info?.activity ? `${lead.info.cnae ? `${lead.info.cnae} - ` : ""}${lead.info.activity}` : <span className="text-warn">Sem informação</span>}</Info>
-                </div>
                 <LiveContacts onNote={addNote} openSignal={contactSignal} leadId={lead.id} people={allPeople} channels={allChannels} talkingId={callPerson?.id ?? null} onTalking={(id) => { setTalkingId(id); setSpoken(null); }} onSaved={(p, ch) => { setExtraPeople((l) => [...l.filter((x) => x.id !== p.id), p]); setExtraChannels((l) => [...l, ...ch]); }} onEdited={(p) => { setRenamed((m) => ({ ...m, [p.id]: p.name })); setRoleOf((m) => ({ ...m, [p.id]: p.roleTitle })); setSpoken(null); }} onRemoved={(id) => { setGonePeople((g) => new Set(g).add(id)); if (talkingId === id) setTalkingId(null); }} onChannelRemoved={(id) => setGoneChannels((g) => new Set(g).add(id))} />
                 <ProductHints recos={recos} />
               </div>

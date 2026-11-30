@@ -1,11 +1,12 @@
 "use client";
 
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/brand-icons";
+import { Mail, Phone } from "lucide-react";
 import { causeLabel } from "@/modules/vocall/call-info";
 import { outcomeLabel, outcomeOf, type TargetStat, type TouchChannel, type TouchRow } from "@/config/touches";
 import { fmtDateTime, fmtPhone } from "@/lib/format";
 
-const ICON: Record<TouchChannel, typeof Phone> = { call: Phone, whatsapp: MessageCircle, email: Mail };
+const ICON: Record<TouchChannel, typeof Phone> = { call: Phone, whatsapp: WhatsAppIcon, email: Mail };
 const TONE = { ok: "bg-ok/15 text-ok", info: "bg-accent/12 text-accent", warn: "bg-warn/15 text-warn", bad: "bg-danger/15 text-danger" } as const;
 export const showTarget = (channel: TouchChannel, target: string) => (channel === "email" ? target : fmtPhone(target));
 

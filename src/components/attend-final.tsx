@@ -6,7 +6,7 @@ import { useContext, useState } from "react";
 import { AvatarGlyph } from "@/components/avatar-glyph";
 import { TagIcons } from "@/components/tag-chip";
 import { TAG_ICONS } from "@/config/tag-icons";
-import { inputCls } from "@/components/ui";
+import { btnSmAccent, inputCls } from "@/components/ui";
 import { Tile, glass, tile } from "@/components/theme-kit";
 
 /** Cartão de tag: ligado fica colorido e levantado, desligado fica pontilhado e apagado. */
@@ -85,7 +85,7 @@ export function SellerQueue({ sellers, nextId, queueOn, value, onChange }: { sel
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">Quem vai atender</p>
           <p className="text-base font-bold">{t ? <>{first(t.name)} <span className="text-sm font-normal text-muted">{value ? "(escolhido por você)" : "é o próximo da fila"}</span></> : "O primeiro vendedor que assumir"}</p>
         </div>
-        {value && <button type="button" className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent/10" onClick={() => onChange(null)}>Voltar para a fila</button>}
+        {value && <button type="button" className={btnSmAccent} onClick={() => onChange(null)}>Voltar para a fila</button>}
       </div>
       {ordered.length > 0 && (
         <HScroll className="px-1 pb-2 pt-1" label="Ordem da fila"><ol className="flex items-start gap-1">

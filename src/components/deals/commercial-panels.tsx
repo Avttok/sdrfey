@@ -1,7 +1,8 @@
 "use client";
 
+import { WhatsAppIcon } from "@/components/brand-icons";
 import Link from "next/link";
-import { CalendarCheck, FileText, History, NotebookPen, PhoneCall, MessageCircle, Mail, Trophy, XCircle, CalendarClock, UserPlus, Handshake } from "lucide-react";
+import { CalendarCheck, FileText, History, NotebookPen, PhoneCall, Mail, Trophy, XCircle, CalendarClock, UserPlus, Handshake } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SectionCard } from "@/components/section-card";
 import { StageChip } from "@/components/deals/deal-ui";
@@ -10,7 +11,7 @@ import { DEAL_EVENT_LABEL, fmtBRL } from "@/config/deals";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import type { CommDeal, CommEvent, CommQuote, CommVisit } from "@/modules/deals/lead-commercial";
 
-const ICON: Record<string, typeof PhoneCall> = { ligacao: PhoneCall, whatsapp: MessageCircle, email: Mail, cotacao: FileText, nota: NotebookPen, ganho: Trophy, perdido: XCircle, retorno: CalendarClock, criado: UserPlus, assumido: UserPlus };
+const ICON: Record<string, typeof PhoneCall> = { ligacao: PhoneCall, whatsapp: WhatsAppIcon, email: Mail, cotacao: FileText, nota: NotebookPen, ganho: Trophy, perdido: XCircle, retorno: CalendarClock, criado: UserPlus, assumido: UserPlus };
 const kg = (n: number) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
 /** Grupos do filtro: o que o vendedor registra em "Registrar andamento" (contatos, anotações, cotações, retornos e encerramentos). */
 const GROUPS: [string, string, string[]][] = [

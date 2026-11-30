@@ -5,7 +5,7 @@ import Papa from "papaparse";
 import { Check, ChevronLeft, ChevronRight, CircleHelp, EyeOff, Pencil, RotateCcw, Search, Sparkles, Trash2, TriangleAlert, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
+import { btnGhost, btnPrimary, btnSmPrimary, inputCls } from "@/components/ui";
 import { decodeCsv, parseCsv } from "@/modules/import/csv";
 import { colLetter, FIELDS, fieldOfHeader, IGNORE_HEADER, suggestField, type FieldInfo, type ImportKind } from "@/modules/import/fields";
 import { headerKey } from "@/modules/import/normalize";
@@ -125,7 +125,7 @@ export function ImportEditor({ file, kind, busy, onApply }: { file: File; kind: 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-sunk/50 px-5 py-2.5 text-sm">
                 <span className="flex items-center gap-1.5 font-medium"><Check size={15} className="text-ok" aria-hidden /> {colInfo.filter((i) => i.field).length} de {headers.length} colunas reconhecidas</span>
                 {missing.length > 0 && <span className="flex items-center gap-1.5 font-semibold text-danger"><TriangleAlert size={15} aria-hidden /> Falta dizer qual é: {missing.map((m) => m.label).join(", ")}</span>}
-                {sugCount > 0 && <button type="button" onClick={acceptAll} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-grad px-3 py-1.5 text-xs font-bold text-on-accent shadow-sm transition hover:-translate-y-0.5"><Wand2 size={14} aria-hidden /> Aceitar as {sugCount} {sugCount === 1 ? "sugestão" : "sugestões"}</button>}
+                {sugCount > 0 && <button type="button" onClick={acceptAll} className={`${btnSmPrimary} ml-auto`}><Wand2 size={14} aria-hidden /> Aceitar as {sugCount} {sugCount === 1 ? "sugestão" : "sugestões"}</button>}
                 <span className={`${sugCount > 0 ? "" : "ml-auto"} text-xs text-muted`}>Escolha no topo de cada coluna o que ela é. As células também podem ser editadas.</span>
               </div>
             )}

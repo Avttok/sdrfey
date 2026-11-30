@@ -6,6 +6,14 @@ export function SalesforceIcon({ size = 15 }: { size?: number }) {
 }
 
 /** Ícone da EOX: a letra E. */
+/** WhatsApp (balão com telefone), no mesmo traço dos ícones do sistema. Aceita as mesmas propriedades dos ícones lucide. */
+export const WhatsAppIcon = (({ size = 24, strokeWidth = 2, className, style, ...rest }: React.SVGProps<SVGSVGElement> & { size?: number | string; strokeWidth?: number | string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={style} {...rest}>
+    <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05.9" />
+    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+  </svg>
+)) as unknown as import("lucide-react").LucideIcon;
+
 export function EoxIcon({ size = 15 }: { size?: number }) {
   return <span aria-hidden className="inline-grid shrink-0 place-items-center font-black leading-none" style={{ width: size, height: size, fontSize: size }}>E</span>;
 }
@@ -46,7 +54,7 @@ function SocialGlyph({ kind, size }: { kind: SocialKind; size: number }) {
     case "youtube": return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden><rect x="2" y="5" width="20" height="14" rx="4" fill="currentColor" /><path d="M10 9l5 3-5 3z" fill="#FF0000" /></svg>;
     case "tiktok": return txt("♪");
     case "x": return txt("𝕏");
-    case "whatsapp": return txt("W");
+    case "whatsapp": return <WhatsAppIcon size={size} />;
     default: return <Globe size={size} aria-hidden />;
   }
 }

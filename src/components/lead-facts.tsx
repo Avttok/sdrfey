@@ -4,7 +4,7 @@ import { Brain, Building2, Check, CheckCircle2, CircleHelp, ClipboardList, Gauge
 import { Mark, Tile, glass, tile } from "@/components/theme-kit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/toast";
-import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
+import { btnGhost, btnPrimary, btnSmAccent, inputCls } from "@/components/ui";
 import { CONFIDENCE, isStale, MULTI_SEP, missingFields, splitMulti, type FactView, type FieldDefView } from "@/config/facts";
 import { fieldEventsAction, recordFactAction, type FactMode, type FactResult } from "@/modules/facts/actions";
 import type { UnitView } from "@/modules/facts/queries";
@@ -139,7 +139,7 @@ export function FactAsk({ facts, ask, nodeId }: { facts: FactsApi; ask: { key: s
             <p className="text-sm font-semibold">{a.q ?? d.label}</p>
             {cur && done[d.key] === undefined && (
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted"><span>Já sabemos: <b className="text-ink">{valueLabel(cur.value)}</b>{stale ? " (já faz tempo)" : ""}.</span>
-                <button type="button" className="rounded-full border border-ok/50 px-2.5 py-0.5 font-semibold text-ok transition hover:bg-ok/10" onClick={async () => { const r = await facts.record(d.key, cur.value); if (r.ok) setDone((x) => ({ ...x, [d.key]: cur.value })); }}>Ele confirmou</button></p>
+                <button type="button" className={btnSmAccent} onClick={async () => { const r = await facts.record(d.key, cur.value); if (r.ok) setDone((x) => ({ ...x, [d.key]: cur.value })); }}>Ele confirmou</button></p>
             )}
             <SaveShell facts={facts} k={d.key}><FieldInput def={d} value={shown} onChange={async (v) => { const r = await facts.record(d.key, v); if (r.ok) setDone((x) => ({ ...x, [d.key]: r.state === "conflict" ? (x[d.key] ?? "") : v })); }} compact /></SaveShell>
             <div className="flex flex-wrap items-center gap-3 text-xs">

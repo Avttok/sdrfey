@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyVal } from "@/components/copy-val";
 import { Spinner } from "@/components/spinner";
 import { useBusyWhile, useToast } from "@/components/toast";
-import { btnGhost } from "@/components/ui";
+import { btnGhost, btnSmAccent, btnSmPrimary } from "@/components/ui";
 import { cleanRole, fmtAge, fmtCnpj, fmtDate, fmtMoney } from "@/lib/format";
 import { setMapQueryAction } from "@/modules/leads/actions";
 import { selectedRows } from "@/modules/enrich/flatten";
@@ -119,7 +119,7 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
           {status ? <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${open ? "bg-ok/15 text-ok" : "bg-danger/15 text-danger"}`}>{open ? <CircleCheck size={14} aria-hidden /> : <TriangleAlert size={14} aria-hidden />} {status.toUpperCase()}</span> : <span className="rounded-full bg-sunk px-3 py-1 text-xs font-bold">{missing}</span>}
         </div>
         <div className="relative mt-3 flex flex-wrap items-center gap-2">
-          <LeadLinks lead={lead} />
+          <LeadLinks lead={lead} eoxMenu />
         </div>
       </div>
 
@@ -200,10 +200,10 @@ export function LeadInfoPanel({ lead, autoSearch = true, wide = false, showMap =
                 <p className="text-muted">Dica: rua, número, cidade e estado. Bairro e CEP costumam estar errados. Se o Google não achar, tente com o nome fantasia.</p>
                 <button type="button" className={btnGhost} onClick={() => setMapDraft((d) => withName(d))}>Adicionar nome na pesquisa</button>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={mapSet} onChange={(e) => setMapSet(e.target.checked)} /> Definir este endereço para esse lead</label>
-                <div className="flex flex-wrap items-center gap-2"><button type="button" className="rounded-xl bg-grad px-3 py-1.5 font-semibold text-on-accent disabled:opacity-60" disabled={pending} onClick={saveMap}>{mapSet ? "Salvar no lead" : "Ver no mapa"}</button><button type="button" className={btnGhost} disabled={pending} onClick={() => setEditMap(false)}>Cancelar</button></div>
+                <div className="flex flex-wrap items-center gap-2"><button type="button" className={btnSmPrimary} disabled={pending} onClick={saveMap}>{mapSet ? "Salvar no lead" : "Ver no mapa"}</button><button type="button" className={btnGhost} disabled={pending} onClick={() => setEditMap(false)}>Cancelar</button></div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate text-muted" title={mapsQuery}>{mapsQuery}{lead.mapQuery && !tryQuery ? " · salvo no lead" : tryQuery ? " · só para testar" : ""}</span>{!mapsQuery.toLowerCase().includes(mapName.toLowerCase()) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={addName}>Adicionar nome na pesquisa</button>}{tryQuery && <button type="button" className="rounded-full bg-grad px-2.5 py-1 font-semibold text-on-accent disabled:opacity-60" disabled={pending} onClick={saveTried}>Salvar assim</button>}<button type="button" className="rounded-full px-2.5 py-1 font-semibold text-accent hover:bg-accent/10" onClick={openMapEdit}>Editar endereço</button>{(lead.mapQuery || tryQuery) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-muted hover:bg-sunk" disabled={pending} onClick={() => (lead.mapQuery ? resetMap() : setTryQuery(null))}>Voltar ao do cadastro</button>}</div>
+              <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 truncate text-muted" title={mapsQuery}>{mapsQuery}{lead.mapQuery && !tryQuery ? " · salvo no lead" : tryQuery ? " · só para testar" : ""}</span>{!mapsQuery.toLowerCase().includes(mapName.toLowerCase()) && <button type="button" className={btnSmAccent} onClick={addName}>Adicionar nome na pesquisa</button>}{tryQuery && <button type="button" className={btnSmPrimary} disabled={pending} onClick={saveTried}>Salvar assim</button>}<button type="button" className={btnSmAccent} onClick={openMapEdit}>Editar endereço</button>{(lead.mapQuery || tryQuery) && <button type="button" className="rounded-full px-2.5 py-1 font-semibold text-muted hover:bg-sunk" disabled={pending} onClick={() => (lead.mapQuery ? resetMap() : setTryQuery(null))}>Voltar ao do cadastro</button>}</div>
             )}
           </div>
         </div>

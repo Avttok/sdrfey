@@ -1,7 +1,8 @@
 "use client";
 
+import { WhatsAppIcon } from "@/components/brand-icons";
 import { causeLabel } from "@/modules/vocall/call-info";
-import { Flame, Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, MessageCircle, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
+import { Flame, Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";
@@ -120,7 +121,7 @@ function LeadSheet({ lead, others, onPick, onDial, onScript, onLead }: { onScrip
 
       <div className={`grid gap-2 ${roteiroOn ? "grid-cols-4" : "grid-cols-3"}`}>
         <button type="button" disabled={!firstPhone} onClick={() => firstPhone && onDial(firstPhone.value, firstPhone.person)} className={`${act} disabled:opacity-40`}><Phone size={17} className="text-ok" aria-hidden />Ligar</button>
-        {firstPhone ? <a href={chatproUrl(firstPhone.value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: firstPhone.value, label: name })} className={act}><MessageCircle size={17} className="text-accent" aria-hidden />WhatsApp</a> : <span className={`${act} opacity-40`}><MessageCircle size={17} aria-hidden />WhatsApp</span>}
+        {firstPhone ? <a href={chatproUrl(firstPhone.value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: firstPhone.value, label: name })} className={act}><WhatsAppIcon size={17} className="text-accent" aria-hidden />WhatsApp</a> : <span className={`${act} opacity-40`}><WhatsAppIcon size={17} aria-hidden />WhatsApp</span>}
         {roteiroOn && <button type="button" onClick={() => onScript(scriptUrl)} className={act}><ScrollText size={17} className="text-accent" aria-hidden />Roteiro</button>}
         <button type="button" onClick={() => onLead(lead.id)} className={act}><FeyMark size={17} />Lead</button>
       </div>
@@ -139,7 +140,7 @@ function LeadSheet({ lead, others, onPick, onDial, onScript, onLead }: { onScrip
               <span className="min-w-0 flex-1"><span className={`figure block text-sm font-semibold ${p.wrong ? "line-through" : ""}`}>{fmtPhone(p.value)}</span>{p.person && <span className="block truncate text-xs text-muted">{p.person}</span>}</span>
               {!p.wrong && <>
                 <button type="button" onClick={() => onDial(p.value, p.person)} aria-label={`Ligar para ${fmtPhone(p.value)}`} className="grid size-8 place-items-center rounded-lg bg-ok/15 text-ok hover:brightness-110"><Phone size={15} aria-hidden /></button>
-                <a href={chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: name })} aria-label="WhatsApp" className="grid size-8 place-items-center rounded-lg bg-accent/12 text-accent hover:brightness-110"><MessageCircle size={15} aria-hidden /></a>
+                <a href={chatproUrl(p.value)} target="_blank" rel="noreferrer" onClick={() => void trackTouch({ leadId: lead.id, channel: "whatsapp", target: p.value, label: name })} aria-label="WhatsApp" className="grid size-8 place-items-center rounded-lg bg-accent/12 text-accent hover:brightness-110"><WhatsAppIcon size={15} aria-hidden /></a>
               </>}
             </div>
           ))}
@@ -371,7 +372,7 @@ export function PhoneDock() {
               )}
             </header>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="min-h-24 flex-1 space-y-3 overflow-y-auto p-4">
               {inCall && sheet && lead && <LeadSheet lead={lead} others={others} onPick={(l) => setPinned(l)} onDial={() => toast("info", "Termine a ligação atual antes de ligar de novo.")} onScript={openScript} onLead={openLead} />}
 
               {inCall && !(sheet && lead) && (
@@ -493,7 +494,7 @@ export function PhoneDock() {
             )}
 
             {!inCall && !calling && shownTab === "dial" && (
-              <footer className="space-y-2 border-t border-line bg-panel p-3">
+              <footer className="max-h-[40dvh] shrink-0 space-y-2 overflow-y-auto border-t border-line bg-panel p-3">
                 {broken && (
                   <div role="alert" className="space-y-2.5 rounded-2xl border border-warn/40 bg-warn/10 p-3.5 text-ink">
                     <p className="flex items-center gap-2 text-base font-bold"><TriangleAlert size={18} aria-hidden className="shrink-0 text-warn" /> Não consegui conectar ao VocallPhone</p>

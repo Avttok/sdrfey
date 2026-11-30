@@ -52,3 +52,25 @@ describe("leitura profunda de sites", () => {
     expect(belongsToCompany("<title>Acme Parafusos</title>", { cnpj: "12345678000195", names, byName: true })).toBe(false);
   });
 });
+
+describe("contatos de outras empresas no site do lead", () => {
+  it("não segue páginas de representantes, revendas, clientes ou parceiros", async () => {
+    const { internalLinks } = await import("@/modules/enrich/site-parse");
+    const html = `<a href="/representantes">Representantes</a><a href="/revendas">Revendas</a><a href="/clientes">Nossos clientes</a><a href="/parceiros-contato">Parceiros</a><a href="/onde-comprar">Onde comprar</a><a href="/fale-conosco">Fale conosco</a><a href="/sobre">Sobre</a>`;
+    const urls = internalLinks(html, new URL("https://loja.com.br")).map((l) => new URL(l.url).pathname);
+    expect(urls).toEqual(expect.arrayContaining(["/fale-conosco", "/sobre"]));
+    expect(urls.some((u) => /represent|revend|client|parceir|comprar/.test(u))).toBe(false);
+  });
+  it("ignora o trecho 'Representantes' da página, mas mantém o contato da empresa", async () => {
+    const { extractContacts } = await import("@/modules/enrich/web");
+    const html = `<h2>Fale conosco</h2><a href="tel:6633334444">(66) 3333-4444</a><a href="mailto:contato@loja.com.br">e</a>
+      <h2>Nossos representantes</h2><a href="tel:11987654321">Rep SP</a><a href="mailto:rep@outra.com.br">x</a><h2>Endereço</h2><p>Rua X</p>`;
+    const r = extractContacts(html);
+    expect(r.phones).toEqual(["6633334444"]);
+    expect(r.emails).toEqual(["contato@loja.com.br"]);
+  });
+  it("descarta página inteira cujo título é de representantes/clientes", async () => {
+    const { extractContacts } = await import("@/modules/enrich/web");
+    expect(extractContacts(`<title>Representantes | Loja</title><a href="tel:11987654321">x</a>`).phones).toEqual([]);
+  });
+});

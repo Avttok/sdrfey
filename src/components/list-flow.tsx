@@ -1,6 +1,7 @@
 "use client";
 
-import { Anchor, Building2, Calendar, Car, Check, ChevronDown, Clock, Cog, Factory, Filter, Hammer, Map as MapIcon, MapPin, MessageCircle, Pencil, Phone, Play, Plus, Power, RotateCcw, Rocket, Search, Share2, Shuffle, Smartphone, Sparkles, Store, Target, Trash2, Truck, UserRound, Wand2, Wrench, X, AtSign, Flame, Radar, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
+import { WhatsAppIcon } from "@/components/brand-icons";
+import { Anchor, Building2, Calendar, Car, Check, ChevronDown, Clock, Cog, Factory, Filter, Hammer, Map as MapIcon, MapPin, Pencil, Phone, Play, Plus, Power, RotateCcw, Rocket, Search, Share2, Shuffle, Smartphone, Sparkles, Store, Target, Trash2, Truck, UserRound, Wand2, Wrench, X, AtSign, Flame, Radar, ShieldCheck, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FlashTag } from "@/components/attend-final";
 import { describeFilters, EMPTY_FILTERS, LIST_COLORS, LIST_ICON_KEYS, LIST_MAX_LEADS, LIST_MAX_PER_USER, SEGMENT_WORDS, UFS, type ListFilters } from "@/config/lists";
@@ -27,7 +28,7 @@ const IDEAS: { title: string; hint: string; Icon: LucideIcon; hex: string; icon:
   { title: "Leads quentes", hint: "Já demonstraram interesse", Icon: Flame, hex: "#f97316", icon: "flame", f: { tags: ["temperatura:quente"], phone: true } },
   { title: "Reativação", hint: "Consultados e sem contato há 90 dias", Icon: Zap, hex: "#8b5cf6", icon: "zap", f: { enriched: "yes", quiet: 90, phone: true } },
   { title: "Empresas novas", hint: "Abertas há menos de 2 anos e ativas", Icon: Rocket, hex: "#ec4899", icon: "rocket", f: { age: "new", active: true, phone: true } },
-  { title: "WhatsApp na mão", hint: "Com celular e nunca contatados", Icon: MessageCircle, hex: "#14b8a6", icon: "phone", f: { mobile: true, untouched: true } },
+  { title: "WhatsApp na mão", hint: "Com celular e nunca contatados", Icon: WhatsAppIcon, hex: "#14b8a6", icon: "phone", f: { mobile: true, untouched: true } },
 ];
 const toggleIn = (a: string[], v: string) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]);
 

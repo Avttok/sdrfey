@@ -20,8 +20,8 @@ export function DashHero({ name, h }: { name: string; h: Hero }) {
         <p className="relative flex items-center gap-2 text-sm opacity-90"><Sun size={15} aria-hidden /> {hi}</p>
         <h2 className="display relative mt-1 text-4xl">{name.split(" ")[0]}</h2>
         <div className="relative mt-4 flex flex-wrap gap-2">
-          <Link href="/conquistas" className="inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1.5 text-sm font-bold backdrop-blur transition hover:bg-white/35"><Coins size={15} aria-hidden /><span className="figure">{nf.format(h.coins)}</span> moedas</Link>
-          <Link href="/conquistas" className="inline-flex items-center gap-2 rounded-full bg-black/15 px-3.5 py-1.5 text-sm font-semibold backdrop-blur transition hover:bg-black/25"><Medal size={15} aria-hidden /><span className="figure">{h.earned}/{h.total}</span> conquistas</Link>
+          <Link href="/conquistas" className="inline-flex items-center gap-2 rounded-xl bg-white/25 px-3.5 py-1.5 text-sm font-bold backdrop-blur transition hover:bg-white/35"><Coins size={15} aria-hidden /><span className="figure">{nf.format(h.coins)}</span> moedas</Link>
+          <Link href="/conquistas" className="inline-flex items-center gap-2 rounded-xl bg-black/15 px-3.5 py-1.5 text-sm font-semibold backdrop-blur transition hover:bg-black/25"><Medal size={15} aria-hidden /><span className="figure">{h.earned}/{h.total}</span> conquistas</Link>
         </div>
       </div>
 

@@ -70,13 +70,13 @@ export function BurnerPhone({ phase, waitMsg, digits, name, sub, onDial, busy }:
       </div>
 
       <div className="flex w-full items-center justify-center gap-3">
-        {onDial && !call && phase === "dial" && <button type="button" onClick={onDial} disabled={busy} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-500 px-6 font-bold text-white shadow-lg transition hover:brightness-110 active:scale-95 disabled:opacity-50"><Phone size={18} aria-hidden /> Ligar</button>}
+        {onDial && !call && phase === "dial" && <button type="button" onClick={onDial} disabled={busy} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-6 font-bold text-white shadow-lg transition hover:brightness-110 active:scale-95 disabled:opacity-50"><Phone size={18} aria-hidden /> Ligar</button>}
         <button type="button" onClick={() => void vocall.hangupCall()} disabled={!live} aria-label="Desligar" title="Desligar" className="grid size-14 place-items-center rounded-full bg-red-600 text-white shadow-lg transition hover:brightness-110 active:scale-90 disabled:opacity-30"><PhoneOff size={22} aria-hidden /></button>
-        {ended && call?.qualUrl && <a href={call.qualUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white/15 px-4 text-sm font-bold transition hover:bg-white/25 active:scale-95">Qualificar EOX</a>}
+        {ended && call?.qualUrl && <a href={call.qualUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-bold transition hover:bg-white/25 active:scale-95">Qualificar EOX</a>}
       </div>
 
       {!vocall.ready && !live && vocall.fails >= 1 && (
-        <button type="button" onClick={() => void claim()} disabled={claiming} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/15 px-4 text-sm font-semibold transition hover:bg-white/25 active:scale-95 disabled:opacity-50">
+        <button type="button" onClick={() => void claim()} disabled={claiming} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-semibold transition hover:bg-white/25 active:scale-95 disabled:opacity-50">
           {claiming ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <PlugZap size={15} aria-hidden />} Assumir o ramal
         </button>
       )}

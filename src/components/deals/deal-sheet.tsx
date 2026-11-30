@@ -1,7 +1,8 @@
 "use client";
 
+import { WhatsAppIcon } from "@/components/brand-icons";
 import { Select } from "@/components/select";
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronDown, ExternalLink, Link2, Mail, MessageCircle, Phone, StickyNote, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronDown, ExternalLink, Link2, Mail, Phone, StickyNote, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,7 @@ import { AlertChip, StageChip } from "./deal-ui";
 import { isOpenDeal, lastTouch } from "./deal-filters";
 
 type Kind = "ligacao" | "whatsapp" | "email" | "nota";
-const KINDS: [Kind, string, typeof Phone][] = [["ligacao", "Ligação", Phone], ["whatsapp", "WhatsApp", MessageCircle], ["email", "E-mail", Mail], ["nota", "Nota", StickyNote]];
+const KINDS: [Kind, string, typeof Phone][] = [["ligacao", "Ligação", Phone], ["whatsapp", "WhatsApp", WhatsAppIcon], ["email", "E-mail", Mail], ["nota", "Nota", StickyNote]];
 type SortKey = "company" | "stage" | "seller" | "value" | "forecast" | "days" | "touch" | "next" | "alerts";
 
 const DAY = 86400_000;
@@ -49,9 +50,9 @@ function ContactMenu({ d }: { d: DealWithExtra }) {
   const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition hover:bg-accent/10";
   return (
     <>
-      <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Falar com ${d.company}`} title="Falar com o cliente" onClick={() => setOpen(!open)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><MessageCircle size={14} aria-hidden /><ChevronDown size={12} aria-hidden className={`transition ${open ? "rotate-180" : ""}`} /></button>
+      <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Falar com ${d.company}`} title="Falar com o cliente" onClick={() => setOpen(!open)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-white shadow-sm transition hover:brightness-110" style={{ background: "#25D366" }}><WhatsAppIcon size={14} aria-hidden /><ChevronDown size={12} aria-hidden className={`transition ${open ? "rotate-180" : ""}`} /></button>
       <Floating anchor={btn} open={open} onClose={close} align="right" width={288} role="menu" label={`Falar com ${d.company}`} className="card-surface rounded-xl border border-line p-1.5 text-ink shadow-xl">
-        {digits.length >= 10 && <a role="menuitem" href={d.chatLink || chatproUrl(digits)} target="_blank" rel="noreferrer" onClick={() => { void trackTouch({ leadId: d.leadId, channel: "whatsapp", target: digits, label: d.company }); close(); }} className={item}><MessageCircle size={16} aria-hidden className="text-ok" /><span className="min-w-0 flex-1">Enviar WhatsApp<span className="block truncate text-xs font-normal text-muted">{d.chatLink ? "Abre o chat que já existe" : fmtPhone(d.phone ?? "")}</span></span></a>}
+        {digits.length >= 10 && <a role="menuitem" href={d.chatLink || chatproUrl(digits)} target="_blank" rel="noreferrer" onClick={() => { void trackTouch({ leadId: d.leadId, channel: "whatsapp", target: digits, label: d.company }); close(); }} className={item}><WhatsAppIcon size={16} aria-hidden className="text-ok" /><span className="min-w-0 flex-1">Enviar WhatsApp<span className="block truncate text-xs font-normal text-muted">{d.chatLink ? "Abre o chat que já existe" : fmtPhone(d.phone ?? "")}</span></span></a>}
         {digits.length >= 10 && <button role="menuitem" type="button" disabled={vocall.configured && vocall.ready === false} onClick={() => { void callNumber(digits, d.company, toast, vocall, { id: d.leadId, eoxUrl: d.eoxUrl }, null); close(); }} className={item}><Phone size={16} aria-hidden className="text-accent" /><span className="min-w-0 flex-1">Ligar<span className="block truncate text-xs font-normal text-muted">{fmtPhone(d.phone ?? "")}</span></span></button>}
         {d.email && <a role="menuitem" href={`mailto:${d.email}`} onClick={() => { void trackTouch({ leadId: d.leadId, channel: "email", target: d.email!, label: d.company }); close(); }} className={item}><Mail size={16} aria-hidden className="text-muted" /><span className="min-w-0 flex-1">Enviar e-mail<span className="block truncate text-xs font-normal text-muted">{d.email}</span></span></a>}
         {d.chatChannelId != null && (editLink
