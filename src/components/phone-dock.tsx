@@ -320,7 +320,7 @@ export function PhoneDock() {
     if (releasing) return;
     setReleasing(true);
     let ok = false;
-    try { ok = await vocall.release(result); } finally { setReleasing(false); }
+    try { ok = await vocall.release(result); if (!ok) { await new Promise((r) => setTimeout(r, 2000)); ok = await vocall.release(result); } } finally { setReleasing(false); }
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
   };
@@ -531,9 +531,9 @@ export function PhoneDock() {
                         </>
                       ) : resultGrid}
                       {autoLeft != null && !checking && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
-                      {!checking && !needQual && (
-                        <button type="button" disabled={releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
-                          {releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {releasing ? "Liberando o ramal…" : "Nova ligação"}
+                      {!checking && !needQual && !releasing && (
+                        <button type="button" onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
+                          <Phone size={18} aria-hidden /> Nova ligação
                         </button>
                       )}
                       {lead && (

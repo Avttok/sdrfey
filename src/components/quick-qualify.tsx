@@ -55,9 +55,15 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
   try {
-    const t0 = Date.now();
-    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot ? mot.value : a.opts?.motivo?.length ? undefined : "Contato inicial", origem: ori?.value ?? "Telefone Ativo", summary: "Atendimento ao Cliente" });
-    qtrace("salvar Atendimento (um clique)", { ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
+    // se a EOX recusar, reenvia a mesma qualificação (até 3 tentativas, 2 s entre elas). Falha de rede/tempo NÃO reenvia: o 1º envio pode ter entrado e duplicaria o Atendimento.
+    let r: Awaited<ReturnType<typeof saveMyAtendimentoAction>> = { ok: false, message: "" };
+    for (let n = 1; n <= 3; n++) {
+      const t0 = Date.now();
+      r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot ? mot.value : a.opts?.motivo?.length ? undefined : "Contato inicial", origem: ori?.value ?? "Telefone Ativo", summary: "Atendimento ao Cliente" });
+      qtrace("salvar Atendimento (um clique)", { tentativa: n, ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
+      if (r.ok || n === 3 || /liberado para você|Guarde o seu acesso|desligado|Este número não tem/.test(r.message ?? "") || /tempo|timeout|abort/i.test(r.message ?? "")) break;
+      await new Promise((x) => setTimeout(x, 2000));
+    }
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
