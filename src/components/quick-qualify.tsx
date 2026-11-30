@@ -47,7 +47,9 @@ const EOX_MATCH: Record<"none" | "voicemail" | "ura" | "wrong", RegExp> = { none
  */
 export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wrong", a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }): Promise<{ ok: boolean; message?: string; warn?: string; resultado?: string }> {
   const { record, sourceuuid } = fromLink(a.qualUrl);
-  const res = a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
+  // prefere o texto EXATO da lista da EOX ("Caixa postal"); só cai no parecido se não houver igual (o formulário manual sempre manda o item exato)
+  const EXACT: Record<typeof kind, string> = { none: "caixa postal", voicemail: "caixa postal", ura: "ura", wrong: "numero errado" };
+  const res = a.opts?.resultado?.find((p) => norm(p.label).trim() === EXACT[kind] || norm(p.value).trim() === EXACT[kind]) ?? a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
   if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
