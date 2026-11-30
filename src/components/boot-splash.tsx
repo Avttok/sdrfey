@@ -77,13 +77,13 @@ export function BootSplash() {
 
   if (gone) return null;
   return (
-    <div id="boot" role="status" aria-live="polite" aria-label="Carregando o sistema SDR FEY" className={`fixed inset-0 z-[200] grid place-items-center overflow-hidden bg-bg text-ink transition-opacity duration-500 ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+    <div id="boot" role="status" aria-live="polite" aria-label="Carregando o sistema" className={`fixed inset-0 z-[200] grid place-items-center overflow-hidden bg-bg text-ink transition-opacity duration-500 ${leaving ? "pointer-events-none opacity-0" : "opacity-100"}`}>
       <noscript><style>{"#boot{display:none}"}</style></noscript>
       {mounted && <BannerRain roles={["seller", "user"]} count={34} field />}
       <div className="relative z-10 flex w-[min(22rem,86vw)] flex-col items-center gap-6 text-center">
         <span className="text-accent"><FeyMark animated size={120} color="currentColor" /></span>
         <div className="w-full space-y-2.5">
-          <p className="display text-xl">Carregando o sistema SDR FEY...</p>
+          <p className="display text-xl">Carregando o sistema...</p>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2.5 w-full overflow-hidden rounded-full bg-line/70">
             <span className="block h-full rounded-full bg-grad transition-[width] duration-300 ease-out" style={{ width: `${Math.max(4, pct)}%` }} />
           </div>
