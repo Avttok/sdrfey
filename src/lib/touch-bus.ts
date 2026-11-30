@@ -15,7 +15,7 @@ import type { TouchChannel } from "@/config/touches";
 export type TouchHint = { id: number; answered: boolean; durationSec: number | null };
 export type TouchItem = { id: number; leadId: number; channel: TouchChannel; target: string; label: string | null; personId: number | null; hint: TouchHint | null; released: boolean; waitEnd: boolean };
 /** Avisado quando a pessoa responde uma pergunta: a tela do atendimento acende a tag do canal só quando todos os contatos foram feitos. */
-export type TouchDone = { id: number; leadId: number; channel: TouchChannel; target: string; outcome: string };
+export type TouchDone = { id: number; leadId: number; channel: TouchChannel; target: string; outcome: string; /** quem registrou (ex.: "burner"), para o outro lado não reagir ao próprio aviso */ by?: string };
 export type TouchScope = { leadId: number; channels: TouchChannel[] };
 
 const items = new Map<number, TouchItem>();

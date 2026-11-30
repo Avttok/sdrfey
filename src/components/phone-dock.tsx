@@ -282,6 +282,16 @@ export function PhoneDock() {
     const r = await resolveTouchAction({ id, outcome: key, personId: null, note: origin, durationSec: info?.talkSec ? info.talkSec : durationSec, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
     if (r.ok) { announceDone({ id, leadId: lead.id, channel: "call", target: callDigits, outcome: key }); settleTouch(id, false); toast("ok", "Resultado registrado."); } else toast("bad", "Não consegui registrar o resultado.");
   };
+  // resultado marcado no Dial Burner para esta mesma ligação: o discador mostra como já resolvido (sem pedir de novo)
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ channel: string; target: string; outcome: string; by?: string }>).detail;
+      if (!call || !d || d.by !== "burner" || d.channel !== "call" || d.target.replace(/\D/g, "").slice(-8) !== callDigits.slice(-8)) return;
+      setRes({ since: call.since, key: d.outcome }); setQDone(call.since);
+      patchRecent(callDigits, { outcome: d.outcome });
+    };
+    window.addEventListener("fey:touch-done", h); return () => window.removeEventListener("fey:touch-done", h);
+  }, [call?.since, callDigits]); // eslint-disable-line react-hooks/exhaustive-deps
   const newCall = async (result?: string) => {
     if (releasing) return;
     setReleasing(true);
@@ -319,6 +329,17 @@ export function PhoneDock() {
   useEffect(() => {
     if (autoLeft != null && autoLeft <= 0 && call && freed.current !== call.since) { freed.current = call.since; setAutoLeft(null); void newCall(); }
   }); // eslint-disable-line react-hooks/exhaustive-deps
+  // ligação que não saiu do teclado do discador (Dial Burner, botões de ligar da ficha): entra nos recentes também
+  const seenCall = useRef<number | null>(null);
+  useEffect(() => {
+    if (!call || callDigits.length < 8 || seenCall.current === call.since) return;
+    seenCall.current = call.since;
+    setRecent((cur) => {
+      const top = cur[0];
+      if (top && top.digits.slice(-8) === callDigits.slice(-8) && top.at && Date.now() - new Date(top.at).getTime() < 120_000) return cur;
+      return store([{ digits: callDigits, label: call.empresa || fmtPhone(callDigits), at: new Date(call.since).toISOString() }, ...cur.filter((r) => r.digits.slice(-8) !== callDigits.slice(-8))].slice(0, 20));
+    });
+  }, [call?.since]); // eslint-disable-line react-hooks/exhaustive-deps
   // guarda a duração nos recentes quando a ligação acaba
   useEffect(() => { if (ended && call && durationSec != null) patchRecent(callDigits, { dur: durationSec, leadId: lead?.id, ficha: lead ? [lead.company, lead.city ? `${lead.city}/${lead.uf}` : null].filter(Boolean).join(" · ") : undefined }); }, [ended, call?.since]); // eslint-disable-line react-hooks/exhaustive-deps
   const tile = "flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl bg-sunk text-xs font-bold transition hover:bg-accent/10 active:scale-95";

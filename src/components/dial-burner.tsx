@@ -60,6 +60,8 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
   const tallyRef = useRef<Tally>(ZERO); tallyRef.current = tally;
   const touchId = useRef<number | null>(null);
   const alive = useRef(true);
+  const runningRef = useRef(false); runningRef.current = running;
+  const phaseRef = useRef<string>("loading"); phaseRef.current = phase;
   const runId = useRef(0);
   const handled = useRef<number | null>(null); // ligação (since) já tratada pelo fim automático
 
@@ -141,13 +143,60 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     if (id == null) { const t = await startTouchAction({ leadId: l.id, channel: "call", target: p.value, personId: null }).catch(() => null); id = t && t.ok ? t.id : null; }
     if (id != null) {
       const r = await resolveTouchAction({ id, outcome: o.outcome, personId: null, note: "Dial Burner", durationSec: info?.talkSec ?? null, retryDays: null, ringSec: info?.ringSec ?? null, endCause: info?.cause ?? null, recording: info?.recording ?? null }).catch(() => ({ ok: false }));
-      if (r.ok) { announceDone({ id, leadId: l.id, channel: "call", target: p.value, outcome: o.outcome }); settleTouch(id, false); }
+      if (r.ok) { announceDone({ id, leadId: l.id, channel: "call", target: p.value, outcome: o.outcome, by: "burner" }); settleTouch(id, false); }
     }
     touchId.current = null;
     try { await vc.current.release(o.central); } catch { /* segue: o laço de ligação espera o ramal */ }
     vc.current.dismiss(); vc.current.setPanel(false);
     setTally((t) => ({ ...t, [kind]: t[kind] + 1 }));
   };
+
+  /**
+   * O resultado foi marcado no discador flutuante (mesma ligação): o Dial Burner reconhece, conta no placar,
+   * libera o ramal se o discador ainda não liberou e segue para o próximo número, sem registrar de novo.
+   */
+  const adopt = async (kind: Kind) => {
+    if (busy || !leadRef.current) return;
+    setBusy(true); handled.current = vc.current.call?.since ?? handled.current;
+    try {
+      await sleep(800); // o discador costuma liberar o ramal logo em seguida
+      if (vc.current.call) { try { await vc.current.release(OUT[kind].central); } catch { /* o laço de ligação espera o ramal */ } vc.current.dismiss(); vc.current.setPanel(false); }
+      touchId.current = null;
+      setTally((t) => ({ ...t, [kind]: t[kind] + 1 }));
+      await advance();
+    } finally { if (alive.current) setBusy(false); }
+  };
+  const adoptRef = useRef(adopt); adoptRef.current = adopt;
+  const biteRef = useRef(() => {}); biteRef.current = () => bite();
+  const lastCall = useRef<{ since: number; answered: boolean; digits: string } | null>(null);
+  if (call) lastCall.current = { since: call.since, answered: !!call.answered, digits: call.telefone.replace(/\D/g, "") };
+
+  // resultado marcado no discador flutuante para o número que o Dial Burner está ligando
+  useEffect(() => {
+    const MAP: Record<string, Kind> = { caixa_postal: "voicemail", nao_atendeu: "none", ura: "ura", numero_errado: "wrong" };
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ leadId: number; channel: string; target: string; outcome: string; by?: string }>).detail;
+      const l = leadRef.current, p = l?.phones[piRef.current];
+      if (!d || d.by === "burner" || d.channel !== "call" || !l || !p || d.leadId !== l.id || d.target.replace(/\D/g, "").slice(-8) !== p.value.slice(-8)) return;
+      if (!runningRef.current || phaseRef.current !== "dial") return;
+      const k = MAP[d.outcome];
+      if (k) void adoptRef.current(k); else biteRef.current(); // outro resultado = alguém falou: abre o atendimento
+    };
+    window.addEventListener("fey:touch-done", h); return () => window.removeEventListener("fey:touch-done", h);
+  }, []);
+
+  // o discador fechou a ligação (ex.: qualificou na EOX e liberou o ramal) sem o Dial Burner ter feito nada: segue em frente
+  const hadCall = useRef<number | null>(null);
+  useEffect(() => {
+    if (call) { hadCall.current = call.since; return; }
+    const since = hadCall.current; hadCall.current = null;
+    if (since == null || !running || phase !== "dial" || busy || handled.current === since || !phone) return;
+    const lc = lastCall.current;
+    if (!lc || lc.since !== since || lc.digits.slice(-8) !== phone.value.slice(-8)) return;
+    handled.current = since;
+    if (lc.answered) { setBusy(true); void (async () => { try { touchId.current = null; setTally((t) => ({ ...t, bites: t.bites + 1 })); await advance(); } finally { if (alive.current) setBusy(false); } })(); }
+    else void adoptRef.current("none");
+  }, [call]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Próximo número do mesmo lead ou, acabando os números, devolve o lead e sorteia outro. */
   const advance = async () => {
@@ -216,7 +265,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
       if (wrongAsk) return;
       if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? "")) return;
       const k = e.key.toLowerCase();
-      if (k === "a") bite(); else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") setWrongAsk(true); else if (k === "p") void skip();
+      if (k === "a") bite(); else if (live && "cune".includes(k)) return; else if (k === "c") void miss("voicemail"); else if (k === "u") void miss("ura"); else if (k === "n") void miss("none"); else if (k === "e") setWrongAsk(true); else if (k === "p") void skip();
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,8 +293,8 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
           {lead && phone && phase !== "loading" && phase !== "empty" && (
             <>
               <button type="button" disabled={busy} onClick={bite} className={`${barBtn} bg-emerald-500 text-white hover:brightness-110 ${call?.answered && live ? "burn-flash" : ""}`}><Zap size={16} aria-hidden /> Atendeu</button>
-              <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Não atendeu"><PhoneOff size={16} aria-hidden /><span className="hidden sm:inline">Não atendeu</span></button>
-              <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Caixa postal"><Voicemail size={16} aria-hidden /></button>
+              <button type="button" disabled={busy || live} onClick={() => void miss("none")} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Não atendeu"><PhoneOff size={16} aria-hidden /><span className="hidden sm:inline">Não atendeu</span></button>
+              <button type="button" disabled={busy || live} onClick={() => void miss("voicemail")} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Caixa postal"><Voicemail size={16} aria-hidden /></button>
               <button type="button" disabled={busy} onClick={() => void skip()} className={`${barBtn} bg-white/10 hover:bg-white/20`} title="Pular este lead"><SkipForward size={16} aria-hidden /></button>
             </>
           )}
@@ -297,10 +346,10 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button type="button" disabled={busy} onClick={bite} className={`${btn} sm:col-span-2 !min-h-24 bg-ok text-2xl font-extrabold text-white shadow-lg hover:brightness-110 ${answered ? "burn-flash" : ""}`}><Zap size={26} aria-hidden /> Atendeu <kbd className="rounded bg-white/20 px-2 text-sm">A</kbd></button>
-                  <button type="button" disabled={busy} onClick={() => void miss("voicemail")} className={`${btn} bg-sunk hover:bg-accent/10`}><Voicemail size={18} aria-hidden /> Caixa postal <kbd className={kbd}>C</kbd></button>
-                  <button type="button" disabled={busy} onClick={() => void miss("ura")} className={`${btn} bg-sunk hover:bg-accent/10`}>URA / menu <kbd className={kbd}>U</kbd></button>
-                  <button type="button" disabled={busy} onClick={() => void miss("none")} className={`${btn} bg-sunk hover:bg-accent/10`}><PhoneOff size={18} aria-hidden /> Não atendeu <kbd className={kbd}>N</kbd></button>
-                  <button type="button" disabled={busy} onClick={() => setWrongAsk(true)} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
+                  <button type="button" disabled={busy || live} onClick={() => void miss("voicemail")} className={`${btn} bg-sunk hover:bg-accent/10`}><Voicemail size={18} aria-hidden /> Caixa postal <kbd className={kbd}>C</kbd></button>
+                  <button type="button" disabled={busy || live} onClick={() => void miss("ura")} className={`${btn} bg-sunk hover:bg-accent/10`}>URA / menu <kbd className={kbd}>U</kbd></button>
+                  <button type="button" disabled={busy || live} onClick={() => void miss("none")} className={`${btn} bg-sunk hover:bg-accent/10`}><PhoneOff size={18} aria-hidden /> Não atendeu <kbd className={kbd}>N</kbd></button>
+                  <button type="button" disabled={busy || live} onClick={() => setWrongAsk(true)} className={`${btn} bg-sunk hover:bg-accent/10`}>Número errado <kbd className={kbd}>E</kbd></button>
                   <button type="button" disabled={busy} onClick={() => void skip()} className={`${btn} border border-dashed border-line text-sm font-semibold text-muted hover:bg-sunk sm:col-span-2`}><SkipForward size={16} aria-hidden /> Pular este lead <kbd className={kbd}>P</kbd></button>
                 </div>
                 {busy && <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden /> Registrando e liberando o ramal…</p>}
