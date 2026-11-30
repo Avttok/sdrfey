@@ -16,6 +16,8 @@ import { BottomFade } from "@/components/bottom-fade";
 import { TermsProvider } from "@/components/terms";
 import { getTermOverrides } from "@/modules/terms/get";
 import { BurnerEngine } from "@/components/dial-burner";
+import { DialerSetupGate } from "@/components/dialer-setup";
+import { missingSetup } from "@/config/dialer-setup";
 import { QuickDock, type QuickKey } from "@/components/quick-dock";
 import { EnrichDock } from "@/components/enrich-dock";
 import { EoxDockPanel } from "@/components/eox-dock";
@@ -51,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const eoxBase = vocall.on ? await eoxBaseUrl().catch(() => "") : "";
   const [gold, vocallMe] = await Promise.all([
     goldStatus(user, settings).catch(() => ({ reached: false, label: "", done: 0, qty: 0 })),
-    vocall.on && vocall.host ? db.select({ a: users.vocallAgentId, r: users.vocallRamal }).from(users).where(eq(users.id, user.id)) : Promise.resolve([] as { a: string | null; r: string | null }[]),
+    vocall.on && vocall.host ? db.select({ a: users.vocallAgentId, r: users.vocallRamal, eu: users.eoxUsername, ek: users.eoxKeyEnc }).from(users).where(eq(users.id, user.id)) : Promise.resolve([] as { a: string | null; r: string | null; eu: string | null; ek: string | null }[]),
   ]);
   const groupNav = settings.nav_group === 1;
   const avatars = { byId: Object.fromEntries(av.map((a) => [a.id, a.avatar!])), byName: Object.fromEntries(av.map((a) => [a.name, a.avatar!])), eggs, me: user.id };
@@ -59,7 +61,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [me] = vocallMe;
   const canDial = user.isAdmin || !!user.permissions["fn.dialer"];
   const roteiroOn = await roteiroEnabled(user);
-  const dialer = canDial && vocall.on && vocall.host && me?.a && me?.r ? { cfg: { host: vocall.host, port: vocall.port, secure: vocall.secure, dac: vocall.dac, senha: vocall.senha, prefix: vocall.prefix }, agentId: me.a, ramal: me.r } : null;
+  // falta agente, ramal ou acesso à EOX: o discador e o Dial Burner ficam travados e a pessoa vê o que preencher
+  const setupMissing = canDial && vocall.on && vocall.host ? missingSetup({ agent: !!me?.a, ramal: !!me?.r, eox: !!me?.eu && !!me?.ek, eoxNeeded: !!eoxBase }) : [];
+  const dialer = canDial && vocall.on && vocall.host && !setupMissing.length && me?.a && me?.r ? { cfg: { host: vocall.host, port: vocall.port, secure: vocall.secure, dac: vocall.dac, senha: vocall.senha, prefix: vocall.prefix }, agentId: me.a, ramal: me.r } : null;
   const shell = (children: React.ReactNode) => (dialer ? <VocallProvider cfg={dialer.cfg} agentId={dialer.agentId} ramal={dialer.ramal} eoxBase={eoxBase} roteiroOn={roteiroOn}>{children}</VocallProvider> : <>{children}</>);
   const perm = (k: string) => user.isAdmin || !!user.permissions[k];
   const quick: QuickKey[] = [
@@ -91,7 +95,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <div className="contents embed-hide"><GoldMode reached={gold.reached} label={gold.label} userId={user.id} /></div>
       <div className="contents embed-hide"><BottomFade /></div>
-      {(perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
+      {!setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
+      {!!setupMissing.length && <DialerSetupGate missing={setupMissing} />}
       <SwRegister />
       <UpdateNotice />
       <LiveSnap />

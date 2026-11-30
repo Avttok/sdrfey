@@ -137,7 +137,7 @@ async function requireMyEoxSession(): Promise<MySession> {
   catch (e) { return { err: `A EOX não aceitou o seu acesso${e instanceof Error && e.message ? ` (${e.message})` : ""}. Guarde de novo em Minha conta.` }; }
 }
 
-export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[] };
+export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** campos que a EOX marca como obrigatórios no Atendimento */ required?: string[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
@@ -148,7 +148,7 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
   try {
     const d = await eoxDescribeFull(r.s, "Atendimentos");
     const pick = (n: string) => d.fields.find((f) => f.name === n)?.picklist ?? [];
-    return { ok: true, resultado: pick("resultado"), motivo: pick("motivo") };
+    return { ok: true, resultado: pick("resultado"), motivo: pick("motivo"), required: d.fields.filter((f) => f.mandatory).map((f) => f.name) };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 
@@ -182,6 +182,10 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
     };
     const created = await eoxCreate(r.s, "Atendimentos", element);
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });
+    // a EOX devolve o registro como guardou: confere se o Resultado/Motivo escolhidos ficaram mesmo
+    const same = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+    const lost = [!same(created.resultado, resultado) && "Resultado", input.motivo && !same(created.motivo, input.motivo) && "Motivo"].filter(Boolean);
+    if (lost.length) return { ok: true, message: `Atendimento criado na EOX, mas ela não guardou: ${lost.join(" e ")} (veio “${String(created.resultado ?? "")}”${input.motivo ? ` / “${String(created.motivo ?? "")}”` : ""}). Confira na EOX.`, id: String(created.id ?? "") };
     return { ok: true, message: "Atendimento salvo na EOX.", id: String(created.id ?? "") };
   } catch (e) { return fail(`A EOX recusou salvar: ${e instanceof Error ? e.message : "erro"}.`); }
 }

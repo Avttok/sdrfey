@@ -52,16 +52,17 @@ export async function saveNoAnswer(a: { opts: AtendimentoOptions | null; qualUrl
 export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: { qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
   const toast = useToast();
   const [resultado, setResultado] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(() => opts.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)))?.value ?? "");
+  const motivoReq = !!opts.required?.includes("motivo");
   const [summary, setSummary] = useState(`Ligação${empresa ? ` para ${empresa}` : ""}`.slice(0, 200));
   const [busy, setBusy] = useState(false);
   const { record, sourceuuid } = fromLink(qualUrl);
   const save = async () => {
-    if (busy || !resultado || !summary.trim()) return;
+    if (busy || !resultado || !summary.trim() || (motivoReq && !motivo)) return;
     setBusy(true);
     try {
       const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: telefone.replace(/\D/g, ""), resultado, motivo: motivo || undefined, summary });
-      if (r.ok) { toast("ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
+      if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
     } catch { toast("bad", "Não consegui falar com a EOX agora."); }
     finally { setBusy(false); }
   };
@@ -71,14 +72,14 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
         <Select className={`${inputCls} mt-1`} value={resultado} onChange={(e) => setResultado(e.target.value)}><option value="">Escolha…</option>{(opts.resultado ?? []).map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
       </label>
       {!!opts.motivo?.length && (
-        <label className="block text-xs font-semibold text-muted">Motivo do contato (opcional)
-          <Select className={`${inputCls} mt-1`} value={motivo} onChange={(e) => setMotivo(e.target.value)}><option value="">—</option>{opts.motivo.map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+        <label className="block text-xs font-semibold text-muted">Motivo do contato{motivoReq ? "" : " (opcional)"}
+          <Select className={`${inputCls} mt-1`} value={motivo} onChange={(e) => setMotivo(e.target.value)}>{!motivoReq && <option value="">—</option>}{opts.motivo.map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
         </label>
       )}
       <label className="block text-xs font-semibold text-muted">Descrição
         <input className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
       </label>
-      <button type="button" disabled={busy || !resultado || !summary.trim()} onClick={() => void save()} className={`${btnPrimary} w-full`}>
+      <button type="button" disabled={busy || !resultado || !summary.trim() || (motivoReq && !motivo)} onClick={() => void save()} className={`${btnPrimary} w-full`}>
         {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Qualificar na EOX e liberar o ramal
       </button>
     </div>
