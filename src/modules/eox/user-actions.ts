@@ -21,7 +21,13 @@ export async function saveMyEoxKeyAction(username: string, accessKey: string): P
   const cfg = await loadEox();
   if (!cfg.baseUrl) return fail("O endereço da EOX ainda não foi configurado pelo Adm.");
   try { await eoxLogin({ ...cfg, username: u, accessKey: key }); }
-  catch (e) { return fail(`A EOX não aceitou esse usuário e chave${e instanceof Error && e.message ? ` (${e.message})` : ""}.`); }
+  catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    // o Vtiger responde "token invalid or expired" quando o usuário não existe (o desafio nasce sem dono); "invalid username or password" quando a chave não confere
+    if (/token/i.test(m)) return fail("A EOX não reconhece esse usuário. Use o login exato da EOX (o mesmo que você digita ao entrar nela, não o nome nem o e-mail, se forem diferentes), sem espaços.");
+    if (/invalid username or password|credenciais|password/i.test(m)) return fail("A EOX reconheceu o usuário, mas a chave de acesso não confere. Copie de novo em EOX → Minhas preferências → Chave de acesso (não é a senha de entrada).");
+    return fail(`A EOX não aceitou esse usuário e chave${m ? ` (${m})` : ""}.`);
+  }
   await db.update(users).set({ eoxUsername: u, eoxKeyEnc: encryptKey(key) }).where(eq(users.id, me.id));
   await logAudit(db, { userId: me.id, entity: "user", action: "guardou o próprio acesso à EOX", field: me.name, newValue: u });
   revalidatePath("/conta");
