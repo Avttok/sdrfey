@@ -24,6 +24,7 @@ import { CallStage, initialsOf } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
 import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { myAtendimentoOptionsAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
+import { qtrace } from "@/lib/qual-trace";
 import { canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions } from "@/components/quick-qualify";
 import { Floating } from "@/components/floating";
 import { menuItemCls, menuPanelCls } from "@/components/ui";
@@ -342,6 +343,7 @@ export function PhoneDock() {
   useEffect(() => { setNoAnsErr(null); }, [call?.since]);
   const naoAtendeu = async () => {
     if (releasing || noAnsBusy || !call) return;
+    qtrace("clicou Não atendeu", { aposFimMs: call.endedAt ? Date.now() - call.endedAt : null, link: !!call.qualUrl, opcoes: qopts === null ? "carregando" : qopts.ok ? "ok" : (qopts.noKey ? "sem acesso" : qopts.off ? "módulo desligado" : "erro") });
     setNoAnsErr(null);
     if (call.qualUrl) {
       setNoAnsBusy(true);

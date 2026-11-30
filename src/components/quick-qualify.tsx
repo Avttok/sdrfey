@@ -7,6 +7,7 @@ import { norm } from "@/config/eox-atendimento";
 import { Select } from "@/components/select";
 import { useToast } from "@/components/toast";
 import { btnPrimary, inputCls } from "@/components/ui";
+import { qtrace } from "@/lib/qual-trace";
 import { myAtendimentoOptionsAction, saveMyAtendimentoAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
 
 let cache: AtendimentoOptions | null = null;
@@ -50,7 +51,9 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
   if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   try {
+    const t0 = Date.now();
     const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
+    qtrace("salvar Atendimento (um clique)", { ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
@@ -72,7 +75,9 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
     if (busy || !resultado || !summary.trim()) return;
     setBusy(true); setErr("");
     try {
+      const t0 = Date.now();
       const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: telefone.replace(/\D/g, ""), resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
+      qtrace("salvar Atendimento (formulário)", { ok: r.ok, ms: Date.now() - t0, resultado, msg: r.ok ? undefined : r.message });
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
     } catch { setErr("Não consegui falar com a EOX agora."); toast("bad", "Não consegui falar com a EOX agora."); }

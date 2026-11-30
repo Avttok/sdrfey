@@ -81,3 +81,12 @@ export async function logCallAction(input: CallLogInput): Promise<void> {
   await db.insert(callLog).values({ userId: me.id, leadId: ch?.leadId ?? null, target: digits, startedMs: since, startedAt: new Date(since), answered: !!input.answered, ringSec: int(input.ringSec), talkSec: int(input.talkSec), durationSec: dur, endCause: input.cause ? String(input.cause).slice(0, 60) : null, endedAt: endedMs ? new Date(endedMs) : null })
     .onConflictDoUpdate({ target: [callLog.userId, callLog.startedMs], set: { answered: sql`${callLog.answered} or excluded.answered`, ringSec: sql`coalesce(excluded.ring_sec, ${callLog.ringSec})`, talkSec: sql`coalesce(excluded.talk_sec, ${callLog.talkSec})`, durationSec: sql`coalesce(excluded.duration_sec, ${callLog.durationSec})`, endCause: sql`coalesce(excluded.end_cause, ${callLog.endCause})`, endedAt: sql`coalesce(excluded.ended_at, ${callLog.endedAt})` } });
 }
+
+/** Anota um passo da qualificação no Registro (para entender, depois, onde uma ligação travou). Nunca falha a ligação. */
+export async function traceCallAction(step: string, detail: string): Promise<void> {
+  try {
+    const me = await getCurrentUser();
+    if (!me || me.mustChangePassword) return;
+    await logAudit(db, { userId: me.id, entity: "setting", action: `discador: ${String(step).slice(0, 60)}`, field: "qualificação", newValue: String(detail ?? "").slice(0, 200) });
+  } catch { /* só diagnóstico */ }
+}

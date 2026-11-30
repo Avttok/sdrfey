@@ -5,6 +5,7 @@ import type { VocallConfig } from "@/modules/vocall/config";
 import { hintLastCall } from "@/lib/touch-bus";
 import { PhoneDock } from "@/components/phone-dock";
 import { logCallAction } from "@/modules/vocall/actions";
+import { qtrace } from "@/lib/qual-trace";
 import type { CallInfo } from "@/modules/vocall/call-info";
 import { qualificationLink, type EoxRef } from "@/modules/vocall/eox";
 
@@ -52,6 +53,8 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   const noQual = useRef(false);
   /** Id da chamada na central (id_chamada) = sourceuuid do formulário de qualificação da EOX. */
   const srcId = useRef<string | null>(null);
+  /** Instante em que a chamada acabou (só para o registro de diagnóstico). */
+  const endedRef = useRef<number | null>(null);
   const dialDigits = useRef<string>("");
   /** Último estado do ramal informado pelo VocallAgent (undefined = ainda não informou). false = livre. */
   const livre = useRef<string | false | null | undefined>(undefined);
@@ -106,6 +109,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     if (!url && id && sock && sock.readyState === 1) {
       try { sock.send(JSON.stringify({ action: "qualificar", data: { id_qualificacao_pendente: id, qualificacao: NO_RECORD_QUAL } })); await new Promise((r) => setTimeout(r, 1_500)); } catch { /* segue: a conexão é fechada logo abaixo */ }
     }
+    qtrace("qualificação pendente", { link: !!url, id: !!id, cadastro: !!ref?.crmid, aposFimMs: Date.now() - (endedRef.current ?? Date.now()) });
     hangup("idle");
     if (!alive.current) return;
     setCall((c) => (c ? { ...c, qualUrl: url, qualLooking: false, info: info ?? c.info } : c));
@@ -114,6 +118,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
 
   const finish = useCallback((estado: string) => {
     if (!hinted.current) { hinted.current = true; const a = answeredAt.current; hintLastCall(a != null, a != null ? Math.round((Date.now() - a) / 1000) : null); }
+    endedRef.current = Date.now();
     setReady(false); // acabou: o VocallPhone leva de 15 a 20 s para liberar a próxima; a consulta automática avisa quando liberar
     // a chamada acabou: o cronômetro para; a central costuma pedir a qualificação logo em seguida
     setCall((c) => (c ? { ...c, estado, endedAt: c.endedAt ?? Date.now() } : c));
@@ -249,8 +254,9 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
    * `qualificar` com o id da chamada; se já está livre, só confirma. `result` é o texto do resultado (a central só precisa de um).
    */
   const release = useCallback((result = "Caixa postal") => new Promise<boolean>((resolve) => {
+    const t0 = Date.now(); const seen: string[] = [];
     let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined;
-    const end = () => { if (done) return; done = true; clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
+    const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
     const send = (o: unknown) => { try { sock?.send(JSON.stringify(o)); } catch { /* sem conexão */ } };
     const qualify = async () => {
       if (sent) return; sent = true;
@@ -271,6 +277,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     sock.onmessage = (ev) => {
       let m: { action?: string; erro?: unknown; data?: unknown };
       try { m = JSON.parse(String(ev.data)); } catch { return; }
+      seen.push(String(m.action ?? "?") + (m.erro ? "!" : ""));
       if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => { if (!sent) { sent = true; send({ action: "livre", data: { state: false } }); clearTimeout(t); t = setTimeout(end, 1_500); } }, 1_500); }
       else if (m.action === "aguardando_qualificacao") void qualify();
       else if (m.action === "livre") { freed = !m.data || isFree(typeof (m.data as { state?: unknown }).state === "string" ? (m.data as { state: string }).state : false); end(); }
