@@ -153,6 +153,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { k: "leads_tocados", g: "ritmo", I: Database, t: "Leads contatados", v: nf.format(t.leads), s: "diferentes, por ligação, WhatsApp ou e-mail" },
     { k: "toques_lead", g: "ritmo", I: MessagesSquare, t: "Contatos por lead", v: t.touchesPerLead ? t.touchesPerLead.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—", s: "tentativas médias em cada lead" },
     { k: "multicanal", g: "ritmo", I: Flame, t: "Lead em 2+ meios", v: nf.format(t.multiChannel), s: "abordados por mais de um canal" },
+    { k: "lig_feitas", g: "lig", featured: true, I: PhoneCall, t: "Ligações feitas", v: nf.format(t.callsAll), s: `total pelo discador, como na EOX${t.callsAllNoLead ? ` · ${nf.format(t.callsAllNoLead)} sem cadastro` : ""}` },
     { k: "ligacoes", g: "lig", featured: true, I: Phone, t: "Ligações", v: nf.format(d.calls), s: `${pct(d.calls, d.contacts)} dos contatos` },
     { k: "lig_atendidas", g: "lig", I: PhoneCall, t: "Ligações atendidas", v: nf.format(t.callsAnswered), s: `${nf.format(t.callsTalked)} falaram · ${nf.format(t.callsMessage)} recado` },
     { k: "taxa_atendimento", g: "lig", I: Percent, t: "Taxa de atendimento", v: pct(t.callsAnswered, resolved), s: `de ${nf.format(resolved)} ligações com resultado`, bar: resolved ? (t.callsAnswered / resolved) * 100 : 0 },

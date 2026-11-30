@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { VocallConfig } from "@/modules/vocall/config";
 import { hintLastCall } from "@/lib/touch-bus";
 import { PhoneDock } from "@/components/phone-dock";
+import { logCallAction } from "@/modules/vocall/actions";
 import type { CallInfo } from "@/modules/vocall/call-info";
 import { qualificationLink, type EoxRef } from "@/modules/vocall/eox";
 
@@ -319,6 +320,15 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     const uuid = srcId.current;
     for (const action of ["desligar", "hangup", "encerrar"]) { try { sock.send(JSON.stringify({ action, data: { uuid, id_chamada: uuid, telefone: dialDigits.current } })); } catch { /* sem conexão */ } }
   }, []);
+  // toda ligação entra no total (com ou sem lead): grava ao discar e completa ao atender/encerrar, sem duplicar
+  const loggedSig = useRef("");
+  useEffect(() => {
+    if (!call || !call.telefone) return;
+    const sig = `${call.since}|${call.answered ? 1 : 0}|${call.endedAt ?? ""}|${call.info?.talkSec ?? ""}|${call.info?.ringSec ?? ""}`;
+    if (sig === loggedSig.current) return;
+    loggedSig.current = sig;
+    void logCallAction({ since: call.since, telefone: call.telefone, answered: call.answered, endedAt: call.endedAt ?? null, ringSec: call.info?.ringSec ?? null, talkSec: call.info?.talkSec ?? null, cause: call.info?.cause ?? null }).catch(() => { loggedSig.current = ""; });
+  }, [call?.since, call?.answered, call?.endedAt, call?.info?.talkSec, call?.info?.ringSec]); // eslint-disable-line react-hooks/exhaustive-deps
   const checking = !!call?.endedAt && call.qualLooking !== false;
   checkingRef.current = checking;
   const value = useMemo(() => ({ configured: true, eoxBase: eoxBase ?? "", release, hangupCall, checking, fails, roteiroOn, ready: checking ? false : ready, panel, setPanel, prefix, state, call, dial, claim, dismiss: () => { clearTimeout(timers.current.clear); setCall(null); } }), [roteiroOn, eoxBase, release, hangupCall, ready, checking, fails, panel, prefix, state, call, dial, claim]);

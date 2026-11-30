@@ -1,9 +1,9 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db, settings, users } from "@/db";
+import { callLog, db, leadChannels, settings, users } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
@@ -62,4 +62,22 @@ export async function logClaimAction(ok: boolean): Promise<void> {
   const me = await getCurrentUser();
   if (!me) return;
   await logAudit(db, { userId: me.id, entity: "session", action: ok ? "assumiu o ramal do VocallPhone" : "tentou assumir o ramal e não conseguiu", field: "Discador" });
+}
+
+
+export type CallLogInput = { since: number; telefone: string; answered?: boolean; endedAt?: number | null; ringSec?: number | null; talkSec?: number | null; cause?: string | null };
+
+/** Grava (ou completa) a linha da ligação: uma por chamada, com ou sem lead. Chamada pelo discador a cada mudança; nunca duplica. */
+export async function logCallAction(input: CallLogInput): Promise<void> {
+  const me = await getCurrentUser();
+  if (!me || me.mustChangePassword) return;
+  const since = Math.floor(Number(input?.since));
+  const digits = String(input?.telefone ?? "").replace(/\D/g, "");
+  if (!Number.isFinite(since) || since < 1_600_000_000_000 || digits.length < 8) return;
+  const endedMs = input.endedAt ? Math.floor(Number(input.endedAt)) : null;
+  const dur = endedMs && endedMs >= since ? Math.round((endedMs - since) / 1000) : null;
+  const int = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(Math.round(Number(v)), 86_400) : null);
+  const [ch] = await db.select({ leadId: leadChannels.leadId }).from(leadChannels).where(and(eq(leadChannels.kind, "phone"), sql`right(${leadChannels.value}, 8) = ${digits.slice(-8)}`)).limit(1);
+  await db.insert(callLog).values({ userId: me.id, leadId: ch?.leadId ?? null, target: digits, startedMs: since, startedAt: new Date(since), answered: !!input.answered, ringSec: int(input.ringSec), talkSec: int(input.talkSec), durationSec: dur, endCause: input.cause ? String(input.cause).slice(0, 60) : null, endedAt: endedMs ? new Date(endedMs) : null })
+    .onConflictDoUpdate({ target: [callLog.userId, callLog.startedMs], set: { answered: sql`${callLog.answered} or excluded.answered`, ringSec: sql`coalesce(excluded.ring_sec, ${callLog.ringSec})`, talkSec: sql`coalesce(excluded.talk_sec, ${callLog.talkSec})`, durationSec: sql`coalesce(excluded.duration_sec, ${callLog.durationSec})`, endCause: sql`coalesce(excluded.end_cause, ${callLog.endCause})`, endedAt: sql`coalesce(excluded.ended_at, ${callLog.endedAt})` } });
 }

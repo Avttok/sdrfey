@@ -107,7 +107,7 @@ export async function getTouchStats(period: Period, userIds: number[]) {
   const U = ids(userIds.length ? userIds : [-1]);
   const from = sql`${dayStart(period.from).toISOString()}::timestamptz`;
   const to = sql`${dayEnd(period.to).toISOString()}::timestamptz`;
-  const [r, per] = await Promise.all([
+  const [r, per, all] = await Promise.all([
     db.execute<Record<string, number | null>>(sql`select
       count(*) filter (where e.channel = 'call' and e.outcome is not null)::int as calls,
       count(*) filter (where e.channel = 'call' and e.outcome in ('atendeu', 'recado'))::int as calls_answered,
@@ -133,10 +133,13 @@ export async function getTouchStats(period: Period, userIds: number[]) {
       count(*)::int as total
       from contact_events e where not e.is_test and e.user_id in (${U}) and e.at between ${from} and ${to}`),
     db.execute<{ multi: number }>(sql`select count(*)::int as multi from (select e.lead_id from contact_events e where not e.is_test and e.user_id in (${U}) and e.at between ${from} and ${to} group by e.lead_id having count(distinct e.channel) >= 2) x`),
+    // todas as ligações feitas pelo discador (com ou sem lead): o total que bate com a EOX
+    db.execute<{ total: number; no_lead: number; answered: number }>(sql`select count(*)::int as total, count(*) filter (where lead_id is null)::int as no_lead, count(*) filter (where answered)::int as answered from call_log where user_id in (${U}) and started_at between ${from} and ${to}`),
   ]);
   const n = (k: string) => Number(r[0]?.[k] ?? 0);
   const answered = n("calls_answered"), withSecs = n("calls_with_secs");
   return {
+    callsAll: all[0]?.total ?? 0, callsAllNoLead: all[0]?.no_lead ?? 0, callsAllAnswered: all[0]?.answered ?? 0,
     calls: n("calls"), callsAnswered: answered, callsTalked: n("calls_talked"), callsMessage: n("calls_message"), callsNoAnswer: n("calls_noanswer"), callsVoicemail: n("calls_voicemail"), callsWrong: n("calls_wrong"),
     talkSeconds: n("talk_secs"), avgTalkSeconds: withSecs ? n("talk_secs") / withSecs : 0, longestCall: n("longest_call"),
     waSent: n("wa_sent"), waReplied: n("wa_replied"), waSilent: n("wa_silent"), waNone: n("wa_none"),

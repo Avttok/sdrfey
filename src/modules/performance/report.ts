@@ -56,6 +56,7 @@ const pctS = (a: number, b: number) => `${Math.round(nfp(a, b) * 100)}%`;
 /** Linhas do resumo com os contatos registrados pelo menu Resultado (ligação, WhatsApp, e-mail). */
 function touchSummary(t: TouchStats): [string, string | number, string?, Col["fmt"]?][] {
   return [
+    ["Ligações feitas (total, como na EOX)", t.callsAll, `${t.callsAllAnswered} atendidas · ${t.callsAllNoLead} de números sem cadastro no sistema`, "int"],
     ["Ligações com resultado", t.calls, `${t.callsAnswered} atendidas · ${t.callsNoAnswer} sem resposta · ${t.callsWrong} número errado`, "int"],
     ["Taxa de ligações atendidas", pctS(t.callsAnswered, t.calls), "atendeu + recado ÷ ligações", "text"],
     ["Tempo falado", fmtDuration(t.talkSeconds), `média ${fmtDuration(t.avgTalkSeconds)} · maior ${fmtDuration(t.longestCall)}`, "text"],

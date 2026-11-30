@@ -554,6 +554,13 @@
       "when": 1797000000000,
       "tag": "0078_global_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0079_call_log",
+      "breakpoints": true
     }
   ]
 }

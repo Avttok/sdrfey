@@ -5,6 +5,7 @@ import {
   doublePrecision,
   index,
   integer,
+  bigint,
   jsonb,
   numeric,
   pgTable,
@@ -1177,3 +1178,29 @@ export const fieldSuggestions = pgTable("field_suggestions", {
   status: text("status").notNull().default("pendente"),
   createdAt: now(),
 });
+
+/**
+ * Toda ligação feita pelo discador (com ou sem lead cadastrado), uma linha por chamada, gravada ao discar e completada ao encerrar.
+ * É o total que bate com a EOX; o resultado de cada ligação fica em contact_events.
+ */
+export const callLog = pgTable(
+  "call_log",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Lead dono do número, quando existe. */
+    leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    /** Telefone só com dígitos. */
+    target: text("target").notNull(),
+    /** Instante em que a ligação começou, em ms (chave junto com a pessoa: nunca duplica). */
+    startedMs: bigint("started_ms", { mode: "number" }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    answered: boolean("answered").notNull().default(false),
+    ringSec: integer("ring_sec"),
+    talkSec: integer("talk_sec"),
+    durationSec: integer("duration_sec"),
+    endCause: text("end_cause"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("call_log_user_started_uq").on(t.userId, t.startedMs), index("call_log_started_idx").on(t.startedAt)],
+);

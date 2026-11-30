@@ -66,6 +66,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "panel.kpi.visitas_ok", label: "Indicador: Visitas confirmadas/realizadas", group: "Painel", defaults: ["user", "manager"] },
   { key: "panel.kpi.tempo_total", label: "Indicador: Tempo total atendendo", group: "Painel", defaults: ["user", "manager"] },
   { key: "panel.kpi.vendas_origem", label: "Indicador: Vendas originadas", group: "Painel", defaults: ["user", "manager"] },
+  { key: "panel.kpi.lig_feitas", label: "Indicador: Ligações feitas (total, bate com a EOX)", group: "Painel", defaults: ["user", "manager"] },
   { key: "panel.kpi.lig_atendidas", label: "Indicador: Ligações atendidas", group: "Painel", defaults: ["user", "manager"] },
   { key: "panel.kpi.taxa_atendimento", label: "Indicador: Taxa de atendimento", group: "Painel", defaults: ["user", "manager"] },
   { key: "panel.kpi.tempo_conversa", label: "Indicador: Tempo de conversa", group: "Painel", defaults: ["user", "manager"] },
