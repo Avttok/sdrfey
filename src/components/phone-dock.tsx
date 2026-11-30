@@ -330,10 +330,11 @@ export function PhoneDock() {
   const [qOpenFor, setQOpenFor] = useState<number | null>(null);
   const qOpen = !!call && (!call.qualUrl && !call.qualLooking ? true : qOpenFor === call.since);
   const [noAnsBusy, setNoAnsBusy] = useState(false);
+  const [savedFor, setSavedFor] = useState<number | null>(null); // o formulário salvou na EOX nesta ligação
   /** Qualificou pelo formulário: registra o toque equivalente, manda o resultado à central e libera o ramal. */
   const onQualSaved = (val: string) => {
     if (!call) return;
-    setQDone(call.since);
+    setQDone(call.since); setSavedFor(call.since);
     const lbl = qopts?.resultado?.find((p) => p.value === val)?.label ?? val;
     const k = touchOutcomeFor(lbl);
     const saved = k ? pickRes(k, "Qualificar") : Promise.resolve();
@@ -522,12 +523,13 @@ export function PhoneDock() {
                           <div className={`grid gap-2 ${qopts?.noAnswer === false ? "grid-cols-1" : "grid-cols-2"}`}>
                             <QualifySplit qualUrl={call!.qualUrl} looking={false} loading={qopts === null} here={formOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
                             {qopts?.noAnswer !== false && <button type="button" disabled={releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
-                              {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
+                              {noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
                             </button>}
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
-                          {qOpen && formOk && qopts && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
-                          {qOpen && !formOk && qopts !== null && resultGrid}
+                          {qOpen && formOk && qopts && !qualified && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                          {savedFor === call!.since && <p className="rounded-xl bg-ok/10 px-3 py-2 text-center text-xs font-semibold text-ok">Atendimento salvo na EOX.</p>}
+                          {qOpen && !formOk && !qualified && qopts !== null && resultGrid}
                         </>
                       ) : resultGrid}
                       {autoLeft != null && !checking && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
