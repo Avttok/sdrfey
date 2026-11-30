@@ -2,6 +2,8 @@
 
 import { Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { EoxPick } from "@/modules/eox/client";
+import { norm } from "@/config/eox-atendimento";
 import { Select } from "@/components/select";
 import { useToast } from "@/components/toast";
 import { btnPrimary, inputCls } from "@/components/ui";
@@ -15,26 +17,45 @@ function fromLink(url: string): { record: string; sourceuuid: string } {
   catch { return { record: "", sourceuuid: "" }; }
 }
 
-/**
- * Salva o Atendimento da ligação na EOX sem abrir a EOX, em nome de quem ligou (acesso pessoal guardado em Minha conta).
- * Só com o módulo ligado pelo Adm (Admin → EOX), lead com cadastro na EOX (parent_id) e o código da ligação (sourceuuid). Fora disso não aparece nada: segue o botão que abre a EOX.
- */
-export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl: string; telefone: string; empresa: string | null; onSaved: (resultado: string) => void }) {
-  const toast = useToast();
+/** Opções de Resultado/Motivo da EOX (guardadas na memória do navegador). Só busca quando `enabled`. null = ainda carregando. */
+export function useAtendimentoOptions(enabled: boolean): AtendimentoOptions | null {
   const [opts, setOpts] = useState<AtendimentoOptions | null>(cache);
-  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!enabled || cache) return;
+    let live = true;
+    void myAtendimentoOptionsAction().then((r) => { if (r.ok || r.noKey) cache = r; if (live) setOpts(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [enabled]);
+  return opts;
+}
+
+/** Dá para qualificar por dentro do sistema? (módulo ligado, acesso pessoal guardado, cadastro na EOX e código da ligação) */
+export function canQualifyHere(opts: AtendimentoOptions | null, qualUrl: string | null | undefined): boolean {
+  if (!opts?.ok || !opts.resultado?.length || !qualUrl) return false;
+  const { record, sourceuuid } = fromLink(qualUrl);
+  return !!record && !!sourceuuid;
+}
+
+/** "Não atendeu" em um clique: grava na EOX Resultado = Caixa Postal, Motivo = Contato Inicial, Descrição = "Ligação para [lead]". */
+export async function saveNoAnswer(a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }): Promise<{ ok: boolean; message?: string; resultado?: string }> {
+  const { record, sourceuuid } = fromLink(a.qualUrl);
+  const res = a.opts?.resultado?.find((p) => /caixa postal/.test(norm(`${p.label} ${p.value}`)));
+  if (!res) return { ok: false, message: "A EOX não tem o resultado “Caixa Postal” na lista." };
+  const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
+  try {
+    const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
+    return r.ok ? { ok: true, resultado: res.value } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
+  } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
+}
+
+/** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
+export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: { qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
+  const toast = useToast();
   const [resultado, setResultado] = useState("");
   const [motivo, setMotivo] = useState("");
   const [summary, setSummary] = useState(`Ligação${empresa ? ` para ${empresa}` : ""}`.slice(0, 200));
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (cache) return;
-    let live = true;
-    void myAtendimentoOptionsAction().then((r) => { if (r.ok || r.noKey) cache = r; if (live) setOpts(r); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
   const { record, sourceuuid } = fromLink(qualUrl);
-  if (!opts?.ok || !opts.resultado?.length || !record || !sourceuuid) return null;
   const save = async () => {
     if (busy || !resultado || !summary.trim()) return;
     setBusy(true);
@@ -45,28 +66,21 @@ export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl:
     finally { setBusy(false); }
   };
   return (
-    <div className="space-y-2">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#692e81]/50 text-sm font-bold text-[#692e81] transition hover:bg-[#692e81]/10 dark:text-[#c58be0]">
-        <Save size={15} aria-hidden /> Qualificar
-      </button>
-      {open && (
-        <div className="space-y-2 rounded-2xl border border-line bg-sunk/60 p-3">
-          <label className="block text-xs font-semibold text-muted">Resultado
-            <Select className={`${inputCls} mt-1`} value={resultado} onChange={(e) => setResultado(e.target.value)}><option value="">Escolha…</option>{opts.resultado.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
-          </label>
-          {!!opts.motivo?.length && (
-            <label className="block text-xs font-semibold text-muted">Motivo do contato (opcional)
-              <Select className={`${inputCls} mt-1`} value={motivo} onChange={(e) => setMotivo(e.target.value)}><option value="">—</option>{opts.motivo.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
-            </label>
-          )}
-          <label className="block text-xs font-semibold text-muted">Descrição
-            <input className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
-          </label>
-          <button type="button" disabled={busy || !resultado || !summary.trim()} onClick={() => void save()} className={`${btnPrimary} w-full`}>
-            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Qualificar na EOX e liberar o ramal
-          </button>
-        </div>
+    <div className="space-y-2 rounded-2xl border border-line bg-sunk/60 p-3">
+      <label className="block text-xs font-semibold text-muted">Resultado
+        <Select className={`${inputCls} mt-1`} value={resultado} onChange={(e) => setResultado(e.target.value)}><option value="">Escolha…</option>{(opts.resultado ?? []).map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+      </label>
+      {!!opts.motivo?.length && (
+        <label className="block text-xs font-semibold text-muted">Motivo do contato (opcional)
+          <Select className={`${inputCls} mt-1`} value={motivo} onChange={(e) => setMotivo(e.target.value)}><option value="">—</option>{opts.motivo.map((p: EoxPick) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select>
+        </label>
       )}
+      <label className="block text-xs font-semibold text-muted">Descrição
+        <input className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
+      </label>
+      <button type="button" disabled={busy || !resultado || !summary.trim()} onClick={() => void save()} className={`${btnPrimary} w-full`}>
+        {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Qualificar na EOX e liberar o ramal
+      </button>
     </div>
   );
 }

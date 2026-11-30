@@ -2,7 +2,7 @@
 
 import { WhatsAppIcon } from "@/components/brand-icons";
 import { causeLabel } from "@/modules/vocall/call-info";
-import { Flame, Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
+import { ChevronDown, Flame, Ban, TriangleAlert, ArrowLeft, Building2, CalendarClock, Clock, Delete, Eraser, History, Loader2, Mail, MapPin, Phone, PhoneCall, PhoneOff, PlugZap, ScrollText, UserRound, Voicemail, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FeyMark } from "@/components/logo";
@@ -22,7 +22,10 @@ import { resolveTouchAction, startTouchAction } from "@/modules/touches/actions"
 import { chatproUrl, fmtPhone } from "@/lib/format";
 import { CallStage } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
-import { QuickQualify } from "@/components/quick-qualify";
+import { touchOutcomeFor } from "@/config/eox-atendimento";
+import { canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions } from "@/components/quick-qualify";
+import { Floating } from "@/components/floating";
+import { menuItemCls, menuPanelCls } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
 import { createTaskAction } from "@/modules/tasks/actions";
@@ -300,12 +303,36 @@ export function PhoneDock() {
     if (!ok) toast("warn", "O VocallPhone não confirmou que está livre. Se continuar bloqueado, use o botão EOX no discador.");
     vocall.dismiss(); setPinned(null); setRetried(null); setNum(""); setTab("dial"); setSheet(false);
   };
-  /** Caixa postal em um clique: registra o resultado, manda "qualificar: Caixa postal" à central (libera o ramal) e fecha a ligação, sem abrir a EOX. */
-  const caixaPostal = async () => {
-    if (releasing || !call) return;
-    const saved = pickRes("caixa_postal", "Botão Caixa postal");
-    await newCall();
-    await saved;
+  const qopts = useAtendimentoOptions(ended && !!call?.qualUrl);
+  const hereOk = canQualifyHere(qopts, call?.qualUrl);
+  const [qOpenFor, setQOpenFor] = useState<number | null>(null);
+  const qOpen = !!call && (!call.qualUrl && !call.qualLooking ? true : qOpenFor === call.since);
+  const [noAnsBusy, setNoAnsBusy] = useState(false);
+  /** Qualificou pelo formulário: registra o toque equivalente, manda o resultado à central e libera o ramal. */
+  const onQualSaved = (val: string) => {
+    if (!call) return;
+    setQDone(call.since);
+    const lbl = qopts?.resultado?.find((p) => p.value === val)?.label ?? val;
+    const k = touchOutcomeFor(lbl);
+    const saved = k ? pickRes(k, "Qualificar") : Promise.resolve();
+    void (async () => { await newCall(val); await saved; })();
+  };
+  /** Não atendeu em um clique (quase sempre é caixa postal): grava na EOX Resultado “Caixa Postal”, Motivo “Contato inicial”, Descrição “Ligação para [lead]”. */
+  const naoAtendeu = async () => {
+    if (releasing || noAnsBusy || !call) return;
+    if (hereOk && call.qualUrl) {
+      setNoAnsBusy(true);
+      try {
+        const r = await saveNoAnswer({ opts: qopts, qualUrl: call.qualUrl, telefone: call.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
+        if (!r.ok) { toast("bad", `${r.message ?? "Não consegui salvar na EOX."} Use “Qualificar” ou tente de novo.`); return; }
+        setQDone(call.since); toast("ok", "Atendimento salvo na EOX.");
+        const saved = pickRes("nao_atendeu", "Botão Não atendeu");
+        await newCall(r.resultado); await saved;
+      } finally { setNoAnsBusy(false); }
+      return;
+    }
+    const saved = pickRes("nao_atendeu", "Botão Não atendeu");
+    await newCall(); await saved;
   };
   const [wrongAsk, setWrongAsk] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
@@ -422,27 +449,27 @@ export function PhoneDock() {
                   {ended && (
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-2 gap-2">
-                        {call!.qualUrl
-                          ? <QualifyLink href={call!.qualUrl} done={qualified} onOpen={() => setQDone(call!.since)} />
-                          : <span aria-disabled title={call!.qualLooking ? "Procurando a qualificação…" : "Número sem cadastro na EOX"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sunk text-sm font-bold text-muted opacity-60">{call!.qualLooking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <EoxMark size={16} />} Qualificar EOX</span>}
-                        <button type="button" disabled={checking || releasing} onClick={() => void caixaPostal()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
-                          {releasing ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Voicemail size={16} aria-hidden />} Caixa postal
+                        <QualifySplit qualUrl={call!.qualUrl ?? null} looking={!!call!.qualLooking} here={hereOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
+                        <button type="button" disabled={checking || releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
+                          {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
                         </button>
                       </div>
-                      {call!.qualUrl && <QuickQualify qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={call!.empresa} onSaved={(res) => { setQDone(call!.since); void newCall(res); }} />}
                       {!call!.qualUrl && !call!.qualLooking && <p className="rounded-xl bg-sunk px-3 py-2 text-center text-xs text-muted">Número sem cadastro na EOX: não há qualificação para abrir.</p>}
                       {call!.info && <p className="text-center text-xs text-muted">{[call!.info.ringSec != null ? `tocou ${call!.info.ringSec}s` : null, call!.info.talkSec ? `conversa ${mmss(call!.info.talkSec)}` : null, causeLabel(call!.info.cause)].filter(Boolean).join(" · ")}</p>}
-                      <div className="space-y-1.5">
-                        <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => (o.wrong && chosen !== o.key ? setWrongAsk(o.key) : void pickRes(o.key))} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+                      {qOpen && hereOk && call!.qualUrl && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                      {qOpen && !hereOk && (
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-semibold text-muted">Resultado da ligação{!lead ? " (sem lead: fica só nos recentes)" : ""}</p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {RESULT_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={chosen === o.key} onClick={() => (o.wrong && chosen !== o.key ? setWrongAsk(o.key) : void pickRes(o.key))} className={`min-h-9 rounded-xl px-2 text-xs font-semibold transition ${chosen === o.key ? "bg-accent text-on-accent" : "bg-sunk hover:bg-accent/10"}`}>{o.label}</button>)}
+                          </div>
                         </div>
-                      </div>
+                      )}
                       {autoLeft != null && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
                       <button type="button" disabled={checking || needQual || releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
                         {checking || releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {checking ? "Conferindo a qualificação…" : releasing ? "Liberando o ramal…" : "Nova ligação"}
                       </button>
-                      {needQual && <p className="text-center text-xs text-muted">Use “Qualificar EOX” (ou “Caixa postal”) para liberar a nova ligação.</p>}
+                      {needQual && <p className="text-center text-xs text-muted">Use “Qualificar” (ou “Não atendeu”) para liberar a nova ligação.</p>}
                       {lead && (
                         <div className="space-y-1.5 border-t border-line pt-3">
                           <p className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Clock size={13} aria-hidden /> Ligar de novo</p>
@@ -556,6 +583,29 @@ export function PhoneDock() {
 /** Logo "E" da EOX (só a letra, em traço grosso) para o botão de qualificar. */
 function EoxMark({ size = 20 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="square" strokeLinejoin="miter"><path d="M18 4.5H7v15h11M7 12h9" /></svg>;
+}
+
+/** Botão “Qualificar” com menu: Qualificar (aqui no sistema) e Qualificar EOX (abre a página da EOX com a chamada). */
+function QualifySplit({ qualUrl, looking, here, done, open, onToggle, onEox }: { qualUrl: string | null; looking: boolean; here: boolean; done: boolean; open: boolean; onToggle: () => void; onEox: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
+  if (!qualUrl) return <span aria-disabled title={looking ? "Procurando a qualificação…" : "Número sem cadastro na EOX"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sunk text-sm font-bold text-muted opacity-60">{looking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <EoxMark size={16} />} Qualificar</span>;
+  const openEox = () => { setMenu(false); onEox(); window.open(qualUrl, "_blank", "noopener,noreferrer"); };
+  const bg = { background: done ? "linear-gradient(135deg,#475569,#334155)" : "linear-gradient(135deg,#7c3a97,#692e81)" };
+  return (
+    <div ref={box} className="flex min-h-12 w-full items-stretch overflow-hidden rounded-2xl text-white shadow-lg" style={bg}>
+      <button type="button" onClick={here ? onToggle : openEox} aria-expanded={here ? open : undefined} className="flex min-w-0 flex-1 items-center justify-center gap-2 text-sm font-bold transition hover:brightness-110 active:scale-[0.98]">
+        <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {here ? "Qualificar" : done ? "EOX aberta" : "Qualificar EOX"}
+      </button>
+      <button type="button" onClick={() => setMenu((v) => !v)} aria-label="Mais opções de qualificação" aria-haspopup="menu" aria-expanded={menu} className="grid w-9 place-items-center border-l border-white/25 transition hover:bg-white/15">
+        <ChevronDown size={16} aria-hidden className={`transition ${menu ? "rotate-180" : ""}`} />
+      </button>
+      <Floating anchor={box} open={menu} onClose={() => setMenu(false)} matchWidth role="menu" label="Qualificar" className={menuPanelCls}>
+        <button type="button" role="menuitem" onClick={() => { setMenu(false); if (!open) onToggle(); }} className={menuItemCls}>Qualificar</button>
+        <button type="button" role="menuitem" onClick={openEox} className={menuItemCls}>Qualificar EOX</button>
+      </Floating>
+    </div>
+  );
 }
 
 /** Abre a qualificação da ligação na EOX (nova aba). Roxo da EOX; depois do primeiro clique fica cinza. */
