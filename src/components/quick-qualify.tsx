@@ -48,14 +48,15 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
   const { record, sourceuuid } = fromLink(a.qualUrl);
   const res = a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
   if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
-  const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
+  // só 3 campos de formulário: Descrição do atendimento, Resultado e Origem do atendimento (a ligação à chamada/cadastro vai em parent_id/sourceuuid)
+  const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
   try {
-    const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
+    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, origem: ori?.value, summary: "Atendimento ao Cliente" });
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
 
-/** "Não atendeu" em um clique: grava na EOX Resultado = Caixa Postal, Motivo = Contato Inicial, Descrição = "Ligação para [lead]". */
+/** "Não atendeu" em um clique: grava na EOX Descrição do atendimento = "Atendimento ao Cliente", Resultado = Caixa postal, Origem = Telefone Ativo (nada mais). */
 export const saveNoAnswer = (a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }) => saveQuickQualify("none", a);
 
 /** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
