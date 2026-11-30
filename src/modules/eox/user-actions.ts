@@ -181,15 +181,6 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
       ...(input.telefone && /^\d{8,15}$/.test(input.telefone) ? { telefone: input.telefone } : {}),
     };
     const created = await eoxCreate(r.s, "Atendimentos", element);
-    // como a página da EOX faz (verificar_sessao): só segue (e libera o ramal) quando a EOX já enxerga o Atendimento desta chamada;
-    // liberar antes disso faz a central/EOX criar um "Atendimento ao Cliente" próprio (Televendas), duplicando
-    if (/^[\w-]{1,80}$/.test(sid)) {
-      for (let n = 0; n < 8; n++) {
-        const seen = await eoxQuery(r.s, `select id from Atendimentos where sourceuuid = '${sid}' limit 1;`).catch(() => null);
-        if (seen === null || seen.length) break;
-        await new Promise((ok) => setTimeout(ok, 600));
-      }
-    }
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });
     // a EOX devolve o registro como guardou: confere se o Resultado/Motivo escolhidos ficaram mesmo
     const same = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
