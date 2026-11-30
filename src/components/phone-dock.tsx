@@ -24,7 +24,7 @@ import { CallStage, initialsOf } from "@/components/call-stage";
 import { logClaimAction } from "@/modules/vocall/actions";
 import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { myAtendimentoOptionsAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
-import { atendimentosUrl, canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions, watchDuplicateAtendimento } from "@/components/quick-qualify";
+import { canQualifyHere, QuickQualifyForm, saveNoAnswer, useAtendimentoOptions } from "@/components/quick-qualify";
 import { Floating } from "@/components/floating";
 import { menuItemCls, menuPanelCls } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -332,7 +332,6 @@ export function PhoneDock() {
   const onQualSaved = (val: string) => {
     if (!call) return;
     setQDone(call.since);
-    if (call.qualUrl) watchDuplicateAtendimento(call.qualUrl, (m, lv) => toast(lv ?? "warn", m));
     const lbl = qopts?.resultado?.find((p) => p.value === val)?.label ?? val;
     const k = touchOutcomeFor(lbl);
     const saved = k ? pickRes(k, "Qualificar") : Promise.resolve();
@@ -353,7 +352,6 @@ export function PhoneDock() {
           const r = await saveNoAnswer({ opts, qualUrl: call.qualUrl, telefone: call.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
           if (!r.ok) { setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
           setQDone(call.since); toast(r.warn ? "warn" : "ok", r.warn ?? "Atendimento salvo na EOX.");
-          watchDuplicateAtendimento(call.qualUrl, (m, lv) => toast(lv ?? "warn", m));
           const saved = pickRes("nao_atendeu", "Botão Não atendeu");
           await newCall(r.resultado); await saved;
           return;
@@ -374,22 +372,6 @@ export function PhoneDock() {
   // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
   // no Dial Burner o discador mora dentro da própria tela: este botão flutuante some e não libera nada sozinho
   const burnerPage = /^\/dial-burner/.test(pathname ?? "");
-  // Adm ligou "qualificar tudo como Caixa Postal": depois do registro provisório (3 s), salva sozinho na EOX e libera o ramal
-  const autoQual = useRef<number | null>(null);
-  useEffect(() => {
-    if (burnerPage || !ended || checking || !call?.qualUrl || !qopts?.ok || !qopts.auto || qDone === call.since || autoQual.current === call.since) return;
-    const c = call, opts = qopts;
-    const t = setTimeout(async () => {
-      if (autoQual.current === c.since) return;
-      autoQual.current = c.since;
-      const r = await saveNoAnswer({ opts, qualUrl: c.qualUrl!, telefone: c.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
-      if (!r.ok) { autoQual.current = null; setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
-      setQDone(c.since); toast("ok", "Qualificado como Caixa Postal na EOX (automático).");
-      watchDuplicateAtendimento(c.qualUrl!, (m, lv) => toast(lv ?? "warn", m));
-      await newCall(r.resultado);
-    }, 4000);
-    return () => clearTimeout(t);
-  }, [ended, checking, call?.since, call?.qualUrl, qopts?.ok, qopts?.auto, qDone, burnerPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const noQual = !burnerPage && ended && !checking && !call?.qualUrl && !call?.qualLooking;
   const [autoLeft, setAutoLeft] = useState<number | null>(null);
   const freed = useRef<number | null>(null);
@@ -538,9 +520,9 @@ export function PhoneDock() {
                         </>
                       ) : resultGrid}
                       {autoLeft != null && !checking && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
-                      {!checking && !needQual && !releasing && (
+                      {!checking && !needQual && (
                         <button type="button" disabled={releasing} onClick={() => void newCall()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg,#16a34a,#15803d)" }}>
-                          <Phone size={18} aria-hidden /> Nova ligação
+                          {releasing ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Phone size={18} aria-hidden />} {releasing ? "Liberando o ramal…" : "Nova ligação"}
                         </button>
                       )}
                       {lead && (
@@ -663,7 +645,6 @@ function QualifySplit({ qualUrl, looking, loading = false, here, done, open, onT
   const box = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   if (!qualUrl) return <span aria-disabled title={looking ? "Procurando a qualificação…" : "Número sem cadastro na EOX"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sunk text-sm font-bold text-muted opacity-60">{looking ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <EoxMark size={16} />} Qualificar</span>;
-  const atend = atendimentosUrl(qualUrl);
   const openEox = () => { setMenu(false); onEox(); window.open(qualUrl, "_blank", "noopener,noreferrer"); };
   const bg = { background: done ? "linear-gradient(135deg,#475569,#334155)" : "linear-gradient(135deg,#7c3a97,#692e81)" };
   return (
@@ -677,7 +658,6 @@ function QualifySplit({ qualUrl, looking, loading = false, here, done, open, onT
       <Floating anchor={box} open={menu} onClose={() => setMenu(false)} matchWidth role="menu" label="Qualificar" className={menuPanelCls}>
         <button type="button" role="menuitem" onClick={() => { setMenu(false); if (!open) onToggle(); }} className={menuItemCls}>Qualificar</button>
         <button type="button" role="menuitem" onClick={openEox} className={menuItemCls}>Qualificar EOX</button>
-        {atend && <a role="menuitem" href={atend} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)} className={menuItemCls}>Ver atendimentos</a>}
       </Floating>
     </div>
   );

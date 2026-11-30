@@ -7,7 +7,6 @@ import { useToast } from "@/components/toast";
 import { useVocall } from "@/components/vocall-provider";
 import { fmtPhone } from "@/lib/format";
 import { causeLabel } from "@/modules/vocall/call-info";
-import { atendimentosUrl } from "@/components/quick-qualify";
 
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
 
@@ -74,7 +73,6 @@ export function BurnerPhone({ phase, waitMsg, digits, name, sub, onDial, busy }:
         {onDial && !call && phase === "dial" && <button type="button" onClick={onDial} disabled={busy} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-6 font-bold text-white shadow-lg transition hover:brightness-110 active:scale-95 disabled:opacity-50"><Phone size={18} aria-hidden /> Ligar</button>}
         <button type="button" onClick={() => void vocall.hangupCall()} disabled={!live} aria-label="Desligar" title="Desligar" className="grid size-14 place-items-center rounded-full bg-red-600 text-white shadow-lg transition hover:brightness-110 active:scale-90 disabled:opacity-30"><PhoneOff size={22} aria-hidden /></button>
         {ended && call?.qualUrl && <a href={call.qualUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-bold transition hover:bg-white/25 active:scale-95">Qualificar EOX</a>}
-        {ended && call?.qualUrl && atendimentosUrl(call.qualUrl) && <a href={atendimentosUrl(call.qualUrl)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-bold transition hover:bg-white/25 active:scale-95">Ver atendimentos</a>}
       </div>
 
       {!vocall.ready && !live && vocall.fails >= 1 && (

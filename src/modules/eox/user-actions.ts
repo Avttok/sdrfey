@@ -6,7 +6,7 @@ import { db, users } from "@/db";
 import { logAudit } from "@/modules/audit/log";
 import { getCurrentUser, requireAdmin } from "@/modules/auth/guard";
 import type { ActionResult } from "@/modules/leads/actions";
-import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, eoxQuery, type EoxPick } from "./client";
+import { eoxCreate, eoxDelete, eoxDescribeFull, eoxListTypes, eoxLogin, type EoxPick } from "./client";
 import { loadEox } from "./sync";
 import { decryptKey, encryptKey } from "./user-key";
 
@@ -137,7 +137,7 @@ async function requireMyEoxSession(): Promise<MySession> {
   catch (e) { return { err: `A EOX não aceitou o seu acesso${e instanceof Error && e.message ? ` (${e.message})` : ""}. Guarde de novo em Minha conta.` }; }
 }
 
-export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; /** Adm ligou "qualificar tudo como Caixa Postal" */ auto?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
+export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
@@ -148,7 +148,7 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
   try {
     const d = await eoxDescribeFull(r.s, "Atendimentos");
     const pick = (n: string) => d.fields.find((f) => f.name === n)?.picklist ?? [];
-    return { ok: true, auto: r.cfg.autoCaixaPostal, resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") };
+    return { ok: true, resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 
@@ -188,23 +188,4 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
     if (lost.length) return { ok: true, message: `Atendimento criado na EOX, mas ela não guardou: ${lost.join(" e ")} (veio “${String(created.resultado ?? "")}”${input.motivo ? ` / “${String(created.motivo ?? "")}”` : ""}). Confira na EOX.`, id: String(created.id ?? "") };
     return { ok: true, message: "Atendimento salvo na EOX.", id: String(created.id ?? "") };
   } catch (e) { return fail(`A EOX recusou salvar: ${e instanceof Error ? e.message : "erro"}.`); }
-}
-
-
-export type AtendimentoDup = { ok: boolean; count: number; mine: number; others: { id: string; summary: string; owner: string }[] };
-
-/** Depois de liberar o ramal: quantos Atendimentos a EOX tem para esta chamada? Mais de um = a EOX/central criou um extra (ex.: "Atendimento ao Cliente" do Televendas). Só avisa; não apaga nada. */
-export async function checkAtendimentoDupAction(sourceuuid: string): Promise<AtendimentoDup> {
-  const sid = String(sourceuuid ?? "").trim();
-  if (!/^[\w-]{1,80}$/.test(sid)) return { ok: false, count: 0, mine: 0, others: [] };
-  const r = await requireMyEoxSession();
-  if (!("s" in r)) return { ok: false, count: 0, mine: 0, others: [] };
-  try {
-    const rows = await eoxQuery(r.s, `select id, summary, assigned_user_id from Atendimentos where sourceuuid = '${sid}';`);
-    const mine = String(r.s.userId ?? "");
-    const others = rows.filter((x) => String(x.assigned_user_id ?? "") !== mine).map((x) => ({ id: String(x.id ?? ""), summary: String(x.summary ?? ""), owner: String(x.assigned_user_id ?? "") }));
-    const mineN = rows.length - others.length;
-    if (mineN > 1) await logAudit(db, { userId: r.me.id, entity: "setting", action: "EOX criou Atendimento extra para a mesma ligação", field: sid, newValue: others.map((o) => `${o.id} · ${o.summary}`).join("; ").slice(0, 200) });
-    return { ok: true, count: rows.length, mine: mineN, others };
-  } catch { return { ok: false, count: 0, mine: 0, others: [] }; }
 }

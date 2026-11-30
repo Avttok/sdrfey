@@ -15,7 +15,7 @@ import { clearBurnSession, setBurnSession, setBurnStart, takeBurnResume, type Bu
 import { BurnerHero } from "@/components/burner-hero";
 import { burnerZero, publishBurner, useBurner, type BurnerApi } from "@/lib/burner-store";
 import { myAtendimentoOptionsAction } from "@/modules/eox/user-actions";
-import { saveQuickQualify, watchDuplicateAtendimento } from "@/components/quick-qualify";
+import { saveQuickQualify } from "@/components/quick-qualify";
 import { announceDone, settleTouch, trackTouch } from "@/lib/touch-bus";
 import { skipAction } from "@/modules/leads/actions";
 import { burnLogAction, burnMissAction, burnNextAction, burnReleaseAction, type BurnArea, type BurnLead } from "@/modules/burner/actions";
@@ -155,8 +155,8 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     if (qc?.qualUrl) {
       const opts = await myAtendimentoOptionsAction().catch(() => null);
       if (opts?.ok) {
-        const q = await saveQuickQualify(opts.auto ? "none" : kind, { opts, qualUrl: qc.qualUrl, telefone: qc.telefone, nome: l.tradeName ?? l.company });
-        if (q.ok && q.resultado) { central = q.resultado; if (q.warn) toast("warn", q.warn); watchDuplicateAtendimento(qc.qualUrl, (m, lv) => toast(lv ?? "warn", m)); }
+        const q = await saveQuickQualify(kind, { opts, qualUrl: qc.qualUrl, telefone: qc.telefone, nome: l.tradeName ?? l.company });
+        if (q.ok && q.resultado) { central = q.resultado; if (q.warn) toast("warn", q.warn); }
         else if (!q.ok) toast("warn", `${q.message ?? "A EOX não salvou o atendimento."} Segui sem salvar na EOX.`);
       }
     }

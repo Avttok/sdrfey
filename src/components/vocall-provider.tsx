@@ -98,7 +98,6 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
         if (j.id && /^\d+$/.test(j.id)) id = id ?? j.id;
       } catch { /* sem link: o painel só avisa que acabou */ }
     }
-    if (id) srcId.current = id; // o release() usa este id para qualificar assim que entrar, sem esperar a central avisar de novo
     const origin = eoxRef.current?.origin || base || eoxBase || "";
     const ref = eoxRef.current ?? (parent ? { crmid: parent, setype: "Accounts" } : null);
     const url = id && origin && ref?.crmid ? qualificationLink(origin, ref, id) : null; // número sem cadastro na EOX: sem link
@@ -272,7 +271,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     sock.onmessage = (ev) => {
       let m: { action?: string; erro?: unknown; data?: unknown };
       try { m = JSON.parse(String(ev.data)); } catch { return; }
-      if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); if (srcId.current) { void qualify(); } else t = setTimeout(() => { if (!sent) { sent = true; send({ action: "livre", data: { state: false } }); clearTimeout(t); t = setTimeout(end, 1_500); } }, 1_500); }
+      if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => { if (!sent) { sent = true; send({ action: "livre", data: { state: false } }); clearTimeout(t); t = setTimeout(end, 1_500); } }, 1_500); }
       else if (m.action === "aguardando_qualificacao") void qualify();
       else if (m.action === "livre") { freed = !m.data || isFree(typeof (m.data as { state?: unknown }).state === "string" ? (m.data as { state: string }).state : false); end(); }
     };

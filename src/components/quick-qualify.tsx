@@ -7,7 +7,7 @@ import { norm } from "@/config/eox-atendimento";
 import { Select } from "@/components/select";
 import { useToast } from "@/components/toast";
 import { btnPrimary, inputCls } from "@/components/ui";
-import { checkAtendimentoDupAction, myAtendimentoOptionsAction, saveMyAtendimentoAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
+import { myAtendimentoOptionsAction, saveMyAtendimentoAction, type AtendimentoOptions } from "@/modules/eox/user-actions";
 
 let cache: AtendimentoOptions | null = null;
 
@@ -46,19 +46,16 @@ const EOX_MATCH: Record<"none" | "voicemail" | "ura" | "wrong", RegExp> = { none
  */
 export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wrong", a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }): Promise<{ ok: boolean; message?: string; warn?: string; resultado?: string }> {
   const { record, sourceuuid } = fromLink(a.qualUrl);
-  // prefere o texto EXATO ("Caixa postal"); só cai no parecido se não houver igual (variantes como "Caixa postal - retorno" podem criar agendamento)
-  const EXACT: Record<typeof kind, string> = { none: "caixa postal", voicemail: "caixa postal", ura: "ura", wrong: "numero errado" };
-  const res = a.opts?.resultado?.find((p) => norm(p.label) === EXACT[kind] || norm(p.value) === EXACT[kind]) ?? a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
+  const res = a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
   if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
-  // só 3 campos de formulário: Descrição do atendimento, Resultado e Origem do atendimento (a ligação à chamada/cadastro vai em parent_id/sourceuuid)
-  const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
+  const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
   try {
-    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, origem: ori?.value, summary: "Atendimento ao Cliente" });
+    const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
 
-/** "Não atendeu" em um clique: grava na EOX Descrição do atendimento = "Atendimento ao Cliente", Resultado = Caixa postal, Origem = Telefone Ativo (nada mais). */
+/** "Não atendeu" em um clique: grava na EOX Resultado = Caixa Postal, Motivo = Contato Inicial, Descrição = "Ligação para [lead]". */
 export const saveNoAnswer = (a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }) => saveQuickQualify("none", a);
 
 /** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
@@ -105,27 +102,4 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
       </button>
     </div>
   );
-}
-
-/** Link da aba Atendimentos do cadastro na EOX (a mesma lista que a EOX mostra). */
-export function atendimentosUrl(qualUrl: string): string | null {
-  try { const u = new URL(qualUrl); const { record } = fromLink(qualUrl); return record ? `${u.origin}/index.php?module=Accounts&relatedModule=Atendimentos&view=Detail&record=${record}&mode=showRelatedList&tab_label=Atendimentos` : null; }
-  catch { return null; }
-}
-
-/**
- * Depois de qualificar: confere na EOX (pela chamada) se o Atendimento do usuário existe e avisa. O "Televendas / Delay" que a central
- * cria sozinho para Caixa postal é esperado e não conta; só avisa se não achou o seu ou se há mais de um do usuário.
- */
-export function watchDuplicateAtendimento(qualUrl: string, notify: (msg: string, level?: "ok" | "warn") => void): void {
-  const sid = fromLink(qualUrl).sourceuuid;
-  if (!sid) return;
-  setTimeout(() => {
-    void checkAtendimentoDupAction(sid).then((d) => {
-      if (!d.ok) return;
-      if (d.mine === 0) notify("Não encontrei o seu Atendimento na EOX para esta ligação. Confira na aba Atendimentos do cadastro.", "warn");
-      else if (d.mine > 1) notify(`A EOX tem ${d.mine} atendimentos seus para esta ligação. Apague o extra na EOX.`, "warn");
-      else notify("Atendimento confirmado na EOX.", "ok");
-    }).catch(() => {});
-  }, 4000);
 }
