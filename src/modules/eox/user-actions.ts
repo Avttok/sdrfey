@@ -148,7 +148,7 @@ async function myBlocked(me: { id: number; shownRoles: readonly string[] }) {
   return resolveBlocked(parseBlockRules(await settingValue(QUAL_BLOCKS_KEY)), me.shownRoles, me.id);
 }
 
-export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; /** Adm liberou o formulário Qualificar no sistema */ form?: boolean; /** campos que podem ser enviados (Adm) */ fields?: string[]; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
+export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; /** Adm liberou o formulário Qualificar no sistema */ form?: boolean; /** Adm deixou o botão "Não atendeu" visível */ noAnswer?: boolean; /** campos que podem ser enviados (Adm) */ fields?: string[]; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
@@ -161,7 +161,7 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
     const bl = await myBlocked(r.me);
     // o que o Adm bloqueou nem aparece para a pessoa
     const pick = (n: string, kind: "resultado" | "motivo" | "origem") => (d.fields.find((f) => f.name === n)?.picklist ?? []).filter((p) => !isBlocked(bl, kind, p.value) && !isBlocked(bl, kind, p.label));
-    return { ok: true, form: r.cfg.qualifyForm, fields: await myQualFields(r.me), resultado: pick("resultado", "resultado"), motivo: pick("motivo", "motivo"), origem: pick("origem_atendimento", "origem") };
+    return { ok: true, form: r.cfg.qualifyForm, noAnswer: r.cfg.noAnswerBtn, fields: await myQualFields(r.me), resultado: pick("resultado", "resultado"), motivo: pick("motivo", "motivo"), origem: pick("origem_atendimento", "origem") };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 

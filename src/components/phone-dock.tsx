@@ -511,11 +511,11 @@ export function PhoneDock() {
                         <p className="flex items-center justify-center gap-2 rounded-2xl bg-sunk px-3 py-5 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Conferindo a qualificação…</p>
                       ) : call!.qualUrl ? (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className={`grid gap-2 ${qopts?.noAnswer === false ? "grid-cols-1" : "grid-cols-2"}`}>
                             <QualifySplit qualUrl={call!.qualUrl} looking={false} loading={qopts === null} here={formOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
-                            <button type="button" disabled={releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
+                            {qopts?.noAnswer !== false && <button type="button" disabled={releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
                               {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
-                            </button>
+                            </button>}
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
                           {qOpen && formOk && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}

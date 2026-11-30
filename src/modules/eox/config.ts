@@ -15,9 +15,11 @@ export type EoxConfig = {
   qualifyApi: boolean;
   /** Com o módulo ligado: libera o formulário "Qualificar" no sistema. Desligado: só "Qualificar EOX" (abre a EOX) e o botão "Não atendeu". */
   qualifyForm: boolean;
+  /** Botão "Não atendeu" no discador (padrão LIGADO). */
+  noAnswerBtn: boolean;
 };
 export const EOX_KEY = "eox";
-export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original", qualifyApi: false, qualifyForm: true };
+export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original", qualifyApi: false, qualifyForm: true, noAnswerBtn: true };
 
 export function parseEox(v: unknown): EoxConfig {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof EoxConfig, unknown>>;
@@ -35,6 +37,7 @@ export function parseEox(v: unknown): EoxConfig {
     codeField: str(o.codeField, EOX_DEFAULT.codeField, 60).replace(/[^A-Za-z0-9_]/g, ""),
     qualifyApi: o.qualifyApi === true,
     qualifyForm: o.qualifyForm !== false,
+    noAnswerBtn: o.noAnswerBtn !== false,
   };
 }
 
