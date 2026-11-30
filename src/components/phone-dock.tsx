@@ -342,8 +342,13 @@ export function PhoneDock() {
   /** Não atendeu em um clique (quase sempre é caixa postal): grava na EOX Resultado “Caixa Postal”, Motivo “Contato inicial”, Descrição “Ligação para [lead]”. */
   const [noAnsErr, setNoAnsErr] = useState<string | null>(null);
   useEffect(() => { setNoAnsErr(null); }, [call?.since]);
+  const noAnsLock = useRef(false); // trava síncrona: dois cliques no mesmo instante não podem criar 2 Atendimentos
   const naoAtendeu = async () => {
-    if (releasing || noAnsBusy || !call) return;
+    if (releasing || noAnsBusy || !call || noAnsLock.current) return;
+    noAnsLock.current = true;
+    try { await naoAtendeuGo(call); } finally { noAnsLock.current = false; }
+  };
+  const naoAtendeuGo = async (call: NonNullable<typeof vocall.call>) => {
     qtrace("clicou Não atendeu", { aposFimMs: call.endedAt ? Date.now() - call.endedAt : null, link: !!call.qualUrl, opcoes: qopts === null ? "carregando" : qopts.ok ? "ok" : (qopts.noKey ? "sem acesso" : qopts.off ? "módulo desligado" : "erro") });
     setNoAnsErr(null);
     if (call.qualUrl) {
@@ -352,6 +357,9 @@ export function PhoneDock() {
         // as opções da EOX podem não ter carregado (ou falhado) ao discar: busca de novo na hora, sem liberar o ramal às cegas
         const opts = qopts?.ok ? qopts : await myAtendimentoOptionsAction().catch(() => ({ ok: false, message: "Não consegui falar com a EOX agora." } as AtendimentoOptions));
         if (opts.ok) {
+          // dá tempo da central/EOX fecharem a ligação (o Qualificar manual sempre espera uns segundos; o clique rápido era a diferença)
+          const wait = call.endedAt ? 4000 - (Date.now() - call.endedAt) : 0;
+          if (wait > 0) await new Promise((r) => setTimeout(r, wait));
           const r = await saveNoAnswer({ opts, qualUrl: call.qualUrl, telefone: call.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
           if (!r.ok) { setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
           setQDone(call.since); toast(r.warn ? "warn" : "ok", r.warn ?? "Atendimento salvo na EOX.");
