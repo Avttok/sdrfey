@@ -50,15 +50,16 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
   const res = a.opts?.resultado?.find((p) => EOX_MATCH[kind].test(norm(`${p.label} ${p.value}`)));
   if (!res) return { ok: false, message: `A EOX não tem o resultado equivalente (${kind === "ura" ? "URA" : kind === "wrong" ? "Número errado" : "Caixa Postal"}) na lista.` };
   const mot = a.opts?.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)));
+  const ori = a.opts?.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)));
   try {
     const t0 = Date.now();
-    const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: a.telefone.replace(/\D/g, ""), resultado: res.value, motivo: mot?.value, summary: `Ligação para ${a.nome}`.slice(0, 200) });
+    const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot?.value, origem: ori?.value, summary: "Atendimento ao Cliente" });
     qtrace("salvar Atendimento (um clique)", { ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
     return r.ok ? { ok: true, resultado: res.value, warn: /não guardou/.test(r.message ?? "") ? r.message : undefined } : { ok: false, message: r.message ?? "Não consegui salvar na EOX." };
   } catch { return { ok: false, message: "Não consegui falar com a EOX agora." }; }
 }
 
-/** "Não atendeu" em um clique: grava na EOX Resultado = Caixa Postal, Motivo = Contato Inicial, Descrição = "Ligação para [lead]". */
+/** "Não atendeu" em um clique: grava na EOX 4 campos: Descrição "Atendimento ao Cliente", Motivo "Contato inicial", Resultado "Caixa postal", Origem "Telefone Ativo" (como o formulário real da EOX). */
 export const saveNoAnswer = (a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }) => saveQuickQualify("none", a);
 
 /** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
@@ -68,7 +69,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
   const [motivo, setMotivo] = useState(() => opts.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)))?.value ?? "");
   const [origem, setOrigem] = useState(() => opts.origem?.find((p) => /telefone ativo/.test(norm(`${p.label} ${p.value}`)))?.value ?? "");
   const [err, setErr] = useState("");
-  const [summary, setSummary] = useState(`Ligação${empresa ? ` para ${empresa}` : ""}`.slice(0, 200));
+  const [summary, setSummary] = useState("Atendimento ao Cliente");
   const [busy, setBusy] = useState(false);
   const { record, sourceuuid } = fromLink(qualUrl);
   const save = async () => {
@@ -76,7 +77,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
     setBusy(true); setErr("");
     try {
       const t0 = Date.now();
-      const r = await saveMyAtendimentoAction({ record, sourceuuid, telefone: telefone.replace(/\D/g, ""), resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
+      const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
       qtrace("salvar Atendimento (formulário)", { ok: r.ok, ms: Date.now() - t0, resultado, msg: r.ok ? undefined : r.message });
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
