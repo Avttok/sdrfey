@@ -326,6 +326,7 @@ export function PhoneDock() {
   };
   const qopts = useAtendimentoOptions(!!call);
   const hereOk = canQualifyHere(qopts, call?.qualUrl);
+  const formOk = hereOk && qopts?.form !== false; // o Adm pode desligar o formulário (só Qualificar EOX e Não atendeu)
   const [qOpenFor, setQOpenFor] = useState<number | null>(null);
   const qOpen = !!call && (!call.qualUrl && !call.qualLooking ? true : qOpenFor === call.since);
   const [noAnsBusy, setNoAnsBusy] = useState(false);
@@ -511,14 +512,14 @@ export function PhoneDock() {
                       ) : call!.qualUrl ? (
                         <>
                           <div className="grid grid-cols-2 gap-2">
-                            <QualifySplit qualUrl={call!.qualUrl} looking={false} loading={qopts === null} here={hereOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
+                            <QualifySplit qualUrl={call!.qualUrl} looking={false} loading={qopts === null} here={formOk} done={qualified} open={qOpen} onToggle={() => setQOpenFor(qOpen ? null : call!.since)} onEox={() => setQDone(call!.since)} />
                             <button type="button" disabled={releasing || noAnsBusy} onClick={() => void naoAtendeu()} title="Registra “Caixa postal” na EOX (Motivo: Contato inicial) e libera o ramal" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-700 text-sm font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:shadow-none">
                               {releasing || noAnsBusy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneOff size={16} aria-hidden />} Não atendeu
                             </button>
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
-                          {qOpen && hereOk && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
-                          {qOpen && !hereOk && qopts !== null && resultGrid}
+                          {qOpen && formOk && qopts && <QuickQualifyForm qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                          {qOpen && !formOk && qopts !== null && resultGrid}
                         </>
                       ) : resultGrid}
                       {autoLeft != null && !checking && <p className="text-center text-xs text-muted">Sem qualificação na EOX: libero o discador em {autoLeft}s{chosen ? "" : " (escolha o resultado antes)"}.</p>}
@@ -654,11 +655,11 @@ function QualifySplit({ qualUrl, looking, loading = false, here, done, open, onT
       <button type="button" disabled={loading} onClick={here ? onToggle : openEox} aria-expanded={here ? open : undefined} className="flex min-w-0 flex-1 disabled:opacity-70 items-center justify-center gap-2 text-sm font-bold transition hover:brightness-110 active:scale-[0.98]">
         <span className="grid size-6 place-items-center rounded-md bg-white/20"><EoxMark size={18} /></span> {loading ? <><Loader2 size={14} className="animate-spin" aria-hidden /> Qualificar</> : here ? "Qualificar" : done ? "EOX aberta" : "Qualificar EOX"}
       </button>
-      <button type="button" onClick={() => setMenu((v) => !v)} aria-label="Mais opções de qualificação" aria-haspopup="menu" aria-expanded={menu} className="grid w-9 place-items-center border-l border-white/25 transition hover:bg-white/15">
+      {here && (<button type="button" onClick={() => setMenu((v) => !v)} aria-label="Mais opções de qualificação" aria-haspopup="menu" aria-expanded={menu} className="grid w-9 place-items-center border-l border-white/25 transition hover:bg-white/15">
         <ChevronDown size={16} aria-hidden className={`transition ${menu ? "rotate-180" : ""}`} />
-      </button>
+      </button>)}
       <Floating anchor={box} open={menu} onClose={() => setMenu(false)} matchWidth role="menu" label="Qualificar" className={menuPanelCls}>
-        <button type="button" role="menuitem" onClick={() => { setMenu(false); if (!open) onToggle(); }} className={menuItemCls}>Qualificar</button>
+        {here && <button type="button" role="menuitem" onClick={() => { setMenu(false); if (!open) onToggle(); }} className={menuItemCls}>Qualificar</button>}
         <button type="button" role="menuitem" onClick={openEox} className={menuItemCls}>Qualificar EOX</button>
       </Floating>
     </div>
