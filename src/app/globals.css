@@ -269,6 +269,9 @@ body.dragging, body.dragging * { user-select: none !important; cursor: grabbing 
 .sh-rise { animation: sh-rise .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
 .sh-ring { animation: sh-ring 1.2s cubic-bezier(.3,.7,.2,1) both; animation-delay: calc(var(--d, 0s) + .25s); }
 .sh-card { animation: sh-float 5s ease-in-out infinite; animation-delay: var(--d, 0s); }
+/* Cartas de lista: ao passar o mouse, a carta sobe, endireita e vem para a frente; ao sair, volta ao lugar. Usa propriedades individuais (translate/scale/rotate) para não brigar com a animação de flutuar, que usa transform. */
+.sh-pick { transition: translate .28s cubic-bezier(.2,.8,.2,1), scale .28s cubic-bezier(.2,.8,.2,1), rotate .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; }
+.sh-pick:hover, .sh-pick:focus-visible { translate: 0 -20px; scale: 1.16; rotate: calc(var(--r, 0deg) * -1); z-index: 10 !important; box-shadow: 0 24px 40px -12px rgba(0,0,0,.45); }
 .sh-go { position: relative; overflow: hidden; animation: sh-pulse 2.2s ease-out infinite; transition: transform .2s; }
 .sh-go:hover { transform: translateY(-2px) scale(1.04); }
 .sh-go:active { transform: scale(.97); }
