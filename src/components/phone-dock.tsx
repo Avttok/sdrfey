@@ -372,7 +372,7 @@ export function PhoneDock() {
               )}
             </header>
 
-            <div className="min-h-24 flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
               {inCall && sheet && lead && <LeadSheet lead={lead} others={others} onPick={(l) => setPinned(l)} onDial={() => toast("info", "Termine a ligação atual antes de ligar de novo.")} onScript={openScript} onLead={openLead} />}
 
               {inCall && !(sheet && lead) && (
@@ -442,6 +442,16 @@ export function PhoneDock() {
 
               {!inCall && !calling && shownTab === "dial" && (
                 <>
+                {broken && (
+                  <div role="alert" className="space-y-2.5 rounded-2xl border border-warn/40 bg-warn/10 p-3.5 text-ink">
+                    <p className="flex items-center gap-2 text-base font-bold"><TriangleAlert size={18} aria-hidden className="shrink-0 text-warn" /> Não consegui conectar ao VocallPhone</p>
+                    <ol className="space-y-2 text-sm leading-snug text-muted">
+                      {["Feche todas as janelas do EOX no seu navegador.", "Certifique-se de que o VocallPhone esteja com a cor verde e disponível.", "Caso esteja aguardando qualificação, aperte no botão EOX abaixo e feche quando o VocallPhone ficar verde e disponível."].map((t, n) => (
+                        <li key={n} className="flex gap-2.5"><span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-warn text-[11px] font-bold text-white">{n + 1}</span><span>{t}</span></li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
                   {!broken && <div className="relative flex items-center justify-center rounded-3xl bg-sunk px-3 py-3 text-center">
                     <input ref={inputRef} aria-label="Número para ligar" type="tel" inputMode="numeric" autoComplete="off" placeholder="(00) 0000-0000" style={{ outline: "none", boxShadow: "none", border: 0 }} value={maskDial(digits)}
                       onChange={(e) => { setNum(e.target.value.replace(/\D/g, "").slice(0, 13)); setPinned(null); }}
@@ -494,17 +504,7 @@ export function PhoneDock() {
             )}
 
             {!inCall && !calling && shownTab === "dial" && (
-              <footer className="max-h-[40dvh] shrink-0 space-y-2 overflow-y-auto border-t border-line bg-panel p-3">
-                {broken && (
-                  <div role="alert" className="space-y-2.5 rounded-2xl border border-warn/40 bg-warn/10 p-3.5 text-ink">
-                    <p className="flex items-center gap-2 text-base font-bold"><TriangleAlert size={18} aria-hidden className="shrink-0 text-warn" /> Não consegui conectar ao VocallPhone</p>
-                    <ol className="space-y-2 text-sm leading-snug text-muted">
-                      {["Feche todas as janelas do EOX no seu navegador.", "Certifique-se de que o VocallPhone esteja com a cor verde e disponível.", "Caso esteja aguardando qualificação, aperte no botão EOX abaixo e feche quando o VocallPhone ficar verde e disponível."].map((t, n) => (
-                        <li key={n} className="flex gap-2.5"><span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-warn text-[11px] font-bold text-white">{n + 1}</span><span>{t}</span></li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
+              <footer className="shrink-0 space-y-2 border-t border-line bg-panel p-3">
                 {broken ? (
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" disabled={claiming} onClick={() => void claimNow()} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-sm font-bold text-on-accent shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40">
