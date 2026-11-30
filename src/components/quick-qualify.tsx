@@ -82,7 +82,7 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
 export const saveNoAnswer = (a: { opts: AtendimentoOptions | null; qualUrl: string; telefone: string; nome: string }) => saveQuickQualify("none", a);
 
 /** Formulário do Atendimento (Resultado, Motivo, Descrição): aparece quando a pessoa escolhe “Qualificar” no menu do discador. */
-export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, endedAt }: { endedAt?: number | null; qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
+export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, endedAt, onBusy }: { onBusy?: (busy: boolean) => void; endedAt?: number | null; qualUrl: string; telefone: string; empresa: string | null; opts: AtendimentoOptions; onSaved: (resultado: string) => void }) {
   const toast = useToast();
   const [resultado, setResultado] = useState("");
   const [motivo, setMotivo] = useState(() => opts.motivo?.find((p) => /contato inicial/.test(norm(`${p.label} ${p.value}`)))?.value ?? "");
@@ -94,7 +94,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, en
   const { record, sourceuuid } = fromLink(qualUrl);
   const save = async () => {
     if (busy || lock.current || !resultado || !summary.trim()) return;
-    lock.current = true; setBusy(true); setErr("");
+    lock.current = true; setBusy(true); onBusy?.(true); setErr("");
     try {
       await settleBeforeSend(endedAt);
       const t0 = Date.now();
@@ -103,7 +103,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, en
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
     } catch { setErr("Não consegui falar com a EOX agora."); toast("bad", "Não consegui falar com a EOX agora."); }
-    finally { setBusy(false); lock.current = false; }
+    finally { setBusy(false); onBusy?.(false); lock.current = false; }
   };
   return (
     <div className="space-y-2 rounded-2xl border border-line bg-sunk/60 p-3">

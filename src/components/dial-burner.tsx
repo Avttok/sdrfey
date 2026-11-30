@@ -310,6 +310,8 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
 
   // painel do discador dentro da barra: qualificar (formulário completo) e todos os resultados, sem sair da tela em que está
   const [det, setDet] = useState(false);
+  const [formBusy, setFormBusy] = useState(false);
+  const qualifying = (busy || formBusy) && !!call?.endedAt && !live; // transição "Qualificando…" até seguir
   const qopts = useAtendimentoOptions(running && !!call);
   const qualifiedHere = async (val: string) => {
     if (busy || !lead) return;
@@ -354,11 +356,18 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
           <span className="block space-y-2"><b className="block text-ink">{phone ? fmtPhone(phone.value) : ""}</b><span className="block">O número <b>não será excluído</b> do cadastro: ele só deixa de aparecer nas próximas interações.</span></span>
         </ConfirmDialog>
         {det && lead && phone && phase === "dial" && (
-          <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+          <>
+          {qualifying && (
+            <div role="status" className="mt-3 flex flex-col items-center justify-center gap-3 border-t border-white/10 py-8 text-center">
+              <Loader2 size={26} className="animate-spin" aria-hidden />
+              <p className="text-base font-bold">Qualificando…</p>
+            </div>
+          )}
+          <div className={qualifying ? "hidden" : "mt-3 space-y-3 border-t border-white/10 pt-3"}>
             <p className="text-xs text-white/70">{live ? (call?.answered ? "Em conversa…" : "Chamando…") : call?.endedAt ? "Ligação encerrada: escolha como foi." : "Aguardando a ligação…"}</p>
             {!live && call?.endedAt && call.qualUrl && qopts?.ok && qopts.form !== false && canQualifyHere(qopts, call.qualUrl) && (
               <div className="rounded-2xl bg-white/5 p-1 text-ink [&_*]:text-inherit">
-                <QuickQualifyForm endedAt={call.endedAt} qualUrl={call.qualUrl} telefone={call.telefone} empresa={name} opts={qopts} onSaved={(v) => void qualifiedHere(v)} />
+                <QuickQualifyForm endedAt={call.endedAt} qualUrl={call.qualUrl} telefone={call.telefone} empresa={name} opts={qopts} onSaved={(v) => void qualifiedHere(v)} onBusy={setFormBusy} />
               </div>
             )}
             {!live && (
@@ -370,6 +379,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
               </div>
             )}
           </div>
+          </>
         )}
       </div>
     );

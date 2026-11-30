@@ -330,6 +330,8 @@ export function PhoneDock() {
   const [qOpenFor, setQOpenFor] = useState<number | null>(null);
   const qOpen = !!call && (!call.qualUrl && !call.qualLooking ? true : qOpenFor === call.since);
   const [noAnsBusy, setNoAnsBusy] = useState(false);
+  const [formBusy, setFormBusy] = useState(false);
+  const qualifying = formBusy || noAnsBusy || (releasing && qualified); // tela de transição "Qualificando…" até o discador ficar livre
   const [savedFor, setSavedFor] = useState<number | null>(null); // o formulário salvou na EOX nesta ligação
   /** Qualificou pelo formulário: registra o toque equivalente, manda o resultado à central e libera o ramal. */
   const onQualSaved = (val: string) => {
@@ -514,8 +516,14 @@ export function PhoneDock() {
                     </>
                   )}
 
+                  {ended && qualifying && (
+                    <div role="status" className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-sunk px-4 py-14 text-center">
+                      <Loader2 size={30} className="animate-spin text-accent" aria-hidden />
+                      <p className="text-base font-bold text-ink">Qualificando…</p>
+                    </div>
+                  )}
                   {ended && (
-                    <div className="space-y-3">
+                    <div className={qualifying ? "hidden" : "space-y-3"}>
                       {checking && !call!.qualUrl ? (
                         <p className="flex items-center justify-center gap-2 rounded-2xl bg-sunk px-3 py-5 text-sm text-muted"><Loader2 size={16} className="animate-spin" aria-hidden /> Conferindo a qualificação…</p>
                       ) : call!.qualUrl ? (
@@ -527,7 +535,7 @@ export function PhoneDock() {
                             </button>}
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
-                          {qOpen && formOk && qopts && !qualified && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} />}
+                          {qOpen && formOk && qopts && !qualified && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} onBusy={setFormBusy} />}
                           {savedFor === call!.since && <p className="rounded-xl bg-ok/10 px-3 py-2 text-center text-xs font-semibold text-ok">Atendimento salvo na EOX.</p>}
                           {qOpen && !formOk && !qualified && qopts !== null && resultGrid}
                         </>
