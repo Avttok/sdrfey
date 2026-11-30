@@ -139,6 +139,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     const l = leadRef.current; const p = l?.phones[piRef.current];
     if (!l || !p) return;
     await hangUp();
+    const hungAt = Date.now(); // se a central ainda não marcou o fim, conta daqui
     const info = vc.current.call?.info ?? null;
     const o = OUT[kind];
     let id = touchId.current;
@@ -155,13 +156,14 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     if (qc?.qualUrl) {
       const opts = await myAtendimentoOptionsAction().catch(() => null);
       if (opts?.ok) {
-        await settleBeforeSend(qc.endedAt); // igual ao discador: nunca enviar na hora
+        await settleBeforeSend(qc.endedAt ?? hungAt); // igual ao discador: nunca enviar na hora
         const q = await saveQuickQualify(kind, { opts, qualUrl: qc.qualUrl, telefone: qc.telefone, nome: l.tradeName ?? l.company });
         if (q.ok && q.resultado) { central = q.resultado; if (q.warn) toast("warn", q.warn); }
         else if (!q.ok) toast("warn", `${q.message ?? "A EOX não salvou o atendimento."} Segui sem salvar na EOX.`);
       }
     }
-    try { await vc.current.release(central); } catch { /* segue: o laço de ligação espera o ramal */ }
+    // igual ao discador: se a central não confirmar a liberação, tenta mais uma vez
+    try { const ok = await vc.current.release(central); if (!ok) { await sleep(2000); await vc.current.release(central); } } catch { /* segue: o laço de ligação espera o ramal */ }
     vc.current.dismiss(); vc.current.setPanel(false);
     setTally((t) => ({ ...t, [kind]: t[kind] + 1 }));
   };
