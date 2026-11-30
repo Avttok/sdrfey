@@ -11,9 +11,11 @@ export type EoxConfig = {
   cnpjField: string;
   /** Campo do "Código do cliente" (ex.: 117805), se houver: usado quando o CNPJ não bate. */
   codeField: string;
+  /** Módulo opcional: o discador salva o Atendimento direto na EOX pela API (com o acesso pessoal de cada um). Desligado = abre a EOX, como sempre. */
+  qualifyApi: boolean;
 };
 export const EOX_KEY = "eox";
-export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original" };
+export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original", qualifyApi: false };
 
 export function parseEox(v: unknown): EoxConfig {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof EoxConfig, unknown>>;
@@ -29,6 +31,7 @@ export function parseEox(v: unknown): EoxConfig {
     module: /^[A-Za-z]{2,40}$/.test(mod) ? mod : EOX_DEFAULT.module,
     cnpjField: str(o.cnpjField, EOX_DEFAULT.cnpjField, 60).replace(/[^A-Za-z0-9_]/g, ""),
     codeField: str(o.codeField, EOX_DEFAULT.codeField, 60).replace(/[^A-Za-z0-9_]/g, ""),
+    qualifyApi: o.qualifyApi === true,
   };
 }
 

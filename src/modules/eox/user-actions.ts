@@ -116,7 +116,7 @@ export async function deleteAtendimentoTestAction(id: string, as: "api" | "mine"
 }
 
 /** Entra na EOX com o acesso pessoal de quem está logado. null = a pessoa não guardou o acesso. */
-type MySession = { noKey: true } | { err: string } | { me: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; cfg: Awaited<ReturnType<typeof loadEox>>; s: Awaited<ReturnType<typeof eoxLogin>> };
+type MySession = { noKey: true } | { off: true } | { err: string } | { me: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; cfg: Awaited<ReturnType<typeof loadEox>>; s: Awaited<ReturnType<typeof eoxLogin>> };
 async function requireMyEoxSession(): Promise<MySession> {
   const me = await getCurrentUser();
   if (!me || me.mustChangePassword) return { err: "Entre de novo." };
@@ -126,15 +126,17 @@ async function requireMyEoxSession(): Promise<MySession> {
   if (!u?.n || !key) return { noKey: true };
   const cfg = await loadEox();
   if (!cfg.baseUrl) return { err: "A EOX ainda não foi configurada pelo Adm." };
+  if (!cfg.qualifyApi) return { off: true };
   try { return { me, cfg, s: await eoxLogin({ ...cfg, username: u.n, accessKey: key }) }; }
   catch (e) { return { err: `A EOX não aceitou o seu acesso${e instanceof Error && e.message ? ` (${e.message})` : ""}. Guarde de novo em Minha conta.` }; }
 }
 
-export type AtendimentoOptions = { ok: boolean; noKey?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[] };
+export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
   const r = await requireMyEoxSession();
+  if ("off" in r) return { ok: false, off: true };
   if ("noKey" in r) return { ok: false, noKey: true };
   if ("err" in r) return { ok: false, message: r.err };
   try {
@@ -150,9 +152,11 @@ export type SaveAtendimentoInput = { record: string; sourceuuid: string; telefon
 export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Promise<ActionResult & { id?: string }> {
   const record = String(input.record ?? "").replace(/\D/g, "");
   if (record.length < 5) return fail("Este número não tem cadastro na EOX.");
+  if (!/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
   const resultado = String(input.resultado ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
   if (!resultado || !summary) return fail("Escolha o resultado e escreva a descrição.");
   const r = await requireMyEoxSession();
+  if ("off" in r) return fail("O módulo de qualificar pelo discador está desligado.");
   if ("noKey" in r) return fail("Guarde o seu acesso à EOX em Minha conta.");
   if ("err" in r) return fail(r.err);
   try {

@@ -17,7 +17,7 @@ function fromLink(url: string): { record: string; sourceuuid: string } {
 
 /**
  * Salva o Atendimento da ligação na EOX sem abrir a EOX, em nome de quem ligou (acesso pessoal guardado em Minha conta).
- * Quem não guardou o acesso não vê nada: continua usando o botão que abre a EOX.
+ * Só com o módulo ligado pelo Adm (Admin → EOX), lead com cadastro na EOX (parent_id) e o código da ligação (sourceuuid). Fora disso não aparece nada: segue o botão que abre a EOX.
  */
 export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl: string; telefone: string; empresa: string | null; onSaved: (resultado: string) => void }) {
   const toast = useToast();
@@ -34,7 +34,7 @@ export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl:
     return () => { live = false; };
   }, []);
   const { record, sourceuuid } = fromLink(qualUrl);
-  if (!opts?.ok || !opts.resultado?.length || !record) return null;
+  if (!opts?.ok || !opts.resultado?.length || !record || !sourceuuid) return null;
   const save = async () => {
     if (busy || !resultado || !summary.trim()) return;
     setBusy(true);
@@ -47,7 +47,7 @@ export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl:
   return (
     <div className="space-y-2">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#692e81]/50 text-sm font-bold text-[#692e81] transition hover:bg-[#692e81]/10 dark:text-[#c58be0]">
-        <Save size={15} aria-hidden /> Salvar Atendimento aqui
+        <Save size={15} aria-hidden /> Qualificar
       </button>
       {open && (
         <div className="space-y-2 rounded-2xl border border-line bg-sunk/60 p-3">
@@ -63,7 +63,7 @@ export function QuickQualify({ qualUrl, telefone, empresa, onSaved }: { qualUrl:
             <input className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
           </label>
           <button type="button" disabled={busy || !resultado || !summary.trim()} onClick={() => void save()} className={`${btnPrimary} w-full`}>
-            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Salvar na EOX e liberar o ramal
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Qualificar na EOX e liberar o ramal
           </button>
         </div>
       )}
