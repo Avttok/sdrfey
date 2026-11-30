@@ -374,6 +374,22 @@ export function PhoneDock() {
   // sem qualificação a fazer na EOX: o discador se libera sozinho (dá alguns segundos para escolher o resultado)
   // no Dial Burner o discador mora dentro da própria tela: este botão flutuante some e não libera nada sozinho
   const burnerPage = /^\/dial-burner/.test(pathname ?? "");
+  // Adm ligou "qualificar tudo como Caixa Postal": depois do registro provisório (3 s), salva sozinho na EOX e libera o ramal
+  const autoQual = useRef<number | null>(null);
+  useEffect(() => {
+    if (burnerPage || !ended || checking || !call?.qualUrl || !qopts?.ok || !qopts.auto || qDone === call.since || autoQual.current === call.since) return;
+    const c = call, opts = qopts;
+    const t = setTimeout(async () => {
+      if (autoQual.current === c.since) return;
+      autoQual.current = c.since;
+      const r = await saveNoAnswer({ opts, qualUrl: c.qualUrl!, telefone: c.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
+      if (!r.ok) { autoQual.current = null; setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
+      setQDone(c.since); toast("ok", "Qualificado como Caixa Postal na EOX (automático).");
+      watchDuplicateAtendimento(c.qualUrl!, (m, lv) => toast(lv ?? "warn", m));
+      await newCall(r.resultado);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [ended, checking, call?.since, call?.qualUrl, qopts?.ok, qopts?.auto, qDone, burnerPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const noQual = !burnerPage && ended && !checking && !call?.qualUrl && !call?.qualLooking;
   const [autoLeft, setAutoLeft] = useState<number | null>(null);
   const freed = useRef<number | null>(null);

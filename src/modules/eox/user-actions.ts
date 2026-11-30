@@ -137,7 +137,7 @@ async function requireMyEoxSession(): Promise<MySession> {
   catch (e) { return { err: `A EOX não aceitou o seu acesso${e instanceof Error && e.message ? ` (${e.message})` : ""}. Guarde de novo em Minha conta.` }; }
 }
 
-export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
+export type AtendimentoOptions = { ok: boolean; noKey?: boolean; off?: boolean; /** Adm ligou "qualificar tudo como Caixa Postal" */ auto?: boolean; message?: string; resultado?: EoxPick[]; motivo?: EoxPick[]; /** opções de "Origem do atendimento" */ origem?: EoxPick[] };
 
 /** Opções de Resultado e Motivo do Atendimento (as listas da EOX). Só funciona para quem guardou o acesso pessoal. */
 export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> {
@@ -148,7 +148,7 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
   try {
     const d = await eoxDescribeFull(r.s, "Atendimentos");
     const pick = (n: string) => d.fields.find((f) => f.name === n)?.picklist ?? [];
-    return { ok: true, resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") };
+    return { ok: true, auto: r.cfg.autoCaixaPostal, resultado: pick("resultado"), motivo: pick("motivo"), origem: pick("origem_atendimento") };
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 

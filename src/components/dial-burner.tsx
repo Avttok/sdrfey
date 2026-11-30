@@ -155,7 +155,7 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     if (qc?.qualUrl) {
       const opts = await myAtendimentoOptionsAction().catch(() => null);
       if (opts?.ok) {
-        const q = await saveQuickQualify(kind, { opts, qualUrl: qc.qualUrl, telefone: qc.telefone, nome: l.tradeName ?? l.company });
+        const q = await saveQuickQualify(opts.auto ? "none" : kind, { opts, qualUrl: qc.qualUrl, telefone: qc.telefone, nome: l.tradeName ?? l.company });
         if (q.ok && q.resultado) { central = q.resultado; if (q.warn) toast("warn", q.warn); watchDuplicateAtendimento(qc.qualUrl, (m, lv) => toast(lv ?? "warn", m)); }
         else if (!q.ok) toast("warn", `${q.message ?? "A EOX não salvou o atendimento."} Segui sem salvar na EOX.`);
       }
