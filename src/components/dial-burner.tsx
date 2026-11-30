@@ -15,6 +15,8 @@ import { clearBurnSession, setBurnSession, setBurnStart, takeBurnResume, type Bu
 import { BurnerHero } from "@/components/burner-hero";
 import { burnerZero, publishBurner, useBurner, type BurnerApi } from "@/lib/burner-store";
 import { myAtendimentoOptionsAction } from "@/modules/eox/user-actions";
+import { onIdle } from "@/lib/idle";
+import { qtrace } from "@/lib/qual-trace";
 import { saveQuickQualify, settleBeforeSend } from "@/components/quick-qualify";
 import { announceDone, settleTouch, trackTouch } from "@/lib/touch-bus";
 import { skipAction } from "@/modules/leads/actions";
@@ -274,6 +276,16 @@ export function BurnerEngine({ areas }: { areas: { sdr: boolean; vendas: boolean
     const t = setTimeout(() => void miss("none"), 1_200);
     return () => clearTimeout(t);
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ligação ATENDIDA que acabou e a pessoa não fez nada em 10 s: o padrão é "Não atendeu" (registra e segue)
+  const idleDone = useRef<number | null>(null);
+  const missRef = useRef(miss); missRef.current = miss;
+  useEffect(() => {
+    if (!running || phase !== "dial" || !call?.endedAt || !call.answered || handled.current === call.since || idleDone.current === call.since || !phone || busy) return;
+    if (call.telefone.replace(/\D/g, "").slice(-8) !== phone.value.slice(-8)) return;
+    const since = call.since;
+    return onIdle(10_000, () => { if (idleDone.current === since || handled.current === since) return; idleDone.current = since; handled.current = since; qtrace("burner: 10 s sem ação, Não atendeu automático", { since }); void missRef.current("none"); });
+  }, [running, phase, call?.since, !!call?.endedAt, !!call?.answered, busy, phone?.value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // atalhos (só com o painel cheio aberto, para não atrapalhar quem digita em outra tela): A atendeu · C caixa postal · U URA · N não atendeu · E número errado · P pular lead
   useEffect(() => {
