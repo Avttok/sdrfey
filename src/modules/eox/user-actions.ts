@@ -165,7 +165,7 @@ export async function myAtendimentoOptionsAction(): Promise<AtendimentoOptions> 
   } catch (e) { return { ok: false, message: `A EOX não respondeu: ${e instanceof Error ? e.message : "erro"}.` }; }
 }
 
-export type SaveAtendimentoInput = { record: string; sourceuuid: string; telefone?: string; resultado: string; motivo?: string; summary: string; description?: string; /** origem do atendimento (padrão: Telefone Ativo) */ origem?: string };
+export type SaveAtendimentoInput = { /** quem chamou (só para o Registro): "um clique" ou "formulário" */ via?: string; record: string; sourceuuid: string; telefone?: string; resultado: string; motivo?: string; summary: string; description?: string; /** origem do atendimento (padrão: Telefone Ativo) */ origem?: string };
 
 /** Salva o Atendimento da ligação na EOX em nome de quem ligou (acesso pessoal), ligado à chamada pelo sourceuuid. */
 export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Promise<ActionResult & { id?: string }> {
@@ -198,6 +198,7 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
       ...(/^[\w-]{1,80}$/.test(sid) ? { sourceuuid: sid } : {}),
       ...(allowed.includes("telefone") && input.telefone && /^\d{8,15}$/.test(input.telefone) ? { telefone: input.telefone } : {}),
     };
+    await logAudit(db, { userId: r.me.id, entity: "setting", action: `enviou Atendimento à EOX (${String(input.via ?? "?").slice(0, 20)})`, field: record, newValue: JSON.stringify(element).slice(0, 480) });
     const created = await eoxCreate(r.s, "Atendimentos", element);
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });
     // a EOX devolve o registro como guardou: confere se o Resultado/Motivo escolhidos ficaram mesmo

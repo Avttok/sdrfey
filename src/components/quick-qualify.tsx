@@ -59,7 +59,7 @@ export async function saveQuickQualify(kind: "none" | "voicemail" | "ura" | "wro
     let r: Awaited<ReturnType<typeof saveMyAtendimentoAction>> = { ok: false, message: "" };
     for (let n = 1; n <= 3; n++) {
       const t0 = Date.now();
-      r = await saveMyAtendimentoAction({ record, sourceuuid, resultado: res.value, motivo: mot ? mot.value : a.opts?.motivo?.length ? undefined : "Contato inicial", origem: ori?.value ?? "Telefone Ativo", summary: "Atendimento ao Cliente" });
+      r = await saveMyAtendimentoAction({ via: "um clique", record, sourceuuid, resultado: res.value, motivo: mot ? mot.value : a.opts?.motivo?.length ? undefined : "Contato inicial", origem: ori?.value ?? "Telefone Ativo", summary: "Atendimento ao Cliente" });
       qtrace("salvar Atendimento (um clique)", { tentativa: n, ok: r.ok, ms: Date.now() - t0, resultado: res.value, msg: r.ok ? undefined : r.message });
       if (r.ok || n === 3 || /liberado para você|Guarde o seu acesso|desligado|Este número não tem/.test(r.message ?? "") || /tempo|timeout|abort/i.test(r.message ?? "")) break;
       await new Promise((x) => setTimeout(x, 2000));
@@ -86,7 +86,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved }: 
     setBusy(true); setErr("");
     try {
       const t0 = Date.now();
-      const r = await saveMyAtendimentoAction({ record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
+      const r = await saveMyAtendimentoAction({ via: "formulário", record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
       qtrace("salvar Atendimento (formulário)", { ok: r.ok, ms: Date.now() - t0, resultado, msg: r.ok ? undefined : r.message });
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
