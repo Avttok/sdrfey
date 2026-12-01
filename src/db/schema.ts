@@ -1204,3 +1204,19 @@ export const callLog = pgTable(
   },
   (t) => [uniqueIndex("call_log_user_started_uq").on(t.userId, t.startedMs), index("call_log_started_idx").on(t.startedAt)],
 );
+
+
+/** Chaves do VocallPhone (app do computador). Só o hash fica guardado; a chave aparece uma vez, ao criar. */
+export const phoneKeys = pgTable(
+  "phone_keys",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    keyHash: text("key_hash").notNull(),
+    label: text("label"),
+    createdAt: now(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("phone_keys_hash_uq").on(t.keyHash), index("phone_keys_user_idx").on(t.userId)],
+);
