@@ -17,5 +17,5 @@ export async function GET(req: Request) {
   const [l] = await db.select({ id: leads.id, company: leads.company, tradeName: leads.tradeName, contactName: leads.contactName, city: leads.city, uf: leads.uf, eoxId: leads.eoxId }).from(leads).where(eq(leads.id, ch.leadId));
   if (!l) return NextResponse.json({ ok: true, lead: null });
   const [last] = await db.select({ at: contactEvents.at, outcome: contactEvents.outcome, channel: contactEvents.channel }).from(contactEvents).where(eq(contactEvents.leadId, l.id)).orderBy(desc(contactEvents.at)).limit(1);
-  return NextResponse.json({ ok: true, lead: { id: l.id, company: l.company, tradeName: l.tradeName, contactName: l.contactName, city: l.city, uf: l.uf, path: `/leads/${l.id}`, last: last ? { at: last.at, outcome: last.outcome, channel: last.channel } : null } }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, lead: { id: l.id, company: l.company, tradeName: l.tradeName, contactName: l.contactName, city: l.city, uf: l.uf, record: l.eoxId, path: `/leads/${l.id}`, last: last ? { at: last.at, outcome: last.outcome, channel: last.channel } : null } }, { headers: { "Cache-Control": "no-store" } });
 }

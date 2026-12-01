@@ -1,0 +1,15 @@
+/** App VocallPhone do computador: escuta só em 127.0.0.1 (porta fixa) e só aceita pedidos vindos deste site (confere a origem). */
+const BASE = "http://127.0.0.1:47831";
+
+/** O app está aberto neste computador? */
+export async function phoneAppUp(): Promise<boolean> {
+  try { const r = await fetch(`${BASE}/ping`, { signal: AbortSignal.timeout(1500) }); return !!(await r.json()).ok; } catch { return false; }
+}
+
+/** Pede ao app para discar. true = o app aceitou e vai ligar. Nunca lança: sem app, devolve false. */
+export async function dialViaApp(digits: string): Promise<boolean> {
+  try {
+    const r = await fetch(`${BASE}/dial`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number: digits }), signal: AbortSignal.timeout(3000) });
+    return !!(await r.json()).ok;
+  } catch { return false; }
+}

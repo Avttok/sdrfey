@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Headset, Settings2, type LucideIcon } from "lucide-react";
+import { Headset, MonitorSmartphone, Settings2, type LucideIcon } from "lucide-react";
 
 /** Ícones por nome: a página (servidor) não pode passar componentes para o cliente. */
-const ICONS: Record<string, LucideIcon> = { settings: Settings2, headset: Headset };
+const ICONS: Record<string, LucideIcon> = { settings: Settings2, headset: Headset, app: MonitorSmartphone };
 export type AdminTab = { key: string; label: string; icon: keyof typeof ICONS; content: ReactNode };
 
 /** Abas das telas do Adm (mesmo visual da tela da EOX). Só a aba aberta é montada; a escolha fica no endereço (?aba=). */

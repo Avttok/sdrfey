@@ -6,6 +6,7 @@ import {
   index,
   integer,
   bigint,
+  customType,
   jsonb,
   numeric,
   pgTable,
@@ -16,6 +17,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { Role } from "@/config/roles";
+
+/** Coluna bytea (arquivo binário) como Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 const now = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -1217,6 +1221,38 @@ export const phoneKeys = pgTable(
     createdAt: now(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Última versão do app que falou com a gente (build SDR, versão original, sistema). */
+    lastBuild: integer("last_build"),
+    lastVersion: text("last_version"),
+    lastInfo: jsonb("last_info").$type<Record<string, unknown>>(),
   },
   (t) => [uniqueIndex("phone_keys_hash_uq").on(t.keyHash), index("phone_keys_user_idx").on(t.userId)],
+);
+
+/** Versões do app VocallPhone publicadas pelo Adm (o app baixa sozinho). O arquivo fica em pedaços de 3 MB, por causa do limite de envio da Vercel. */
+export const phoneReleases = pgTable(
+  "phone_releases",
+  {
+    id: serial("id").primaryKey(),
+    build: integer("build").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    notes: text("notes"),
+    active: boolean("active").notNull().default(true),
+    /** Só vale depois que todos os pedaços chegaram e o hash conferiu. */
+    ready: boolean("ready").notNull().default(false),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: now(),
+  },
+  (t) => [uniqueIndex("phone_releases_build_uq").on(t.build)],
+);
+
+export const phoneReleaseChunks = pgTable(
+  "phone_release_chunks",
+  {
+    releaseId: integer("release_id").notNull().references(() => phoneReleases.id, { onDelete: "cascade" }),
+    idx: integer("idx").notNull(),
+    data: bytea("data").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.releaseId, t.idx] })],
 );
