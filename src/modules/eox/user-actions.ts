@@ -1,5 +1,6 @@
 "use server";
 
+import { eoxResultadoRule } from "@/config/eox-resultados";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, users } from "@/db";
@@ -198,6 +199,15 @@ export async function saveMyAtendimentoAction(input: SaveAtendimentoInput): Prom
       ...(/^[\w-]{1,80}$/.test(sid) ? { sourceuuid: sid } : {}),
       ...(allowed.includes("telefone") && input.telefone && /^\d{8,15}$/.test(input.telefone) ? { telefone: input.telefone } : {}),
     };
+    if (r.cfg.qualifyRules) {
+      // campos que o formulário real da EOX manda e que fazem ela aplicar a regra do Resultado (Delay, Próximo Contato…). Só os que o módulo conhece.
+      const rule = eoxResultadoRule(resultado);
+      if (rule) {
+        const known = new Set((await eoxDescribeFull(r.s, "Atendimentos")).fields.map((f) => f.name));
+        const extra: Record<string, unknown> = { acao: "close", resultado_acao: rule.acao, produtivo: rule.produtivo ? "1" : "0", resultadoid: rule.id };
+        for (const [k, v] of Object.entries(extra)) if (known.has(k)) element[k] = v;
+      }
+    }
     await logAudit(db, { userId: r.me.id, entity: "setting", action: `enviou Atendimento à EOX (${String(input.via ?? "?").slice(0, 20)})`, field: record, newValue: JSON.stringify(element).slice(0, 480) });
     const created = await eoxCreate(r.s, "Atendimentos", element);
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });

@@ -17,9 +17,11 @@ export type EoxConfig = {
   qualifyForm: boolean;
   /** Botão "Não atendeu" no discador (padrão LIGADO). */
   noAnswerBtn: boolean;
+  /** Manda no Atendimento os campos do formulário real (acao, resultado_acao, produtivo, resultadoid) para a EOX aplicar Delay/Próximo Contato. Padrão DESLIGADO (não verificado na EOX real). */
+  qualifyRules: boolean;
 };
 export const EOX_KEY = "eox";
-export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original", qualifyApi: false, qualifyForm: true, noAnswerBtn: true };
+export const EOX_DEFAULT: EoxConfig = { on: false, baseUrl: "", username: "", accessKey: "", module: "Accounts", cnpjField: "cnpj", codeField: "id_erp_original", qualifyApi: false, qualifyForm: true, noAnswerBtn: true, qualifyRules: false };
 
 export function parseEox(v: unknown): EoxConfig {
   const o = (v && typeof v === "object" ? v : {}) as Partial<Record<keyof EoxConfig, unknown>>;
@@ -38,6 +40,7 @@ export function parseEox(v: unknown): EoxConfig {
     qualifyApi: o.qualifyApi === true,
     qualifyForm: o.qualifyForm !== false,
     noAnswerBtn: o.noAnswerBtn !== false,
+    qualifyRules: o.qualifyRules === true,
   };
 }
 

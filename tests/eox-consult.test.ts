@@ -108,7 +108,7 @@ describe("healConfig", () => {
   it("troca campos inexistentes (cf_850) pelos reais do perfil", async () => {
     const { healConfig } = await import("@/modules/eox/client");
     const f = (async () => new Response(JSON.stringify({ success: true, result: { fields: [{ name: "cnpj", label: "CNPJ" }, { name: "id_erp_original", label: "Cód" }] } }))) as unknown as typeof fetch;
-    const cfg = { on: true, baseUrl: "https://x", username: "u", accessKey: "k", module: "Accounts", cnpjField: "cf_850", codeField: "account_no", qualifyApi: false, qualifyForm: true, noAnswerBtn: true };
+    const cfg = { on: true, baseUrl: "https://x", username: "u", accessKey: "k", module: "Accounts", cnpjField: "cf_850", codeField: "account_no", qualifyApi: false, qualifyForm: true, noAnswerBtn: true, qualifyRules: false };
     const s = await healConfig({ cfg, session: "S", f });
     expect(s.cfg.cnpjField).toBe("cnpj");
     expect(s.cfg.codeField).toBe("id_erp_original");
