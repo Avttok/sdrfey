@@ -7,6 +7,7 @@ import { leadByNumber, phoneUserCtx } from "@/modules/phone/app";
 import { authPhone } from "@/modules/phone/keys";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const H = { "Cache-Control": "no-store" };
 
 /** Listas (Resultado, Motivo, Origem) que a EOX oferece a esta pessoa, já sem o que o Adm bloqueou. */
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
   const me = await phoneUserCtx(a.userId);
   const o = await atendimentoOptionsFor(await eoxSessionFor(me));
   const number = new URL(req.url).searchParams.get("number");
+  // ?warm=1: só confirma que a EOX está respondendo (antes de ligar/qualificar), sem listas
+  if (new URL(req.url).searchParams.get("warm")) return NextResponse.json({ ok: o.ok, message: o.message, noKey: o.noKey, off: o.off }, { headers: H });
   const lead = number ? await leadByNumber(number) : null;
   return NextResponse.json({ ...o, lead: lead ? { id: lead.id, name: lead.tradeName || lead.company, record: lead.eoxId } : null }, { headers: H });
 }

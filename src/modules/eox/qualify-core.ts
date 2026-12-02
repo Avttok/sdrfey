@@ -17,6 +17,15 @@ export type EoxUserCtx = { id: number; shownRoles: readonly string[]; isAdmin: b
 
 /** Entra na EOX com o acesso pessoal de quem está logado. null = a pessoa não guardou o acesso. */
 export type MySession = { noKey: true } | { off: true } | { err: string } | { me: EoxUserCtx; cfg: Awaited<ReturnType<typeof loadEox>>; s: Awaited<ReturnType<typeof eoxLogin>> };
+/** A EOX libera conexões aos poucos (as primeiras tentativas costumam falhar): tenta de novo até dar resposta positiva. Só para LER/entrar, nunca para criar (evita duplicar). */
+export async function eoxRetry<T>(fn: () => Promise<T>, tries = 6, gapMs = 2000): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); } catch (e) { last = e; if (i < tries - 1) await new Promise((r) => setTimeout(r, gapMs)); }
+  }
+  throw last;
+}
+
 export async function eoxSessionFor(me: EoxUserCtx | null): Promise<MySession> {
   if (!me || me.mustChangePassword) return { err: "Entre de novo." };
   if (!me.isAdmin && !me.permissions["fn.dialer"]) return { err: "Você não tem permissão para usar o discador." };
@@ -26,7 +35,8 @@ export async function eoxSessionFor(me: EoxUserCtx | null): Promise<MySession> {
   const cfg = await loadEox();
   if (!cfg.baseUrl) return { err: "A EOX ainda não foi configurada pelo Adm." };
   if (!cfg.qualifyApi) return { off: true };
-  try { return { me, cfg, s: await eoxLogin({ ...cfg, username: u.n, accessKey: key }) }; }
+  const username = u.n;
+  try { return { me, cfg, s: await eoxRetry(() => eoxLogin({ ...cfg, username, accessKey: key })) }; }
   catch (e) { return { err: `A EOX não aceitou o seu acesso${e instanceof Error && e.message ? ` (${e.message})` : ""}. Guarde de novo em Minha conta.` }; }
 }
 
@@ -49,7 +59,7 @@ export async function atendimentoOptionsFor(r: MySession): Promise<AtendimentoOp
   if ("noKey" in r) return { ok: false, noKey: true };
   if ("err" in r) return { ok: false, message: r.err };
   try {
-    const d = await eoxDescribeFull(r.s, "Atendimentos");
+    const d = await eoxRetry(() => eoxDescribeFull(r.s, "Atendimentos"), 4);
     const bl = await myBlocked(r.me);
     // o que o Adm bloqueou nem aparece para a pessoa
     const pick = (n: string, kind: "resultado" | "motivo" | "origem") => (d.fields.find((f) => f.name === n)?.picklist ?? []).filter((p) => !isBlocked(bl, kind, p.value) && !isBlocked(bl, kind, p.label));
