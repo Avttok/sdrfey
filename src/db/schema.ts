@@ -1280,3 +1280,10 @@ export const phoneReleaseChunks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.releaseId, t.idx] })],
 );
+
+/** Ligação em andamento no app VocallPhone (uma linha por pessoa, sobrescrita a cada aviso do app; não é dado de negócio, então não passa pelo histórico). */
+export const phoneLive = pgTable("phone_live", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  data: jsonb("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
