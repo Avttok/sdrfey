@@ -2,14 +2,16 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { callLog, contactEvents, db, leads } from "@/db";
 import { getCurrentUser } from "@/modules/auth/guard";
+import { readLive } from "@/modules/phone/live";
 import { qualify, recentQualifications, retryQualification } from "@/modules/phone/qualifications";
 
 export const dynamic = "force-dynamic";
 
 /** Ligações recentes feitas pelo app VocallPhone desta pessoa (para o site mostrar "ligação no app" com Abrir lead / Qualificar). */
-export async function GET() {
+export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ ok: false }, { status: 401 });
+  if (new URL(req.url).searchParams.get("live")) return NextResponse.json({ ok: true, live: await readLive(me.id) }, { headers: { "Cache-Control": "no-store" } });
   const since = new Date(Date.now() - 30 * 60_000);
   const rows = await db
     .select({ id: callLog.id, startedMs: callLog.startedMs, target: callLog.target, answered: callLog.answered, talkSec: callLog.talkSec, ringSec: callLog.ringSec, endedAt: callLog.endedAt, leadId: callLog.leadId, company: leads.company, tradeName: leads.tradeName, eoxId: leads.eoxId })

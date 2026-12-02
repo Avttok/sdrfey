@@ -41,10 +41,39 @@ export function AppCallCard() {
   }, []);
   useEffect(() => { const t = setInterval(poll, 10_000); const f = setTimeout(poll, 2500); return () => { clearInterval(t); clearTimeout(f); }; }, [poll]);
 
-  if (!call) return null;
+  const [live, setLive] = useState<{ telefone: string; since: number; answeredAt: number | null; name: string | null; leadId: number | null } | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    let off = false;
+    const run = async () => {
+      if (document.hidden) return;
+      try { const r = await fetch("/api/me/app-calls?live=1", { cache: "no-store" }); const j = (await r.json()) as { live?: typeof live }; if (!off) setLive(j.live ?? null); } catch {}
+    };
+    const t = setInterval(run, 2500); const c = setInterval(() => tick((n) => n + 1), 1000); run();
+    return () => { off = true; clearInterval(t); clearInterval(c); };
+  }, []);
+  const liveBar = live ? (() => {
+    const base = live.answeredAt ?? live.since; const sec = Math.max(0, Math.round((Date.now() - base) / 1000));
+    return (
+      <Portal>
+        <div className="fixed bottom-5 left-5 z-[61] flex w-[min(22rem,calc(100vw-2.5rem))] items-center gap-2 rounded-2xl border border-emerald-500/40 bg-card p-3 shadow-xl" style={call ? { transform: "translateY(-9.5rem)" } : undefined}>
+          <span className="relative grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600"><Phone className="size-4" /><span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full bg-emerald-500" /></span>
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{live.answeredAt ? "Em ligação no VocallPhone" : "Chamando no VocallPhone"}</p>
+            <p className="truncate font-semibold">{live.name ?? live.telefone}</p>
+          </div>
+          <span className="font-mono text-xs tabular-nums text-muted">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}</span>
+          {live.leadId ? <Link href={`/leads/${live.leadId}`} className="rounded-lg bg-accent px-2 py-1 text-xs font-semibold text-white">Lead</Link> : null}
+        </div>
+      </Portal>
+    );
+  })() : null;
+  if (!call) return liveBar;
   const close = () => { seen.current = call.at; try { localStorage.setItem("app_call_seen", String(call.at)); } catch {} setCall(null); };
   const mm = call.talkSec ? `${Math.floor(call.talkSec / 60)}:${String(call.talkSec % 60).padStart(2, "0")}` : "";
   return (
+    <>
+    {liveBar}
     <Portal>
       <div className="fixed bottom-5 left-5 z-[60] w-[min(22rem,calc(100vw-2.5rem))] rounded-2xl border border-line bg-card p-3 shadow-xl">
         <div className="flex items-start gap-2">
@@ -91,5 +120,6 @@ export function AppCallCard() {
         ))}
       </div>
     </Portal>
+    </>
   );
 }
