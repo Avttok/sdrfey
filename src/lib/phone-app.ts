@@ -13,3 +13,11 @@ export async function dialViaApp(digits: string): Promise<boolean> {
     return !!(await r.json()).ok;
   } catch { return false; }
 }
+
+/** Pede ao app para desligar a ligação em andamento (o app clica no botão vermelho dele). Nunca lança. */
+export async function hangupViaApp(): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const r = await fetch(`${BASE}/hangup`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(3000) });
+    return (await r.json()) as { ok: boolean; reason?: string };
+  } catch { return { ok: false, reason: "O app não respondeu neste computador." }; }
+}

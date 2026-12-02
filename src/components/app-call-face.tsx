@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CallStage, initialsOf } from "@/components/call-stage";
 import { useAtendimentoOptions } from "@/components/quick-qualify";
 import { fmtPhone } from "@/lib/format";
+import { hangupViaApp } from "@/lib/phone-app";
+import { useToast } from "@/components/toast";
 
 type Live = { telefone: string; since: number; answeredAt: number | null; name: string | null; leadId: number | null; record?: string | null };
 type AppCall = { id: number; at: number; telefone: string; answered: boolean; talkSec: number | null; ended: boolean; leadId: number | null; name: string | null; record: string | null; outcome: string | null };
@@ -76,6 +78,7 @@ export function AppCallFace({ app, onLead }: { app: AppCallState; onLead: (id: n
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const lock = useRef(false);
+  const toast = useToast();
 
   if (live) {
     const talking = !!live.answeredAt;
@@ -89,6 +92,7 @@ export function AppCallFace({ app, onLead }: { app: AppCallState; onLead: (id: n
           <span className="text-4xl font-bold"><Clock since={live.answeredAt ?? live.since} /></span>
         </CallStage>
         {live.leadId ? <button type="button" onClick={() => onLead(live.leadId!)} className={`${tile} w-full`}><UserRound size={18} className="text-accent" aria-hidden /> Abrir o lead</button> : null}
+        <button type="button" onClick={async () => { const r = await hangupViaApp(); toast(r.ok ? "info" : "bad", r.ok ? "Pedido de desligar enviado ao VocallPhone." : r.reason ?? "Não consegui desligar."); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-danger text-base font-bold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"><PhoneOff size={18} aria-hidden /> Desligar</button>
       </div>
     );
   }
