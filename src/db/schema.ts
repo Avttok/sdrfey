@@ -1205,6 +1205,10 @@ export const callLog = pgTable(
     durationSec: integer("duration_sec"),
     endCause: text("end_cause"),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Id da chamada na central (sourceuuid do Atendimento da EOX): permite qualificar depois. */
+    sourceUuid: text("source_uuid"),
+    /** Quando alguém qualificou esta ligação na EOX (nula = ainda para fazer). */
+    qualifiedAt: timestamp("qualified_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("call_log_user_started_uq").on(t.userId, t.startedMs), index("call_log_started_idx").on(t.startedAt)],
 );

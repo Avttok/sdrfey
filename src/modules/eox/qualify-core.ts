@@ -7,6 +7,7 @@ import { isBlocked, parseBlockRules, parseQualRules, QUAL_BLOCKS_KEY, QUAL_RULES
 import { settingValue } from "@/modules/settings/get";
 import { eoxCreate, eoxDescribeFull, eoxLogin, type EoxPick } from "./client";
 import { loadEox } from "./sync";
+import { markCallQualified } from "@/modules/vocall/call-log";
 import { decryptKey } from "./user-key";
 
 /** Núcleo da qualificação pela EOX: serve ao discador do site (por cookie) e ao app VocallPhone (por chave). NÃO é "use server": nada aqui pode ser chamado do navegador. */
@@ -75,7 +76,7 @@ export type SaveAtendimentoInput = { /** quem chamou (só para o Registro): "um 
 export async function saveAtendimentoFor(input: SaveAtendimentoInput, session: (me: EoxUserCtx | null) => Promise<MySession>, me: EoxUserCtx | null): Promise<ActionResult & { id?: string }> {
   const record = String(input.record ?? "").replace(/\D/g, "");
   if (record.length < 5) return fail("Este número não tem cadastro na EOX.");
-  if (input.via !== "app" && !/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
+  if (input.via !== "app" && input.via !== "site" && !/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
   const resultado = String(input.resultado ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
   if (!resultado || !summary) return fail("Escolha o resultado e escreva a descrição.");
   const r = await session(me);
@@ -114,6 +115,7 @@ export async function saveAtendimentoFor(input: SaveAtendimentoInput, session: (
     await logAudit(db, { userId: r.me.id, entity: "setting", action: `enviou Atendimento à EOX (${String(input.via ?? "?").slice(0, 20)})`, field: record, newValue: JSON.stringify(element).slice(0, 480) });
     const created = await eoxCreate(r.s, "Atendimentos", element);
     await logAudit(db, { userId: r.me.id, entity: "setting", action: "salvou Atendimento na EOX pelo discador", field: record, newValue: `${String(created.id ?? "")} · ${resultado}`.slice(0, 100) });
+    await markCallQualified(r.me.id, sid, input.telefone);
     // a EOX devolve o registro como guardou: confere se o Resultado/Motivo escolhidos ficaram mesmo
     const same = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
     const lost = [!same(created.resultado, resultado) && "Resultado", input.motivo && !same(created.motivo, input.motivo) && "Motivo"].filter(Boolean);

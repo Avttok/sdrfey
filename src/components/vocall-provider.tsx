@@ -331,11 +331,11 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   const loggedSig = useRef("");
   useEffect(() => {
     if (!call || !call.telefone) return;
-    const sig = `${call.since}|${call.answered ? 1 : 0}|${call.endedAt ?? ""}|${call.info?.talkSec ?? ""}|${call.info?.ringSec ?? ""}`;
+    const sig = `${call.since}|${call.answered ? 1 : 0}|${call.endedAt ?? ""}|${call.info?.talkSec ?? ""}|${call.info?.ringSec ?? ""}|${srcId.current ?? ""}`;
     if (sig === loggedSig.current) return;
     loggedSig.current = sig;
-    void logCallAction({ since: call.since, telefone: call.telefone, answered: call.answered, endedAt: call.endedAt ?? null, ringSec: call.info?.ringSec ?? null, talkSec: call.info?.talkSec ?? null, cause: call.info?.cause ?? null }).catch(() => { loggedSig.current = ""; });
-  }, [call?.since, call?.answered, call?.endedAt, call?.info?.talkSec, call?.info?.ringSec]); // eslint-disable-line react-hooks/exhaustive-deps
+    void logCallAction({ since: call.since, telefone: call.telefone, answered: call.answered, endedAt: call.endedAt ?? null, ringSec: call.info?.ringSec ?? null, talkSec: call.info?.talkSec ?? null, cause: call.info?.cause ?? null, sourceuuid: srcId.current ?? null }).catch(() => { loggedSig.current = ""; });
+  }, [call?.since, call?.answered, call?.endedAt, call?.info?.talkSec, call?.info?.ringSec, call?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
   const checking = !!call?.endedAt && call.qualLooking !== false;
   checkingRef.current = checking;
   const value = useMemo(() => ({ configured: true, eoxBase: eoxBase ?? "", release, hangupCall, checking, fails, roteiroOn, ready: checking ? false : ready, panel, setPanel, prefix, state, call, dial, claim, dismiss: () => { clearTimeout(timers.current.clear); setCall(null); } }), [roteiroOn, eoxBase, release, hangupCall, ready, checking, fails, panel, prefix, state, call, dial, claim]);

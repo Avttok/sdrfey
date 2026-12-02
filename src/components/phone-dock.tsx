@@ -252,7 +252,7 @@ export function PhoneDock() {
   useEffect(() => { const f = () => setRoomy(window.innerWidth >= 1100); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const warm = open && roomy && !onScriptPage && script ? asEmbed(script) : null;
   const calling = dialing && !inCall;
-  const app = useAppCall(true); // a outra face: ligações feitas no VocallPhone do computador
+  const app = useAppCall(true, call?.telefone ?? null); // a outra face: ligações feitas no VocallPhone do computador
   const appFace = !inCall && !calling && (!!app.live || !!app.pending);
   const [sheet, setSheet] = useState(false);
   const [qDone, setQDone] = useState<number | null>(null);

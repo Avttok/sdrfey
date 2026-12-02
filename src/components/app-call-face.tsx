@@ -9,18 +9,22 @@ import { hangupViaApp } from "@/lib/phone-app";
 import { useToast } from "@/components/toast";
 
 type Live = { telefone: string; since: number; answeredAt: number | null; name: string | null; leadId: number | null; record?: string | null };
-type AppCall = { id: number; at: number; telefone: string; answered: boolean; talkSec: number | null; ended: boolean; leadId: number | null; name: string | null; record: string | null; outcome: string | null };
+type AppCall = { sourceuuid?: string | null; qualified?: boolean; id: number; at: number; telefone: string; answered: boolean; talkSec: number | null; ended: boolean; leadId: number | null; name: string | null; record: string | null; outcome: string | null };
 type Qual = { id: number; target: string | null; status: string; error: string | null; attempts: number; resultado: string };
-export type AppCallState = { live: Live | null; pending: AppCall | null; quals: Qual[]; dismiss: () => void; done: string; setDone: (s: string) => void; refresh: () => void };
+export type AppCallState = { live: Live | null; pending: AppCall | null; todo: number; quals: Qual[]; dismiss: () => void; done: string; setDone: (s: string, id?: number) => void; refresh: () => void };
 
 /** A outra "face" do discador: o VocallPhone do computador avisa o SDR Fey (chamando, atendida, fim) e o discador mostra aqui, no mesmo lugar. */
-export function useAppCall(enabled: boolean): AppCallState {
+export function useAppCall(enabled: boolean, siteTel: string | null = null): AppCallState {
   const [live, setLive] = useState<Live | null>(null);
-  const [pending, setPending] = useState<AppCall | null>(null);
+  const [list, setList] = useState<AppCall[]>([]);
+  const [seen, setSeen] = useState<number[]>([]);
+  const siteRef = useRef<string | null>(null);
+  siteRef.current = siteTel ? siteTel.replace(/\D/g, "").slice(-8) : null;
   const [quals, setQuals] = useState<Qual[]>([]);
-  const [done, setDone] = useState("");
+  const [done, setDoneS] = useState("");
+  const [hold, setHold] = useState<number | null>(null);
   const was = useRef(false);
-  const start = useRef(Date.now());
+  useEffect(() => { try { setSeen(JSON.parse(localStorage.getItem("app_call_seen_ids") ?? "[]") as number[]); } catch {} }, []);
 
   const calls = useCallback(async () => {
     try {
@@ -28,11 +32,7 @@ export function useAppCall(enabled: boolean): AppCallState {
       if (!r.ok) return;
       const j = (await r.json()) as { calls?: AppCall[]; quals?: Qual[] };
       setQuals(j.quals ?? []);
-      const c = j.calls?.[0];
-      if (!c || !c.ended || c.at < start.current - 120_000) return;
-      let seen = 0; try { seen = Number(localStorage.getItem("app_call_seen") ?? 0); } catch {}
-      if (c.at <= seen) return;
-      setPending((p) => (p && p.id === c.id ? { ...p, ...c } : c)); setDone("");
+      setList((j.calls ?? []).filter((x) => x.ended));
     } catch {}
   }, []);
 
@@ -56,8 +56,12 @@ export function useAppCall(enabled: boolean): AppCallState {
     return () => { off = true; clearInterval(t); clearInterval(c); clearTimeout(f); };
   }, [enabled, calls]);
 
-  const dismiss = () => { if (pending) { try { localStorage.setItem("app_call_seen", String(pending.at)); } catch {} } setPending(null); setDone(""); };
-  return { live: live, pending: live ? null : pending, quals, dismiss, done, setDone, refresh: () => void calls() };
+  // para fazer: ligação encerrada, de um lead com cadastro na EOX, ainda sem qualificação (nem pelo site, nem pelo app) e que a pessoa não dispensou.
+  // A ligação que o próprio discador do site está tratando fica de fora (ele tem o seu Qualificar).
+  const open = list.filter((x) => x.record && !x.qualified && !seen.includes(x.id) && !(siteRef.current && x.telefone.slice(-8) === siteRef.current));
+  const pending = (hold != null ? list.find((x) => x.id === hold) : null) ?? open[0] ?? null;
+  const dismiss = () => { if (!pending) return; const n = [...seen, pending.id].slice(-60); setSeen(n); try { localStorage.setItem("app_call_seen_ids", JSON.stringify(n)); } catch {} setDoneS(""); setHold(null); };
+  return { live, pending: live ? null : pending, todo: open.length, quals, dismiss, done, setDone: (t, id) => { setDoneS(t); setHold(id ?? null); }, refresh: () => void calls() };
 }
 
 function Clock({ since }: { since: number }) {
@@ -79,6 +83,15 @@ export function AppCallFace({ app, onLead }: { app: AppCallState; onLead: (id: n
   const [err, setErr] = useState("");
   const lock = useRef(false);
   const toast = useToast();
+  const [central, setCentral] = useState<{ id: string | null; done: boolean }>({ id: null, done: false });
+  const pid = pending?.id ?? null, ptel = pending?.telefone ?? "";
+  useEffect(() => {
+    if (pid == null) return;
+    let off = false; setCentral({ id: null, done: false });
+    fetch("/api/vocall/qualificacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefone: ptel }), cache: "no-store" })
+      .then((r) => r.json()).then((j: { id?: string | null }) => { if (!off) setCentral({ id: j.id ?? null, done: true }); }).catch(() => { if (!off) setCentral({ id: null, done: true }); });
+    return () => { off = true; };
+  }, [pid, ptel]);
 
   if (live) {
     const talking = !!live.answeredAt;
@@ -105,9 +118,9 @@ export function AppCallFace({ app, onLead }: { app: AppCallState; onLead: (id: n
     if (busy || lock.current || !res || !des.trim()) return;
     lock.current = true; setBusy(true); setErr("");
     try {
-      const r = await fetch("/api/me/app-calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: c.id, resultado: res, motivo: mot, summary: des.trim(), description: des.trim() }) });
+      const r = await fetch("/api/me/app-calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: c.id, sourceuuid: c.sourceuuid || central.id || undefined, resultado: res, motivo: mot, summary: des.trim(), description: des.trim() }) });
       const j = (await r.json()) as { ok?: boolean; message?: string };
-      if (j.ok) { app.setDone(res); app.refresh(); } else setErr(j.message ?? "A EOX não salvou (a tentativa ficou guardada; dá para repetir).");
+      if (j.ok) { app.setDone(res, c.id); app.refresh(); } else setErr(j.message ?? "A EOX não salvou (a tentativa ficou guardada; dá para repetir).");
     } catch { setErr("Sem conexão."); } finally { setBusy(false); lock.current = false; }
   };
   return (
@@ -119,9 +132,11 @@ export function AppCallFace({ app, onLead }: { app: AppCallState; onLead: (id: n
           <p className="figure truncate text-xs text-white/70">{fmtPhone(c.telefone)}</p>
           <p className="truncate text-[11px] text-white/55">{c.answered ? `Atendida${mm ? ` · ${mm}` : ""}` : "Sem resposta"}</p>
         </div>
-        <p className="shrink-0 text-[11px] text-white/55">Encerrada</p>
+        <p className="shrink-0 text-[11px] text-white/55">{app.todo > 1 ? `+${app.todo - 1} para fazer` : "Encerrada"}</p>
       </div>
 
+      {!saved && (c.sourceuuid || central.id) && <p className="text-center text-[11px] text-muted">Qualificação em aberto na central{c.sourceuuid ? "" : " (conferida agora)"}.</p>}
+      {!saved && !c.sourceuuid && central.done && !central.id && <p className="text-center text-[11px] text-muted">A central não tem qualificação em aberto para este número; ainda dá para registrar o Atendimento na EOX.</p>}
       {saved ? (
         <p className="rounded-xl bg-ok/10 px-3 py-2 text-center text-sm font-semibold text-ok">Atendimento salvo na EOX: {saved}</p>
       ) : c.record ? (
