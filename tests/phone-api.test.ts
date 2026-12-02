@@ -43,6 +43,9 @@ describe("API do VocallPhone (banco real)", () => {
   it("lead pelo número (com ou sem 55) e registro com máscara", async () => {
     const r = await (await m.lead.GET(req("/api/phone/lead?number=%2B55%2092%2099497-9386", { key: userKey }))).json();
     expect(r.lead).toMatchObject({ id: leadId, company: "ZZ CEARA LOJA", city: "Manaus", path: `/leads/${leadId}` });
+    const f = await (await m.lead.GET(req("/api/phone/lead?number=92994979386&full=1", { key: userKey }))).json();
+    expect(f.lead.full).toMatchObject({ cnpj: "00000000000272" });
+    expect(f.lead.full.channels[0]).toMatchObject({ kind: "phone", value: "92994979386" });
     expect((await (await m.lead.GET(req("/api/phone/lead?number=11999990000", { key: userKey }))).json()).lead).toBeNull();
     const l = await m.log.POST(req("/api/phone/log", { method: "POST", key: userKey, body: JSON.stringify({ events: [{ t: "15:00:00", k: "WS", m: 'login {"senha":"segredo123","ramal":7311} chave vp_' + "a".repeat(48) }] }) }));
     expect((await l.json()).saved).toBe(1);

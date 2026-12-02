@@ -17,5 +17,13 @@ export async function GET(req: Request) {
   const [l] = await db.select({ id: leads.id, company: leads.company, tradeName: leads.tradeName, contactName: leads.contactName, city: leads.city, uf: leads.uf, eoxId: leads.eoxId }).from(leads).where(eq(leads.id, ch.leadId));
   if (!l) return NextResponse.json({ ok: true, lead: null });
   const [last] = await db.select({ at: contactEvents.at, outcome: contactEvents.outcome, channel: contactEvents.channel }).from(contactEvents).where(eq(contactEvents.leadId, l.id)).orderBy(desc(contactEvents.at)).limit(1);
-  return NextResponse.json({ ok: true, lead: { id: l.id, company: l.company, tradeName: l.tradeName, contactName: l.contactName, city: l.city, uf: l.uf, record: l.eoxId, path: `/leads/${l.id}`, last: last ? { at: last.at, outcome: last.outcome, channel: last.channel } : null } }, { headers: { "Cache-Control": "no-store" } });
+  // ?full=1: a ficha completa para a tela do app (contatos, endereço, observações e últimos contatos)
+  let full: Record<string, unknown> | undefined;
+  if (new URL(req.url).searchParams.get("full")) {
+    const [d] = await db.select({ cnpj: leads.cnpj, roleTitle: leads.roleTitle, email: leads.email, address: leads.address, neighborhood: leads.neighborhood, zip: leads.zip, notes: leads.notes, site: leads.site, instagram: leads.instagram, status: leads.registrationStatus, eoxCode: leads.eoxCode }).from(leads).where(eq(leads.id, l.id));
+    const chs = await db.select({ kind: leadChannels.kind, value: leadChannels.value, label: leadChannels.label, wrong: leadChannels.wrong }).from(leadChannels).where(eq(leadChannels.leadId, l.id)).limit(30);
+    const evs = await db.select({ at: contactEvents.at, outcome: contactEvents.outcome, channel: contactEvents.channel }).from(contactEvents).where(eq(contactEvents.leadId, l.id)).orderBy(desc(contactEvents.at)).limit(6);
+    full = { ...d, channels: chs, events: evs };
+  }
+  return NextResponse.json({ ok: true, lead: { ...(full ? { full } : {}), id: l.id, company: l.company, tradeName: l.tradeName, contactName: l.contactName, city: l.city, uf: l.uf, record: l.eoxId, path: `/leads/${l.id}`, last: last ? { at: last.at, outcome: last.outcome, channel: last.channel } : null } }, { headers: { "Cache-Control": "no-store" } });
 }
