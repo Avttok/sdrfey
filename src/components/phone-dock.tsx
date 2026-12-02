@@ -252,8 +252,24 @@ export function PhoneDock() {
   useEffect(() => { const f = () => setRoomy(window.innerWidth >= 1100); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const warm = open && roomy && !onScriptPage && script ? asEmbed(script) : null;
   const calling = dialing && !inCall;
+  const [retryAdopt, setRetryAdopt] = useState(0);
   const app = useAppCall(true, call?.telefone ?? null); // a outra face: ligações feitas no VocallPhone do computador
-  const appFace = !inCall && !calling && (!!app.live || !!app.pending);
+  const appFace = !inCall && !calling && !!app.live;
+  // ligação do app que acabou: pergunta à central/EOX se há qualificação pendente; só então mostra o Qualificar de sempre (até 4 tentativas, 2,5 s entre elas)
+  const adoptTry = useRef<{ id: number; n: number } | null>(null);
+  useEffect(() => {
+    const e = app.ended;
+    if (!e || inCall || calling || call) return;
+    const cur = adoptTry.current?.id === e.id ? adoptTry.current : (adoptTry.current = { id: e.id, n: 0 });
+    let off = false;
+    const t = setTimeout(async () => {
+      cur.n += 1;
+      const ok = await vocall.adoptAppCall({ telefone: e.telefone, since: e.at, answered: e.answered, name: e.name }).catch(() => false);
+      if (off) return;
+      if (ok || cur.n >= 4) app.settle(e.id); else setRetryAdopt((n) => n + 1);
+    }, cur.n === 0 ? 1200 : 2500);
+    return () => { off = true; clearTimeout(t); };
+  }, [app.ended?.id, retryAdopt, inCall, calling, !!call]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheet, setSheet] = useState(false);
   const [qDone, setQDone] = useState<number | null>(null);
   const [releasing, setReleasing] = useState(false);
@@ -263,13 +279,13 @@ export function PhoneDock() {
   const [eoxOpened, setEoxOpened] = useState(false);
   const checking = vocall.checking;
   // verde = conectado, amarelo = qualificação pendente, vermelho = em ligação, cinza = desconectado
-  const status = appFace ? (app.live ? { dot: "bg-red-500 animate-pulse", text: "Em ligação · VocallPhone" } : { dot: "bg-yellow-400 animate-pulse", text: "Qualificação pendente" })
+  const status = appFace ? { dot: "bg-red-500 animate-pulse", text: "Em ligação · VocallPhone" }
     : live || calling ? { dot: "bg-red-500 animate-pulse", text: calling ? "Ligando…" : "Em ligação" }
     : checking || (ended && !!call?.qualUrl) ? { dot: "bg-yellow-400 animate-pulse", text: "Qualificação pendente" }
     : vocall.ready ? { dot: "bg-emerald-400", text: "Conectado" }
     : { dot: "bg-slate-400", text: vocall.fails >= 1 ? "Desconectado" : "Conectando…" };
   useEffect(() => { if (!open) setSide(null); }, [open]);
-  useEffect(() => { if (appFace && !open) setOpen(true); }, [appFace]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((appFace || call?.fromApp) && !open) setOpen(true); }, [appFace, call?.fromApp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const broken = !vocall.ready && !checking && vocall.fails >= 1;
   const contactName = lead?.person?.name ?? null;
@@ -306,7 +322,7 @@ export function PhoneDock() {
   }, [call?.since, callDigits]); // eslint-disable-line react-hooks/exhaustive-deps
   // toda ligação com lead entra nas métricas: ao encerrar, registra um resultado provisório (a pessoa corrige depois em Qualificar/Resultado)
   useEffect(() => {
-    if (!ended || !call || !lead) return;
+    if (!ended || !call || !lead || call.fromApp) return; // ligação do app: o app já registrou o resultado provisório
     const since = call.since, leadId = lead.id, digits = callDigits;
     const t = setTimeout(async () => {
       if (autoTouch.current?.since === since || resRef.current?.since === since) return;
@@ -563,7 +579,7 @@ export function PhoneDock() {
                 </div>
               )}
 
-              {appFace && <AppCallFace app={app} onLead={openLead} />}
+              {appFace && app.live && <AppCallFace live={app.live} onLead={openLead} />}
 
               {calling && (
                 <CallStage state="idle" seed={null} status="Conectando ao VocallPhone…">
