@@ -1210,6 +1210,30 @@ export const callLog = pgTable(
 );
 
 
+/** Cada tentativa de qualificar uma ligação pelo app/site: o que foi pedido, o que a EOX respondeu e quantas vezes foi tentado. */
+export const phoneQualifications = pgTable(
+  "phone_qualifications",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    touchId: integer("touch_id"),
+    target: text("target"),
+    record: text("record"),
+    /** O que a pessoa escolheu (resultado, motivo, origem, descrição…). */
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    /** enviando | ok | falhou */
+    status: text("status").notNull().default("enviando"),
+    error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    /** De onde veio: app | site. */
+    via: text("via").notNull().default("app"),
+    createdAt: now(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("phone_qual_user_idx").on(t.userId, t.createdAt)],
+);
+
 /** Chaves do VocallPhone (app do computador). Só o hash fica guardado; a chave aparece uma vez, ao criar. */
 export const phoneKeys = pgTable(
   "phone_keys",

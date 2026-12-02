@@ -4,9 +4,10 @@ import Link from "next/link";
 import { Phone, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Portal } from "@/components/portal";
-import { QuickQualifyForm, useAtendimentoOptions } from "@/components/quick-qualify";
+import { useAtendimentoOptions } from "@/components/quick-qualify";
 
 type AppCall = { id: number; at: number; telefone: string; answered: boolean; talkSec: number | null; ended: boolean; leadId: number | null; name: string | null; record: string | null; outcome: string | null };
+type Qual = { id: number; target: string | null; status: string; error: string | null; attempts: number; resultado: string };
 const OUT: Record<string, string> = { atendeu: "Atendeu", nao_atendeu: "Não atendeu", caixa_postal: "Caixa postal", numero_errado: "Número errado", ura: "URA" };
 
 /** Ligação feita no app VocallPhone: o site avisa (a EOX/central não passam por aqui) e deixa abrir o lead ou qualificar. */
@@ -14,6 +15,12 @@ export function AppCallCard() {
   const [call, setCall] = useState<AppCall | null>(null);
   const [form, setForm] = useState(false);
   const [done, setDone] = useState("");
+  const [quals, setQuals] = useState<Qual[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState("");
+  const [mot, setMot] = useState("");
+  const [des, setDes] = useState("");
+  const [err, setErr] = useState("");
   const seen = useRef<number>(0);
   const start = useRef(Date.now());
   const opts = useAtendimentoOptions(form);
@@ -23,7 +30,8 @@ export function AppCallCard() {
     try {
       const r = await fetch("/api/me/app-calls", { cache: "no-store" });
       if (!r.ok) return;
-      const j = (await r.json()) as { calls?: AppCall[] };
+      const j = (await r.json()) as { calls?: AppCall[]; quals?: Qual[] };
+      setQuals(j.quals ?? []);
       const c = j.calls?.[0];
       if (!c || !c.ended || c.at < start.current - 120_000 || c.at <= seen.current) return;
       let dismissed = 0; try { dismissed = Number(localStorage.getItem("app_call_seen") ?? 0); } catch {}
@@ -55,13 +63,32 @@ export function AppCallCard() {
           </div>
         )}
         {form && !done && call.record && (
-          <div className="mt-2">
+          <div className="mt-2 space-y-1.5 text-xs">
             {opts?.ok ? (
-              <QuickQualifyForm qualUrl={`?parent_id=${call.record}`} telefone={call.telefone} empresa={call.name} opts={opts} endedAt={null}
-                onSaved={(res) => { setDone(res); setForm(false); void fetch("/api/me/app-calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: call.id, resultado: res }) }); }} />
-            ) : <p className="text-xs text-muted">{opts ? (opts.message ?? "Sem acesso à EOX (Minha conta).") : "Carregando opções…"}</p>}
+              <>
+                <select value={res} onChange={(e) => setRes(e.target.value)} className="w-full rounded-lg border border-line bg-card px-2 py-1.5"><option value="">Resultado…</option>{(opts.resultado ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
+                <select value={mot} onChange={(e) => setMot(e.target.value)} className="w-full rounded-lg border border-line bg-card px-2 py-1.5"><option value="">Motivo (opcional)</option>{(opts.motivo ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
+                <input value={des} onChange={(e) => setDes(e.target.value)} placeholder="Descrição do atendimento" maxLength={200} className="w-full rounded-lg border border-line bg-card px-2 py-1.5" />
+                {err && <p className="font-semibold text-red-600">{err}</p>}
+                <button type="button" disabled={busy || !res || !des.trim()} onClick={async () => {
+                  setBusy(true); setErr("");
+                  try {
+                    const r = await fetch("/api/me/app-calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: call.id, resultado: res, motivo: mot, summary: des.trim(), description: des.trim() }) });
+                    const j = (await r.json()) as { ok?: boolean; message?: string };
+                    if (j.ok) { setDone(res); setForm(false); } else setErr(j.message ?? "A EOX não salvou (guardei a tentativa; dá para repetir).");
+                  } catch { setErr("Sem conexão."); } finally { setBusy(false); }
+                }} className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white disabled:opacity-50">{busy ? "Qualificando…" : "Salvar na EOX"}</button>
+              </>
+            ) : <p className="text-muted">{opts ? (opts.message ?? "Sem acesso à EOX (Minha conta).") : "Carregando opções…"}</p>}
           </div>
         )}
+        {quals.filter((q) => q.status !== "ok" && q.target && call.telefone.slice(-8) === q.target.slice(-8)).slice(0, 1).map((q) => (
+          <div key={q.id} className="mt-2 rounded-lg bg-red-500/10 p-2 text-xs">
+            <p className="font-semibold text-red-600">Qualificação {q.status === "enviando" ? "em andamento" : "não concluída"}: {q.resultado}</p>
+            {q.error && <p className="text-muted">{q.error}</p>}
+            {q.status === "falhou" && <button type="button" className="mt-1 rounded-lg bg-accent px-2.5 py-1 font-semibold text-white" onClick={async () => { await fetch("/api/me/app-calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retryId: q.id }) }); void poll(); }}>Tentar de novo</button>}
+          </div>
+        ))}
       </div>
     </Portal>
   );

@@ -1,8 +1,8 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { callLog, contactEvents, db, leads } from "@/db";
-import { touchOutcomeFor } from "@/config/eox-atendimento";
 import { getCurrentUser } from "@/modules/auth/guard";
+import { qualify, recentQualifications, retryQualification } from "@/modules/phone/qualifications";
 
 export const dynamic = "force-dynamic";
 
@@ -27,18 +27,21 @@ export async function GET() {
     }
     calls.push({ id: r.id, at: r.startedMs, telefone: r.target, answered: r.answered, talkSec: r.talkSec, ended: !!r.endedAt, leadId: r.leadId, name: r.tradeName || r.company || null, record: r.eoxId, outcome });
   }
-  return NextResponse.json({ ok: true, calls }, { headers: { "Cache-Control": "no-store" } });
+  const quals = (await recentQualifications(me.id, 120)).map((q) => ({ id: q.id, target: q.target, status: q.status, error: q.error, attempts: q.attempts, at: q.at, resultado: String((q.payload as Record<string, unknown>).resultado ?? "") }));
+  return NextResponse.json({ ok: true, calls, quals }, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** O Atendimento foi salvo na EOX pelo site: acerta o resultado do contato provisório da ligação do app. */
+/** {retryId}: repete uma qualificação que falhou. {callId, resultado, motivo, origem, summary}: qualifica uma ligação do app pelo site (o servidor guarda e tenta). */
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ ok: false }, { status: 401 });
-  const b = (await req.json().catch(() => ({}))) as { callId?: unknown; resultado?: unknown };
-  const out = typeof b.resultado === "string" ? touchOutcomeFor(b.resultado) : null;
-  const [c] = await db.select({ leadId: callLog.leadId }).from(callLog).where(and(eq(callLog.id, Number(b.callId)), eq(callLog.userId, me.id)));
-  if (!c?.leadId || !out) return NextResponse.json({ ok: false });
-  const [t] = await db.select({ id: contactEvents.id }).from(contactEvents).where(and(eq(contactEvents.leadId, c.leadId), eq(contactEvents.userId, me.id), eq(contactEvents.channel, "call"))).orderBy(desc(contactEvents.id)).limit(1);
-  if (t) await db.update(contactEvents).set({ outcome: out as never, resolvedAt: new Date() }).where(eq(contactEvents.id, t.id));
-  return NextResponse.json({ ok: true });
+  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const s = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : "");
+  const ctx = { id: me.id, shownRoles: (me.roles.filter((r) => r !== "admin").length ? me.roles.filter((r) => r !== "admin") : me.roles) as readonly string[], isAdmin: me.isAdmin, permissions: me.permissions as Record<string, boolean>, mustChangePassword: me.mustChangePassword };
+  if (Number.isInteger(b.retryId)) return NextResponse.json(await retryQualification(me.id, ctx, Number(b.retryId)));
+  const [c] = await db.select({ target: callLog.target, leadId: callLog.leadId, eoxId: leads.eoxId }).from(callLog).leftJoin(leads, eq(leads.id, callLog.leadId)).where(and(eq(callLog.id, Number(b.callId)), eq(callLog.userId, me.id)));
+  if (!c) return NextResponse.json({ ok: false, message: "Ligação não encontrada." }, { status: 404 });
+  const [t] = c.leadId ? await db.select({ id: contactEvents.id }).from(contactEvents).where(and(eq(contactEvents.leadId, c.leadId), eq(contactEvents.userId, me.id), eq(contactEvents.channel, "call"))).orderBy(desc(contactEvents.id)).limit(1) : [];
+  const r = await qualify(me.id, ctx, "site", { record: c.eoxId ?? "", telefone: c.target, resultado: s(b.resultado), motivo: s(b.motivo), origem: s(b.origem, 80), summary: s(b.summary), description: s(b.description, 2000), touchId: t?.id ?? null });
+  return NextResponse.json(r);
 }
