@@ -42,21 +42,22 @@ export function AppCallCard() {
   useEffect(() => { const t = setInterval(poll, 10_000); const f = setTimeout(poll, 2500); return () => { clearInterval(t); clearTimeout(f); }; }, [poll]);
 
   const [live, setLive] = useState<{ telefone: string; since: number; answeredAt: number | null; name: string | null; leadId: number | null } | null>(null);
+  const wasLive = useRef(false);
   const [, tick] = useState(0);
   useEffect(() => {
     let off = false;
     const run = async () => {
       if (document.hidden) return;
-      try { const r = await fetch("/api/me/app-calls?live=1", { cache: "no-store" }); const j = (await r.json()) as { live?: typeof live }; if (!off) setLive(j.live ?? null); } catch {}
+      try { const r = await fetch("/api/me/app-calls?live=1", { cache: "no-store" }); const j = (await r.json()) as { live?: typeof live }; if (!off) { const nv = j.live ?? null; if (!nv && wasLive.current) { wasLive.current = false; void poll(); setTimeout(() => void poll(), 2500); } if (nv) wasLive.current = true; setLive(nv); } } catch {}
     };
     const t = setInterval(run, 2500); const c = setInterval(() => tick((n) => n + 1), 1000); run();
     return () => { off = true; clearInterval(t); clearInterval(c); };
-  }, []);
+  }, [poll]);
   const liveBar = live ? (() => {
     const base = live.answeredAt ?? live.since; const sec = Math.max(0, Math.round((Date.now() - base) / 1000));
     return (
       <Portal>
-        <div className="fixed bottom-5 left-5 z-[61] flex w-[min(22rem,calc(100vw-2.5rem))] items-center gap-2 rounded-2xl border border-emerald-500/40 bg-card p-3 shadow-xl" style={call ? { transform: "translateY(-9.5rem)" } : undefined}>
+        <div className="fixed bottom-24 left-5 z-[72] flex w-[min(22rem,calc(100vw-2.5rem))] items-center gap-2 rounded-2xl border border-emerald-500/40 bg-panel p-3 shadow-xl" style={call ? { transform: "translateY(-10rem)" } : undefined}>
           <span className="relative grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600"><Phone className="size-4" /><span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full bg-emerald-500" /></span>
           <div className="min-w-0 flex-1 text-sm">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{live.answeredAt ? "Em ligação no VocallPhone" : "Chamando no VocallPhone"}</p>
@@ -75,7 +76,7 @@ export function AppCallCard() {
     <>
     {liveBar}
     <Portal>
-      <div className="fixed bottom-5 left-5 z-[60] w-[min(22rem,calc(100vw-2.5rem))] rounded-2xl border border-line bg-card p-3 shadow-xl">
+      <div className="fixed bottom-24 left-5 z-[71] w-[min(22rem,calc(100vw-2.5rem))] rounded-2xl border border-line bg-panel p-3 shadow-xl">
         <div className="flex items-start gap-2">
           <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><Phone className="size-4" /></span>
           <div className="min-w-0 flex-1 text-sm">
@@ -95,9 +96,9 @@ export function AppCallCard() {
           <div className="mt-2 space-y-1.5 text-xs">
             {opts?.ok ? (
               <>
-                <select value={res} onChange={(e) => setRes(e.target.value)} className="w-full rounded-lg border border-line bg-card px-2 py-1.5"><option value="">Resultado…</option>{(opts.resultado ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
-                <select value={mot} onChange={(e) => setMot(e.target.value)} className="w-full rounded-lg border border-line bg-card px-2 py-1.5"><option value="">Motivo (opcional)</option>{(opts.motivo ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
-                <input value={des} onChange={(e) => setDes(e.target.value)} placeholder="Descrição do atendimento" maxLength={200} className="w-full rounded-lg border border-line bg-card px-2 py-1.5" />
+                <select value={res} onChange={(e) => setRes(e.target.value)} className="w-full rounded-lg border border-line bg-panel px-2 py-1.5"><option value="">Resultado…</option>{(opts.resultado ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
+                <select value={mot} onChange={(e) => setMot(e.target.value)} className="w-full rounded-lg border border-line bg-panel px-2 py-1.5"><option value="">Motivo (opcional)</option>{(opts.motivo ?? []).map((p) => <option key={p.value} value={p.label || p.value}>{p.label || p.value}</option>)}</select>
+                <input value={des} onChange={(e) => setDes(e.target.value)} placeholder="Descrição do atendimento" maxLength={200} className="w-full rounded-lg border border-line bg-panel px-2 py-1.5" />
                 {err && <p className="font-semibold text-red-600">{err}</p>}
                 <button type="button" disabled={busy || !res || !des.trim()} onClick={async () => {
                   setBusy(true); setErr("");
