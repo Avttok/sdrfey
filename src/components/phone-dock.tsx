@@ -27,6 +27,7 @@ import { myAtendimentoOptionsAction, type AtendimentoOptions } from "@/modules/e
 import { qtrace } from "@/lib/qual-trace";
 import { canQualifyHere, QuickQualifyForm, saveNoAnswer, settleBeforeSend, useAtendimentoOptions } from "@/components/quick-qualify";
 import { Floating } from "@/components/floating";
+import { AppCallFace, useAppCall } from "@/components/app-call-face";
 import { menuItemCls, menuPanelCls } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { announceDone, lastCallTouch, settleTouch, touchFor, trackTouch } from "@/lib/touch-bus";
@@ -251,6 +252,8 @@ export function PhoneDock() {
   useEffect(() => { const f = () => setRoomy(window.innerWidth >= 1100); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const warm = open && roomy && !onScriptPage && script ? asEmbed(script) : null;
   const calling = dialing && !inCall;
+  const app = useAppCall(true); // a outra face: ligações feitas no VocallPhone do computador
+  const appFace = !inCall && !calling && (!!app.live || !!app.pending);
   const [sheet, setSheet] = useState(false);
   const [qDone, setQDone] = useState<number | null>(null);
   const [releasing, setReleasing] = useState(false);
@@ -260,11 +263,13 @@ export function PhoneDock() {
   const [eoxOpened, setEoxOpened] = useState(false);
   const checking = vocall.checking;
   // verde = conectado, amarelo = qualificação pendente, vermelho = em ligação, cinza = desconectado
-  const status = live || calling ? { dot: "bg-red-500 animate-pulse", text: calling ? "Ligando…" : "Em ligação" }
+  const status = appFace ? (app.live ? { dot: "bg-red-500 animate-pulse", text: "Em ligação · VocallPhone" } : { dot: "bg-yellow-400 animate-pulse", text: "Qualificação pendente" })
+    : live || calling ? { dot: "bg-red-500 animate-pulse", text: calling ? "Ligando…" : "Em ligação" }
     : checking || (ended && !!call?.qualUrl) ? { dot: "bg-yellow-400 animate-pulse", text: "Qualificação pendente" }
     : vocall.ready ? { dot: "bg-emerald-400", text: "Conectado" }
     : { dot: "bg-slate-400", text: vocall.fails >= 1 ? "Desconectado" : "Conectando…" };
   useEffect(() => { if (!open) setSide(null); }, [open]);
+  useEffect(() => { if (appFace && !open) setOpen(true); }, [appFace]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const broken = !vocall.ready && !checking && vocall.fails >= 1;
   const contactName = lead?.person?.name ?? null;
@@ -462,7 +467,7 @@ export function PhoneDock() {
                 )}
                 <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-panel hover:text-ink"><X size={18} aria-hidden /></button>
               </div>
-              {!inCall && !calling && (
+              {!inCall && !calling && !appFace && (
                 <div className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-sunk/80 p-1" role="tablist">
                   {([["dial", "Discar"], ["lead", "Ficha"], ["recent", "Recentes"]] as [Tab, string][]).map(([k, l]) => (
                     <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={k === "lead" && !lead} onClick={() => setTab(k)} className={`min-h-9 rounded-xl text-xs font-bold transition disabled:opacity-40 ${tab === k ? "bg-panel text-accent shadow-sm" : "text-muted hover:text-ink"}`}>{l}{k === "recent" && recent.length ? ` · ${recent.length}` : ""}</button>
@@ -558,13 +563,15 @@ export function PhoneDock() {
                 </div>
               )}
 
+              {appFace && <AppCallFace app={app} onLead={openLead} />}
+
               {calling && (
                 <CallStage state="idle" seed={null} status="Conectando ao VocallPhone…">
                   <div className="text-center"><p className="text-xl font-bold">Ligando<span className="inline-flex w-6 justify-start"><span className="animate-pulse">.</span><span className="animate-pulse [animation-delay:.2s]">.</span><span className="animate-pulse [animation-delay:.4s]">.</span></span></p><p className="figure text-sm text-white/75">{fmtPhone(digits)}</p></div>
                 </CallStage>
               )}
 
-              {!inCall && !calling && shownTab === "dial" && (
+              {!inCall && !calling && !appFace && shownTab === "dial" && (
                 <>
                 {broken && (
                   <div role="alert" className="space-y-2.5 rounded-2xl border border-warn/40 bg-warn/10 p-3.5 text-ink">
@@ -599,10 +606,10 @@ export function PhoneDock() {
                 </>
               )}
 
-              {!inCall && !calling && shownTab === "lead" && !lead && (found.loading ? <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> Procurando a ficha…</p> : <p className="py-8 text-center text-sm text-muted">Nenhum lead encontrado para este número.</p>)}
-              {!inCall && !calling && shownTab === "lead" && lead && <LeadSheet lead={lead} others={others} onPick={(l) => { setPinned(l); }} onDial={(d, p) => { setNum(d); setTab("dial"); void dialTo(d, p); }} onScript={openScript} onLead={openLead} />}
+              {!inCall && !calling && !appFace && shownTab === "lead" && !lead && (found.loading ? <p className="flex items-center justify-center gap-2 py-8 text-sm text-muted"><Loader2 size={15} className="animate-spin" aria-hidden /> Procurando a ficha…</p> : <p className="py-8 text-center text-sm text-muted">Nenhum lead encontrado para este número.</p>)}
+              {!inCall && !calling && !appFace && shownTab === "lead" && lead && <LeadSheet lead={lead} others={others} onPick={(l) => { setPinned(l); }} onDial={(d, p) => { setNum(d); setTab("dial"); void dialTo(d, p); }} onScript={openScript} onLead={openLead} />}
 
-              {!inCall && !calling && shownTab === "recent" && (
+              {!inCall && !calling && !appFace && shownTab === "recent" && (
                 recent.length === 0 ? <p className="py-8 text-center text-sm text-muted">As ligações que você fizer por aqui aparecem aqui.</p>
                   : <div className="space-y-1.5">{recent.map((r) => (
                     <button key={r.digits} type="button" onClick={() => { setNum(r.digits); setPinned(null); setTab("dial"); }} className="block w-full rounded-2xl bg-sunk px-3.5 py-3 text-left text-sm transition hover:bg-accent/10">
@@ -627,7 +634,7 @@ export function PhoneDock() {
               </footer>
             )}
 
-            {!inCall && !calling && shownTab === "dial" && (
+            {!inCall && !calling && !appFace && shownTab === "dial" && (
               <footer className="shrink-0 space-y-2 border-t border-line bg-panel p-3">
                 {broken ? (
                   <div className="grid grid-cols-2 gap-2">
