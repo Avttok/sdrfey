@@ -32,6 +32,7 @@ import { db, tags, users } from "@/db";
 import { tagIconKey } from "@/config/tag-icons";
 import { TagIconProvider } from "@/components/tag-chip";
 import { eq, isNotNull } from "drizzle-orm";
+import { AppCallCard } from "@/components/app-call-card";
 import { ScrollAssist } from "@/components/scroll-assist";
 import { roteiroEnabled } from "@/modules/scripts/gate";
 import { requireUser } from "@/modules/auth/guard";
@@ -97,6 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="contents embed-hide"><BottomFade /></div>
       {!setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
       {!!setupMissing.length && <DialerSetupGate missing={setupMissing} />}
+      <AppCallCard />
       <SwRegister />
       <UpdateNotice />
       <LiveSnap />

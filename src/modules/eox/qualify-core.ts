@@ -75,7 +75,7 @@ export type SaveAtendimentoInput = { /** quem chamou (só para o Registro): "um 
 export async function saveAtendimentoFor(input: SaveAtendimentoInput, session: (me: EoxUserCtx | null) => Promise<MySession>, me: EoxUserCtx | null): Promise<ActionResult & { id?: string }> {
   const record = String(input.record ?? "").replace(/\D/g, "");
   if (record.length < 5) return fail("Este número não tem cadastro na EOX.");
-  if (!/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
+  if (input.via !== "app" && !/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
   const resultado = String(input.resultado ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
   if (!resultado || !summary) return fail("Escolha o resultado e escreva a descrição.");
   const r = await session(me);

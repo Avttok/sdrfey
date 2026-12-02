@@ -98,7 +98,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, en
     try {
       await settleBeforeSend(endedAt);
       const t0 = Date.now();
-      const r = await saveMyAtendimentoAction({ via: "formulário", record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
+      const r = await saveMyAtendimentoAction({ via: sourceuuid ? "formulário" : "app", record, sourceuuid, resultado, motivo: motivo || undefined, summary, origem: origem || undefined });
       qtrace("salvar Atendimento (formulário)", { ok: r.ok, ms: Date.now() - t0, resultado, msg: r.ok ? undefined : r.message });
       if (!r.ok) setErr(r.message ?? "A EOX não salvou.");
       if (r.ok) { toast(/não guardou/.test(r.message ?? "") ? "warn" : "ok", r.message ?? "Atendimento salvo."); onSaved(resultado); } else toast("bad", r.message ?? "Não consegui salvar na EOX.");
