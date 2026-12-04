@@ -269,7 +269,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   /** Uma passada de liberação: entra no VocallAgent e, havendo pendência na central, manda `qualificar`. Não depende só do aviso `aguardando_qualificacao`. */
   const releaseOnce = useCallback((result: string) => new Promise<boolean>((resolve) => {
     const t0 = Date.now(); const seen: string[] = [];
-    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined; let how = ""; let errTxt = "";
+    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined; let how = ""; let errTxt = ""; let sentId = ""; let sentAt = 0; let resends = 0;
     const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent, como: how, erro: errTxt }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
     const send = (o: unknown) => { try { sock?.send(JSON.stringify(o)); } catch { /* sem conexão */ } };
     const qualify = async (why: string) => {
@@ -277,8 +277,9 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
       // a pendência de AGORA vale mais que o id guardado (que pode ser de uma ligação anterior)
       const p = await pendingNow(dialDigits.current);
       const id = p.id ?? (p.known ? null : srcId.current);
-      if (id) send({ action: "qualificar", data: { id_qualificacao_pendente: id, qualificacao: result } }); else send({ action: "livre", data: { state: false } });
-      clearTimeout(t); t = setTimeout(end, 2_500);
+      if (id) { sentId = id; sentAt = Date.now(); send({ action: "qualificar", data: { id_qualificacao_pendente: id, qualificacao: result } }); } else send({ action: "livre", data: { state: false } });
+      // a central leva de 15 a 30 s para confirmar: segura a conexão até `retorno_qualificacao`/`livre` (fechar antes pode perder o resultado)
+      clearTimeout(t); t = setTimeout(end, id ? 45_000 : 2_500);
     };
     try { sock = new WebSocket(vocallUrl({ host, port, secure })); } catch { return end(); }
     t = setTimeout(end, 8_000);
@@ -290,7 +291,10 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
       if (m.erro) { errTxt = (typeof m.erro === "string" ? m.erro : JSON.stringify(m.erro)).slice(0, 120); if (!m.action) return end(); }
       // a central nem sempre manda o aviso: passado 1,5 s do login, confere sozinho se há pendência
       if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => void qualify("sem aviso"), 1_500); }
-      else if (m.action === "aguardando_qualificacao") void qualify("aviso");
+      else if (m.action === "aguardando_qualificacao") {
+        if (!sent) void qualify("aviso");
+        else if (sentId && resends < 2 && Date.now() - sentAt > 3_000) { resends += 1; sentAt = Date.now(); send({ action: "qualificar", data: { id_qualificacao_pendente: sentId, qualificacao: result } }); }
+      } else if (m.action === "retorno_qualificacao") { freed = true; clearTimeout(t); t = setTimeout(end, 2_000); }
       else if (m.action === "livre") { freed = !m.data || isFree(typeof (m.data as { state?: unknown }).state === "string" ? (m.data as { state: string }).state : false); end(); }
     };
     sock.onerror = end; sock.onclose = end;
@@ -304,6 +308,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
    */
   const release = useCallback(async (result = "Caixa postal"): Promise<boolean> => {
     let ok = await releaseOnce(result);
+    if (ok) return true; // a central confirmou (retorno_qualificacao/livre)
     for (let i = 0; i < 2; i++) {
       const p = await pendingNow(dialDigits.current);
       qtrace("reconferir pendência", { passada: i + 1, soube: p.known, aindaPendente: !!p.id });
