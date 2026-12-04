@@ -9,7 +9,7 @@ import { hangupViaApp } from "@/lib/phone-app";
 
 type Live = { telefone: string; since: number; answeredAt: number | null; name: string | null; leadId: number | null };
 export type AppCall = { sourceuuid?: string | null; qualified?: boolean; id: number; at: number; telefone: string; answered: boolean; talkSec: number | null; ended: boolean; leadId: number | null; name: string | null; record: string | null };
-export type AppCallState = { live: Live | null; /** Ligação do app que acabou e ainda não foi conferida na central (o discador pergunta se há qualificação pendente). */ ended: AppCall | null; settle: (id: number) => void };
+export type AppCallState = { live: Live | null; /** Ligação do app que acabou e ainda não foi conferida na central (o discador pergunta se há qualificação pendente). */ ended: AppCall | null; settle: (id: number) => void; /** O discador do site já tratou esta ligação: nenhuma entrada do app com o mesmo número volta a pedir qualificação. */ settlePhone: (telefone: string) => void };
 
 /**
  * A outra "face" do discador: o VocallPhone do computador avisa o SDR Fey (chamando, atendida, fim).
@@ -57,7 +57,13 @@ export function useAppCall(enabled: boolean, siteTel: string | null = null): App
   // só a ligação que ACABOU AGORA (até 3 min) e que o próprio discador do site não está tratando (com ou sem cadastro: sem cadastro o discador só libera o ramal)
   const ended = list.find((x) => !x.qualified && !done.includes(x.id) && Date.now() - x.at < 3 * 60_000 + (x.talkSec ?? 0) * 1000 && !(siteRef.current && x.telefone.slice(-8) === siteRef.current)) ?? null;
   const settle = (id: number) => { const n = [...done, id].slice(-60); setDone(n); try { localStorage.setItem("app_call_checked_ids", JSON.stringify(n)); } catch {} };
-  return { live, ended: live ? null : ended, settle };
+  const settlePhone = (tel: string) => {
+    const k = tel.replace(/\D/g, "").slice(-8);
+    const ids = list.filter((x) => x.telefone.replace(/\D/g, "").slice(-8) === k).map((x) => x.id);
+    if (!ids.length) return;
+    const n = [...new Set([...done, ...ids])].slice(-60); setDone(n); try { localStorage.setItem("app_call_checked_ids", JSON.stringify(n)); } catch {}
+  };
+  return { live, ended: live ? null : ended, settle, settlePhone };
 }
 
 function Clock({ since }: { since: number }) {

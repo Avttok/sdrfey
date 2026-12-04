@@ -358,7 +358,7 @@ export function PhoneDock() {
   /** Qualificou pelo formulário: registra o toque equivalente, manda o resultado à central e libera o ramal. */
   const onQualSaved = (val: string) => {
     if (!call) return;
-    setQDone(call.since); setSavedFor(call.since);
+    setQDone(call.since); setSavedFor(call.since); app.settlePhone(call.telefone);
     const lbl = qopts?.resultado?.find((p) => p.value === val)?.label ?? val;
     const k = touchOutcomeFor(lbl);
     const saved = k ? pickRes(k, "Qualificar") : Promise.resolve();
@@ -385,7 +385,7 @@ export function PhoneDock() {
           await settleBeforeSend(call.endedAt); // mesmo tempo de assentamento do formulário
           const r = await saveNoAnswer({ opts, qualUrl: call.qualUrl, telefone: call.telefone, nome: lead ? (lead.tradeName ?? lead.company) : companyName ?? fmtPhone(callDigits) });
           if (!r.ok) { setNoAnsErr(r.message ?? "A EOX não salvou o atendimento."); toast("bad", r.message ?? "A EOX não salvou o atendimento."); return; }
-          setQDone(call.since); toast(r.warn ? "warn" : "ok", r.warn ?? "Atendimento salvo na EOX.");
+          setQDone(call.since); app.settlePhone(call.telefone); toast(r.warn ? "warn" : "ok", r.warn ?? "Atendimento salvo na EOX.");
           const saved = pickRes("nao_atendeu", "Botão Não atendeu");
           await newCall(r.resultado); await saved;
           return;
