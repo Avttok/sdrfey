@@ -56,6 +56,8 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   /** Instante em que a chamada acabou (só para o registro de diagnóstico). */
   const endedRef = useRef<number | null>(null);
   const dialDigits = useRef<string>("");
+  /** Quantas vezes já perguntamos à central, nesta chamada, sem ela ter pendência ainda (a pendência pode levar alguns segundos para nascer). */
+  const qualTries = useRef(0);
   /** Último estado do ramal informado pelo VocallAgent (undefined = ainda não informou). false = livre. */
   const livre = useRef<string | false | null | undefined>(undefined);
   /** O VocallPhone está livre? Consulta própria, fora da conexão da chamada. */
@@ -100,6 +102,13 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
         parent = j.parent ?? null; base = j.eoxBase ?? ""; empresa = j.empresa ?? null;
         if (j.id && /^\d+$/.test(j.id)) id = id ?? j.id;
       } catch { /* sem link: o painel só avisa que acabou */ }
+    }
+    // sem id e a central não disse "sem qualificação": a pendência pode demorar a nascer; pergunta de novo (até 4 vezes) antes de desistir
+    if (!id && !noQual.current && qualTries.current < 4 && alive.current) {
+      qualTries.current += 1;
+      qtrace("sem pendência ainda", { tentativa: qualTries.current, aposFimMs: Date.now() - (endedRef.current ?? Date.now()) });
+      timers.current.qual = setTimeout(() => void askQual(), 2_000);
+      return;
     }
     const origin = eoxRef.current?.origin || base || eoxBase || "";
     const ref = eoxRef.current ?? (parent ? { crmid: parent, setype: "Accounts" } : null);
@@ -219,7 +228,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   }, [connect, hangup, prefix, waitLivre]);
 
   const dial = useCallback(async (phone: string, label?: string | null, eox?: EoxRef | null) => {
-    eoxRef.current = eox ?? null; srcId.current = null; dialDigits.current = phone.replace(/\D/g, ""); answeredAt.current = null; hinted.current = false; noQual.current = false; dialLabel.current = label ?? null;
+    eoxRef.current = eox ?? null; srcId.current = null; qualTries.current = 0; dialDigits.current = phone.replace(/\D/g, ""); answeredAt.current = null; hinted.current = false; noQual.current = false; dialLabel.current = label ?? null;
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 8 || checkingRef.current) return false;
     setPanel(true); // ligou: o discador abre sozinho; se a pessoa minimizar, o botão flutuante mostra a chamada
@@ -247,43 +256,65 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     sock.onclose = () => end(false);
   }), [host, port, secure, agentId, ramal, dac, senha]);
 
-  /**
-   * Libera o ramal. O que a página da EOX faz depois de salvar o Atendimento (HAR 24/11): entra no VocallAgent, recebe
-   * `aguardando_qualificacao`, pergunta à EOX o resultado salvo e manda `qualificar {id_qualificacao_pendente, qualificacao}`;
-   * a central responde `retorno_qualificacao` e `livre false`. Aqui: entra; se a central diz que há qualificação pendente, manda
-   * `qualificar` com o id da chamada; se já está livre, só confirma. `result` é o texto do resultado (a central só precisa de um).
-   */
-  const release = useCallback((result = "Caixa postal") => new Promise<boolean>((resolve) => {
+  /** Pergunta à central qual qualificação está esperando agora. known=false: não deu para saber (rede/servidor); id=null com known=true: não há pendência. */
+  const pendingNow = useCallback(async (tel: string): Promise<{ known: boolean; id: string | null }> => {
+    try {
+      const r = await fetch("/api/vocall/qualificacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefone: tel }), cache: "no-store" });
+      if (!r.ok) return { known: false, id: null };
+      const j = (await r.json()) as { id?: string | null };
+      return { known: true, id: j.id && /^\d+$/.test(j.id) ? j.id : null };
+    } catch { return { known: false, id: null }; }
+  }, []);
+
+  /** Uma passada de liberação: entra no VocallAgent e, havendo pendência na central, manda `qualificar`. Não depende só do aviso `aguardando_qualificacao`. */
+  const releaseOnce = useCallback((result: string) => new Promise<boolean>((resolve) => {
     const t0 = Date.now(); const seen: string[] = [];
-    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined;
-    const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
+    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined; let how = "";
+    const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent, como: how }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
     const send = (o: unknown) => { try { sock?.send(JSON.stringify(o)); } catch { /* sem conexão */ } };
-    const qualify = async () => {
-      if (sent) return; sent = true;
-      let id = srcId.current;
-      if (!id) {
-        try {
-          const r = await fetch("/api/vocall/qualificacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ telefone: dialDigits.current }), cache: "no-store" });
-          const j = (await r.json()) as { id?: string | null };
-          if (j.id && /^\d+$/.test(j.id)) id = j.id;
-        } catch { /* sem id */ }
-      }
+    const qualify = async (why: string) => {
+      if (sent) return; sent = true; how = why;
+      // a pendência de AGORA vale mais que o id guardado (que pode ser de uma ligação anterior)
+      const p = await pendingNow(dialDigits.current);
+      const id = p.id ?? (p.known ? null : srcId.current);
       if (id) send({ action: "qualificar", data: { id_qualificacao_pendente: id, qualificacao: result } }); else send({ action: "livre", data: { state: false } });
       clearTimeout(t); t = setTimeout(end, 2_500);
     };
     try { sock = new WebSocket(vocallUrl({ host, port, secure })); } catch { return end(); }
-    t = setTimeout(end, 6_000);
+    t = setTimeout(end, 8_000);
     sock.onopen = () => send({ action: "login", data: { id: agentId, ramal, dac, senha } });
     sock.onmessage = (ev) => {
       let m: { action?: string; erro?: unknown; data?: unknown };
       try { m = JSON.parse(String(ev.data)); } catch { return; }
       seen.push(String(m.action ?? "?") + (m.erro ? "!" : ""));
-      if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => { if (!sent) { sent = true; send({ action: "livre", data: { state: false } }); clearTimeout(t); t = setTimeout(end, 1_500); } }, 1_500); }
-      else if (m.action === "aguardando_qualificacao") void qualify();
+      // a central nem sempre manda o aviso: passado 1,5 s do login, confere sozinho se há pendência
+      if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => void qualify("sem aviso"), 1_500); }
+      else if (m.action === "aguardando_qualificacao") void qualify("aviso");
       else if (m.action === "livre") { freed = !m.data || isFree(typeof (m.data as { state?: unknown }).state === "string" ? (m.data as { state: string }).state : false); end(); }
     };
     sock.onerror = end; sock.onclose = end;
-  }), [host, port, secure, agentId, ramal, dac, senha]);
+  }), [host, port, secure, agentId, ramal, dac, senha, pendingNow]);
+
+  /**
+   * Libera o ramal e CONFERE: depois de mandar o resultado, pergunta de novo à central se ainda há pendência; se houver, manda outra vez
+   * (até 3 passadas). Sem pendência = livre de verdade. O que a página da EOX faz depois de salvar o Atendimento (HAR 24/11): entra no
+   * VocallAgent, recebe `aguardando_qualificacao`, pergunta à EOX o resultado salvo e manda `qualificar {id_qualificacao_pendente, qualificacao}`;
+   * a central responde `retorno_qualificacao` e `livre false`. `result` é o texto do resultado (a central só precisa de um).
+   */
+  const release = useCallback(async (result = "Caixa postal"): Promise<boolean> => {
+    let ok = await releaseOnce(result);
+    for (let i = 0; i < 2; i++) {
+      const p = await pendingNow(dialDigits.current);
+      qtrace("reconferir pendência", { passada: i + 1, soube: p.known, aindaPendente: !!p.id });
+      if (p.known && !p.id) return true; // a central não tem mais nada esperando: ramal livre
+      if (!p.known) return ok; // sem como conferir: vale o que a passada informou
+      await sleep(1_500);
+      ok = await releaseOnce(result);
+    }
+    const last = await pendingNow(dialDigits.current);
+    qtrace("reconferir pendência", { passada: 3, soube: last.known, aindaPendente: !!last.id });
+    return last.known ? !last.id : ok;
+  }, [releaseOnce, pendingNow]);
 
   /**
    * Assume o ramal: entra no VocallAgent agora e segura a conexão por um tempo. A central só aceita uma conexão por agente, então o login
@@ -349,7 +380,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
     } catch { /* sem resposta da central: não mostra nada */ }
     if (!id) return false; // a central/EOX não tem qualificação esperando: o discador não pergunta
     if (callNow.current) return false;
-    dialDigits.current = digits; dialLabel.current = a.name; srcId.current = id; eoxRef.current = null;
+    dialDigits.current = digits; dialLabel.current = a.name; srcId.current = id; qualTries.current = 0; eoxRef.current = null;
     answeredAt.current = a.answered ? a.since : null; endedRef.current = Date.now(); hinted.current = true; loggedSig.current = "";
     setCall({ telefone: digits, empresa: a.name, estado: "Finalizado", since: a.since, endedAt: Date.now(), answered: a.answered, qualLooking: true, fromApp: true });
     void askQual(id);

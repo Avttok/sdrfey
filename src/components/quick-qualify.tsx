@@ -24,10 +24,16 @@ export function useAtendimentoOptions(enabled: boolean): AtendimentoOptions | nu
   const [opts, setOpts] = useState<AtendimentoOptions | null>(cache);
   useEffect(() => {
     if (!enabled || cache) return;
-    let live = true;
-    const load = (left: number) => void myAtendimentoOptionsAction().then((r) => { if (r.ok || r.noKey || r.off) { cache = r; if (live) setOpts(r); } else if (left > 0) setTimeout(() => live && load(left - 1), 2000); else if (live) setOpts(r); }).catch(() => { if (left > 0) setTimeout(() => live && load(left - 1), 2000); else if (live) setOpts({ ok: false }); });
-    load(2);
-    return () => { live = false; };
+    let live = true; let timer: ReturnType<typeof setTimeout> | undefined; let n = 0;
+    // a EOX precisa responder antes de qualquer Qualificar: insiste (a cada 2 s, depois a cada 5 s) até confirmar que está no ar
+    const load = () => void myAtendimentoOptionsAction().then((r) => {
+      if (!live) return;
+      if (r.ok || r.noKey || r.off) { cache = r; setOpts(r); return; }
+      n += 1; if (n === 1 || n % 6 === 0) qtrace("EOX sem resposta", { tentativa: n, msg: r.message ?? null });
+      setOpts(r); timer = setTimeout(load, n < 4 ? 2000 : 5000);
+    }).catch(() => { if (!live) return; n += 1; setOpts({ ok: false }); timer = setTimeout(load, n < 4 ? 2000 : 5000); });
+    load();
+    return () => { live = false; clearTimeout(timer); };
   }, [enabled]);
   return opts;
 }

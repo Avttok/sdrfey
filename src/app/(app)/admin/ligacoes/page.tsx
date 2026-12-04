@@ -5,6 +5,7 @@ import { RoteiroSwitch } from "@/components/admin/roteiro-switch";
 import { VocallAdmin } from "@/components/admin/vocall-admin";
 import { WebPhoneTest } from "@/components/admin/web-phone-test";
 import { PageHead } from "@/components/page-head";
+import { DiagnosticExport } from "@/components/diagnostic-export";
 import { PhoneAppAdmin } from "@/components/admin/phone-app-admin";
 import { db, phoneKeys, phoneReleases, users } from "@/db";
 import { requireAdmin } from "@/modules/auth/guard";
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     <div className="space-y-5">
       <PageHead icon={PhoneCall} hex="#3b82f6" title="Ligações (VocallPhone)" subtitle="Botão Ligar direto do sistema, discador, roteiro durante a ligação e teste do telefone no navegador." />
       <AdminTabs initial={aba} tabs={[
-        { key: "sistema", label: "Ligar pelo sistema", icon: "settings", content: <div className="space-y-5"><RoteiroSwitch initial={st.roteiro_on === 1} /><VocallAdmin initial={cfg} people={rows.map((r) => ({ id: r.id, name: r.name, agentId: r.agentId ?? "", ramal: r.ramal ?? "" }))} /></div> },
+        { key: "sistema", label: "Ligar pelo sistema", icon: "settings", content: <div className="space-y-5"><DiagnosticExport isAdmin /><RoteiroSwitch initial={st.roteiro_on === 1} /><VocallAdmin initial={cfg} people={rows.map((r) => ({ id: r.id, name: r.name, agentId: r.agentId ?? "", ramal: r.ramal ?? "" }))} /></div> },
         { key: "navegador", label: "Telefone no navegador (teste)", icon: "headset", content: <WebPhoneTest cfg={{ host: cfg.host, port: cfg.port, secure: cfg.secure, dac: cfg.dac, senha: cfg.senha, prefix: cfg.prefix }} agentId={mine?.agentId ?? ""} ramal={mine?.ramal ?? ""} /> },
         { key: "app", label: "App do computador", icon: "app", content: <PhoneAppAdmin releases={rels.map((r) => ({ id: r.id, build: r.build, size: r.size, notes: r.notes, active: r.active, ready: r.ready, createdAt: r.createdAt.toISOString() }))} computers={keys.map((k) => ({ id: k.id, name: k.name, label: k.label, lastUsedAt: k.lastUsedAt?.toISOString() ?? null, build: k.lastBuild, version: k.lastVersion, info: (k.lastInfo ?? {}) as Record<string, string> }))} /> },
       ]} />

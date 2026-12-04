@@ -41,7 +41,9 @@ export async function POST(req: Request) {
     if ((typeof id !== "string" && typeof id !== "number") || !/^\d+$/.test(String(id))) return NextResponse.json({ id: null, info, parent: asked ? await parentOf(asked) : null, eoxBase: await eoxBaseUrl().catch(() => null) }); // "Desconhecido" = sem qualificação
     const cli = j.cliente && typeof j.cliente === "object" ? (j.cliente as { label?: unknown }).label : null;
     const tel = typeof j.telefone === "string" ? j.telefone : null;
-    const parent = await parentOf(asked || tel);
+    // o cadastro que a própria central guardou na chamada (VC-Cliente) vale quando o número não está nos leads do sistema
+    const crm = j.cliente && typeof j.cliente === "object" ? String((j.cliente as { crmid?: unknown }).crmid ?? "").replace(/\D/g, "") : "";
+    const parent = (await parentOf(asked || tel)) ?? (crm.length >= 7 ? crm : null);
     return NextResponse.json({ id: String(id), info, telefone: tel, atendida: (info?.talkSec ?? 0) > 0, empresa: typeof cli === "string" ? cli : null, parent, eoxBase: await eoxBaseUrl().catch(() => null) }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ id: null, parent: asked ? await parentOf(asked).catch(() => null) : null });

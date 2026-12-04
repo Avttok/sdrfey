@@ -255,7 +255,7 @@ export function PhoneDock() {
   const [retryAdopt, setRetryAdopt] = useState(0);
   const app = useAppCall(true, call?.telefone ?? null); // a outra face: ligações feitas no VocallPhone do computador
   const appFace = !inCall && !calling && !!app.live;
-  // ligação do app que acabou: pergunta à central/EOX se há qualificação pendente; só então mostra o Qualificar de sempre (até 4 tentativas, 2,5 s entre elas)
+  // ligação do app que acabou: pergunta à central/EOX se há qualificação pendente; só então mostra o Qualificar de sempre (até ~110 s: a central segura a pendência até alguém qualificar)
   const adoptTry = useRef<{ id: number; n: number } | null>(null);
   useEffect(() => {
     const e = app.ended;
@@ -266,8 +266,9 @@ export function PhoneDock() {
       cur.n += 1;
       const ok = await vocall.adoptAppCall({ telefone: e.telefone, since: e.at, answered: e.answered, name: e.name }).catch(() => false);
       if (off) return;
-      if (ok || cur.n >= 4) app.settle(e.id); else setRetryAdopt((n) => n + 1);
-    }, cur.n === 0 ? 1200 : 2500);
+      if (cur.n === 1 || cur.n % 5 === 0 || ok) qtrace("buscar pendência (ligação do app)", { tentativa: cur.n, achou: ok, aposFimMs: Date.now() - e.at - (e.talkSec ?? 0) * 1000 });
+      if (ok || cur.n >= 32) app.settle(e.id); else setRetryAdopt((n) => n + 1);
+    }, cur.n === 0 ? 1200 : cur.n < 8 ? 2000 : 4000);
     return () => { off = true; clearTimeout(t); };
   }, [app.ended?.id, retryAdopt, inCall, calling, !!call]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheet, setSheet] = useState(false);
@@ -556,6 +557,7 @@ export function PhoneDock() {
                             </button>}
                           </div>
                           {noAnsErr && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{noAnsErr}</p>}
+                          {qopts && !qopts.ok && !qopts.noKey && !qopts.off && <p role="status" className="rounded-xl bg-amber-500/10 px-3 py-2 text-center text-xs font-semibold text-amber-600">A EOX não respondeu. Tentando de novo; o Qualificar volta quando ela responder.</p>}
                           {qOpen && formOk && qopts && !qualified && <QuickQualifyForm endedAt={call!.endedAt} qualUrl={call!.qualUrl} telefone={call!.telefone} empresa={companyName} opts={qopts} onSaved={onQualSaved} onBusy={setFormBusy} />}
                           {savedFor === call!.since && <p className="rounded-xl bg-ok/10 px-3 py-2 text-center text-xs font-semibold text-ok">Atendimento salvo na EOX.</p>}
                           {qOpen && !formOk && !qualified && qopts !== null && resultGrid}

@@ -54,8 +54,8 @@ export function useAppCall(enabled: boolean, siteTel: string | null = null): App
     return () => { off = true; clearInterval(t); clearTimeout(f); };
   }, [enabled, calls]);
 
-  // só a ligação que ACABOU AGORA (até 3 min) e que o próprio discador do site não está tratando
-  const ended = list.find((x) => x.record && !x.qualified && !done.includes(x.id) && Date.now() - x.at < 3 * 60_000 + (x.talkSec ?? 0) * 1000 && !(siteRef.current && x.telefone.slice(-8) === siteRef.current)) ?? null;
+  // só a ligação que ACABOU AGORA (até 3 min) e que o próprio discador do site não está tratando (com ou sem cadastro: sem cadastro o discador só libera o ramal)
+  const ended = list.find((x) => !x.qualified && !done.includes(x.id) && Date.now() - x.at < 3 * 60_000 + (x.talkSec ?? 0) * 1000 && !(siteRef.current && x.telefone.slice(-8) === siteRef.current)) ?? null;
   const settle = (id: number) => { const n = [...done, id].slice(-60); setDone(n); try { localStorage.setItem("app_call_checked_ids", JSON.stringify(n)); } catch {} };
   return { live, ended: live ? null : ended, settle };
 }
