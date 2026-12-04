@@ -21,3 +21,11 @@ export async function hangupViaApp(): Promise<{ ok: boolean; reason?: string }> 
     return (await r.json()) as { ok: boolean; reason?: string };
   } catch { return { ok: false, reason: "O app não respondeu neste computador." }; }
 }
+
+/** Pede ao app para liberar a central AGORA com o resultado já salvo na EOX (qualifica pelo canal do próprio app). Nunca lança. */
+export async function releaseViaApp(text: string, id: string | null): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const r = await fetch(`${BASE}/release`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, id: id ?? "" }), signal: AbortSignal.timeout(2500) });
+    return (await r.json()) as { ok: boolean; reason?: string };
+  } catch { return { ok: false, reason: "app não respondeu" }; }
+}

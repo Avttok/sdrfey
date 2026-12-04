@@ -6,6 +6,7 @@ import { hintLastCall } from "@/lib/touch-bus";
 import { PhoneDock } from "@/components/phone-dock";
 import { logCallAction } from "@/modules/vocall/actions";
 import { qtrace } from "@/lib/qual-trace";
+import { releaseViaApp } from "@/lib/phone-app";
 import type { CallInfo } from "@/modules/vocall/call-info";
 import { qualificationLink, type EoxRef } from "@/modules/vocall/eox";
 
@@ -307,7 +308,10 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
    * a central responde `retorno_qualificacao` e `livre false`. `result` é o texto do resultado (a central só precisa de um).
    */
   const release = useCallback(async (result = "Caixa postal"): Promise<boolean> => {
+    // com o VocallPhone do SDR Fey aberto neste computador, ele mesmo qualifica na central (canal que sempre liberou o ramal); a conexão do site vai em paralelo
+    const viaApp = releaseViaApp(result, srcId.current).then((r) => { qtrace("liberar ramal pelo app", { ok: r.ok, motivo: r.reason ?? "" }); return r.ok; });
     let ok = await releaseOnce(result);
+    if (!ok && (await viaApp)) ok = true;
     if (ok) return true; // a central confirmou (retorno_qualificacao/livre)
     for (let i = 0; i < 2; i++) {
       const p = await pendingNow(dialDigits.current);
