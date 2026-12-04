@@ -270,8 +270,8 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   /** Uma passada de liberação: entra no VocallAgent e, havendo pendência na central, manda `qualificar`. Não depende só do aviso `aguardando_qualificacao`. */
   const releaseOnce = useCallback((result: string) => new Promise<boolean>((resolve) => {
     const t0 = Date.now(); const seen: string[] = [];
-    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined; let how = ""; let errTxt = ""; let sentId = ""; let sentAt = 0; let resends = 0;
-    const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent, como: how, erro: errTxt }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
+    let sock: WebSocket | null = null; let done = false; let sent = false; let freed = false; let t: ReturnType<typeof setTimeout> | undefined; let how = ""; let errTxt = ""; let sentId = ""; let sentAt = 0; let resends = 0; const frames: string[] = [];
+    const end = () => { if (done) return; done = true; qtrace("liberar ramal", { liberou: freed, resultado: result, ms: Date.now() - t0, viu: seen.join(">"), enviou: sent, como: how, erro: errTxt, id: sentId, reenvios: resends, quadros: frames.slice(0, 8) }); clearTimeout(t); if (sock) { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; try { sock.close(1000); } catch { /* já fechou */ } } setReady(null); setFails(0); resolve(freed); };
     const send = (o: unknown) => { try { sock?.send(JSON.stringify(o)); } catch { /* sem conexão */ } };
     const qualify = async (why: string) => {
       if (sent) return; sent = true; how = why;
@@ -289,6 +289,7 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
       let m: { action?: string; erro?: unknown; data?: unknown };
       try { m = JSON.parse(String(ev.data)); } catch { return; }
       seen.push(String(m.action ?? "?") + (m.erro ? "!" : ""));
+      if (m.action !== "login") frames.push(String(ev.data).slice(0, 110));
       if (m.erro) { errTxt = (typeof m.erro === "string" ? m.erro : JSON.stringify(m.erro)).slice(0, 120); if (!m.action) return end(); }
       // a central nem sempre manda o aviso: passado 1,5 s do login, confere sozinho se há pendência
       if (m.action === "login") { if (m.erro) return end(); clearTimeout(t); t = setTimeout(() => void qualify("sem aviso"), 1_500); }
