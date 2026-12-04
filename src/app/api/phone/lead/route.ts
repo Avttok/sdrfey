@@ -1,6 +1,6 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { contactEvents, db, leadChannels, leads } from "@/db";
+import { contactEvents, db, deals, leadChannels, leadPeople, leads, visits } from "@/db";
 import { authPhone } from "@/modules/phone/keys";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,11 @@ export async function GET(req: Request) {
     const [d] = await db.select({ cnpj: leads.cnpj, roleTitle: leads.roleTitle, email: leads.email, address: leads.address, neighborhood: leads.neighborhood, zip: leads.zip, notes: leads.notes, site: leads.site, instagram: leads.instagram, status: leads.registrationStatus, eoxCode: leads.eoxCode }).from(leads).where(eq(leads.id, l.id));
     const chs = await db.select({ kind: leadChannels.kind, value: leadChannels.value, label: leadChannels.label, wrong: leadChannels.wrong }).from(leadChannels).where(eq(leadChannels.leadId, l.id)).limit(30);
     const evs = await db.select({ at: contactEvents.at, outcome: contactEvents.outcome, channel: contactEvents.channel }).from(contactEvents).where(eq(contactEvents.leadId, l.id)).orderBy(desc(contactEvents.at)).limit(6);
-    full = { ...d, channels: chs, events: evs };
+    // perfil completo: pessoas, visitas e negociações abertas/recentes (sem as de teste)
+    const people = await db.select({ name: leadPeople.name, roleTitle: leadPeople.roleTitle, roleKind: leadPeople.roleKind, extension: leadPeople.extension }).from(leadPeople).where(eq(leadPeople.leadId, l.id)).limit(12);
+    const vis = await db.select({ code: visits.code, date: visits.visitDate, rep: visits.repName, canceledAt: visits.canceledAt }).from(visits).where(eq(visits.leadId, l.id)).orderBy(desc(visits.id)).limit(5);
+    const dls = await db.select({ stage: deals.stage, valueCents: deals.valueCents, nextActionAt: deals.nextActionAt, nextActionNote: deals.nextActionNote, quoteNumber: deals.quoteNumber }).from(deals).where(and(eq(deals.leadId, l.id), eq(deals.isTest, false))).orderBy(desc(deals.id)).limit(5);
+    full = { ...d, channels: chs, events: evs, people, visits: vis, deals: dls };
   }
   return NextResponse.json({ ok: true, lead: { ...(full ? { full } : {}), id: l.id, company: l.company, tradeName: l.tradeName, contactName: l.contactName, city: l.city, uf: l.uf, record: l.eoxId, path: `/leads/${l.id}`, last: last ? { at: last.at, outcome: last.outcome, channel: last.channel } : null } }, { headers: { "Cache-Control": "no-store" } });
 }

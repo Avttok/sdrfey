@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, leads } from "@/db";
-import { GOALS, fillScript, guessSegment, sayOf, type ScriptGoal } from "@/config/scripts";
+import { GOALS, fillScript, guessSegment, moodOf, sayOf, type ScriptGoal } from "@/config/scripts";
 import { authPhone } from "@/modules/phone/keys";
 import { suggestGoal } from "@/modules/scripts/goal";
 import { listScriptsFor, scriptById } from "@/modules/scripts/list";
+import { saveScriptRunFor } from "@/modules/scripts/run-core";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,8 @@ export async function GET(req: Request) {
     return NextResponse.json({
       ok: true,
       script: {
-        id: s.id, title: s.title, goal: s.goal, startId: s.startId,
-        nodes: s.nodes.map((n) => ({ id: n.id, type: n.type, title: n.title, say: fillScript(sayOf(n, "normal"), vars), tip: n.tip ? fillScript(n.tip, vars) : null, outcome: n.outcome ?? null, options: n.options.map((o) => ({ label: o.label, to: o.to, kind: o.kind })) })),
+        id: s.id, title: s.title, goal: s.goal, segment: s.segment, startId: s.startId,
+        nodes: s.nodes.map((n) => ({ id: n.id, type: n.type, title: n.title, mood: moodOf(n), say: fillScript(sayOf(n, "normal"), vars), tip: n.tip ? fillScript(n.tip, vars) : null, outcome: n.outcome ?? null, options: n.options.map((o) => ({ label: o.label, to: o.to, kind: o.kind })) })),
       },
     }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -37,4 +38,14 @@ export async function GET(req: Request) {
     ok: true, goal, goalLabel: GOALS[goal].label,
     list: list.map((s) => ({ id: s.id, title: s.title, goal: s.goal, goalLabel: GOALS[s.goal].label, segment: s.segment, summary: s.summary, suggested: s.goal === goal })).sort((x, y) => rank(x.goal) - rank(y.goal)),
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** O app grava o andamento da rodada do roteiro (o mesmo registro do site: aparece no histórico e gera as tarefas do caminho ao terminar). */
+export async function POST(req: Request) {
+  const a = await authPhone(req);
+  if (!a) return NextResponse.json({ ok: false, message: "Chave inválida." }, { status: 401 });
+  const b = (await req.json().catch(() => null)) as { leadId?: number; run?: unknown } | null;
+  if (!b || !Number.isInteger(b.leadId)) return NextResponse.json({ ok: false, message: "Falta o lead." }, { status: 400 });
+  const r = await saveScriptRunFor(a.userId, b.leadId as number, b.run, "sdr");
+  return NextResponse.json(r.ok ? { ok: true } : { ok: false, message: "Rodada inválida." }, { status: r.ok ? 200 : 400 });
 }
