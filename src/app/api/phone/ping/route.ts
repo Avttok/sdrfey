@@ -6,6 +6,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { resolveAccent } from "@/config/theme";
 import { getSettings } from "@/modules/settings/get";
+import { loadEox } from "@/modules/eox/sync";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +20,6 @@ export async function POST(req: Request) {
   const [u] = await db.select({ accent: users.accent, roles: users.roles }).from(users).where(eq(users.id, a.userId));
   const t = u ? resolveAccent(u.accent, u.roles) : null;
   const cfg = await getSettings();
-  return NextResponse.json({ ok: true, user: a.name, admin: a.isAdmin, audio: { echo: cfg.audio_echo, noise: cfg.audio_noise, agc: cfg.audio_agc, userVolume: cfg.audio_user_volume, userFilters: cfg.audio_user_filters, userRing: cfg.phone_user_ring, userAuto: cfg.phone_user_auto }, dialerWhere: cfg.dialer_where, theme: t ? { key: t.key, hex: t.hex, hex2: t.hex2, onAccent: t.onAccent } : null }, { headers: { "Cache-Control": "no-store" } });
+  const eox = await loadEox().catch(() => null);
+  return NextResponse.json({ ok: true, eoxWeb: cfg.phone_eox_web === 1 && !!eox?.baseUrl, eoxUrl: eox?.baseUrl || "", user: a.name, admin: a.isAdmin, audio: { echo: cfg.audio_echo, noise: cfg.audio_noise, agc: cfg.audio_agc, userVolume: cfg.audio_user_volume, userFilters: cfg.audio_user_filters, userDevices: cfg.audio_user_devices, userAutoLogin: cfg.phone_user_autologin, userRing: cfg.phone_user_ring, userAuto: cfg.phone_user_auto }, dialerWhere: cfg.dialer_where, theme: t ? { key: t.key, hex: t.hex, hex2: t.hex2, onAccent: t.onAccent } : null }, { headers: { "Cache-Control": "no-store" } });
 }

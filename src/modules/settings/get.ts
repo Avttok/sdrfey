@@ -46,6 +46,9 @@ export const SETTING_DEFAULTS = {
   audio_user_volume: 1,
   /** 1 = o usuário liga/desliga eco, ruído e ganho no app. */
   audio_user_filters: 1,
+  audio_user_devices: 1,
+  phone_user_autologin: 1,
+  phone_eox_web: 1,
   /** 1 = o usuário escolhe toque/volume do toque e o atender automático no app. */
   phone_user_ring: 1,
   phone_user_auto: 1,
