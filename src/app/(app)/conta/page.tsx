@@ -43,7 +43,7 @@ export default async function AccountPage() {
         <section className={`${panelCls} p-6`}>
           <h2 className="display mb-5 text-xl">Meus dados</h2>
           <DisplayNameForm name={user.name} username={user.username} />
-          {canDial && <><h2 className="display mb-5 mt-8 text-xl">Discador (VocallPhone)</h2><MyDialerForm agentId={vp?.a ?? ""} ramal={vp?.r ?? ""} /><h2 className="display mb-5 mt-8 text-xl">Acesso à EOX</h2><MyEoxForm username={vp?.eu ?? ""} hasKey={!!vp?.ek} /><h2 className="display mb-5 mt-8 text-xl">Chave do app VocallPhone</h2><MyPhoneKeys isAdmin={user.isAdmin} keys={pkeys.map((k) => ({ id: k.id, label: k.label, createdAt: k.createdAt.toISOString(), lastUsedAt: k.lastUsedAt ? k.lastUsedAt.toISOString() : null }))} /><h2 className="display mb-5 mt-8 text-xl">Diagnóstico das ligações</h2><DiagnosticExport isAdmin={user.isAdmin} /></>}
+          {canDial && <><h2 className="display mb-5 mt-8 text-xl">Discador (VocallPhone)</h2><MyDialerForm agentId={vp?.a ?? ""} ramal={vp?.r ?? ""} /><h2 className="display mb-5 mt-8 text-xl">Acesso à EOX</h2><MyEoxForm username={vp?.eu ?? ""} hasKey={!!vp?.ek} /><h2 className="display mb-5 mt-8 text-xl">Chave do app VocallPhone</h2><MyPhoneKeys isAdmin={user.isAdmin} keys={pkeys.map((k) => ({ id: k.id, label: k.label, createdAt: k.createdAt.toISOString(), lastUsedAt: k.lastUsedAt ? k.lastUsedAt.toISOString() : null }))} />{user.isAdmin && <><h2 className="display mb-5 mt-8 text-xl">Diagnóstico das ligações</h2><DiagnosticExport isAdmin /></>}</>}
           <h2 className="display mb-5 mt-8 text-xl">Trocar senha</h2>
           <PasswordForm />
         </section>

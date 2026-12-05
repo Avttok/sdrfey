@@ -6,6 +6,7 @@ import {
   index,
   integer,
   bigint,
+  bigserial,
   customType,
   jsonb,
   numeric,
@@ -1291,3 +1292,22 @@ export const phoneLive = pgTable("phone_live", {
   data: jsonb("data").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Registros do app VocallPhone enviados ao servidor (só o Adm baixa). Guardados por 14 dias. */
+export const phoneLogs = pgTable(
+  "phone_logs",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    keyId: integer("key_id"),
+    build: integer("build"),
+    session: text("session"),
+    /** Instante do evento no computador (ms, UTC). */
+    atMs: bigint("at_ms", { mode: "number" }).notNull(),
+    win: text("win"),
+    kind: text("kind").notNull(),
+    msg: text("msg").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("phone_logs_user_at_idx").on(t.userId, t.atMs), index("phone_logs_received_idx").on(t.receivedAt)],
+);

@@ -24,14 +24,22 @@ describe("exportar diagnóstico das ligações (banco real)", () => {
     me.id = 0;
     expect((await route.GET(new Request("http://x/api/me/diagnostico"))).status).toBe(401);
   });
-  it("cada pessoa só vê o seu e nada de segredo", async () => {
+  it("usuário comum NUNCA baixa relatório (403)", async () => {
     me.id = a; me.isAdmin = false;
-    const txt = await (await route.GET(new Request("http://x/api/me/diagnostico?user=all"))).text();
+    const r = await route.GET(new Request("http://x/api/me/diagnostico?user=all"));
+    expect(r.status).toBe(403);
+    expect((await route.GET(new Request("http://x/api/me/diagnostico"))).status).toBe(403);
+  });
+  it("o Adm vê o de uma pessoa, sem segredo, com registros do app e passos do discador", async () => {
+    me.id = b; me.isAdmin = true;
+    await d.db.insert(d.phoneLogs).values({ userId: a, atMs: Date.now() - 1000, kind: "rede", msg: "POST /x", build: 207, session: "s1" });
+    const txt = await (await route.GET(new Request(`http://x/api/me/diagnostico?user=${a}`))).text();
     expect(txt).not.toContain("segredo-cifrado");
     const j = JSON.parse(txt);
     expect(j.ligacoes).toHaveLength(1);
     expect(j.ligacoes[0].sourceuuid).toBe("777");
     expect(j.pessoas[0].temChaveEox).toBe(true);
+    expect(j.registroDoApp.some((x: { texto: string }) => x.texto === "POST /x")).toBe(true);
     expect(j.registroDoDiscador.some((x: { passo: string }) => x.passo === "reconferir pendência")).toBe(true);
   });
   it("o Adm pode pedir o de todos", async () => {

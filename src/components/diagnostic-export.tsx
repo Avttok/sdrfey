@@ -37,7 +37,7 @@ export function DiagnosticExport({ isAdmin = false }: { isAdmin?: boolean }) {
         <select className="rounded-lg border border-line bg-panel px-2 py-1 text-xs" value={horas} onChange={(e) => setHoras(Number(e.target.value))}>{[3, 12, 24, 72].map((h) => <option key={h} value={h}>{h} h</option>)}</select>
       </label>
       {isAdmin && <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> de todos</label>}
-      <span className="text-xs text-muted">Sem senhas nem chaves. Mande o arquivo para quem cuida do sistema.</span>
+      <span className="text-xs text-muted">Inclui os registros que o app VocallPhone enviou. Só o Adm vê este botão.</span>
     </div>
   );
 }
