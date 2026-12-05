@@ -57,3 +57,15 @@ export async function readQuick(token: string): Promise<QuickAccount[]> {
     return (payload.accounts as unknown[]).filter((a): a is QuickAccount => !!a && typeof (a as QuickAccount).uid === "number" && typeof (a as QuickAccount).v === "number" && typeof (a as QuickAccount).name === "string").map((a) => ({ uid: a.uid, v: a.v, name: a.name, rem: a.rem === true })).slice(0, QUICK_MAX);
   } catch { return []; }
 }
+
+/** Bilhete de entrada do app VocallPhone: vale 60 s, uma pessoa, e só troca por cookie em /api/phone/enter. */
+export async function signEnterTicket(uid: number, v: number): Promise<string> {
+  return new SignJWT({ uid, v, kind: "enter" }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("60s").sign(secret());
+}
+export async function readEnterTicket(token: string): Promise<{ uid: number; v: number } | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
+    if (payload.kind !== "enter" || typeof payload.uid !== "number" || typeof payload.v !== "number") return null;
+    return { uid: payload.uid, v: payload.v };
+  } catch { return null; }
+}

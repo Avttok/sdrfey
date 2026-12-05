@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
+import { isPhoneApp } from "@/modules/phone/enter";
 import { NavBusy } from "@/components/nav-busy";
 import { Presence } from "@/components/presence";
 import { ToastProvider } from "@/components/toast";
@@ -39,6 +41,7 @@ import { eggHolders } from "@/modules/achievements/stats";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const inApp = isPhoneApp((await headers()).get("user-agent"));
   // tudo o que não depende de outra consulta sai junto: cada ida ao banco custa e, em fila, a soma pesa em toda tela
   const [settings, badges, termOverrides, av, eggs, tagRows, vocallRaw] = await Promise.all([
     getSettings(),
@@ -62,8 +65,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const canDial = user.isAdmin || !!user.permissions["fn.dialer"];
   const roteiroOn = await roteiroEnabled(user);
   // falta agente, ramal ou acesso à EOX: o discador e o Dial Burner ficam travados e a pessoa vê o que preencher
-  const setupMissing = canDial && vocall.on && vocall.host ? missingSetup({ agent: !!me?.a, ramal: !!me?.r, eox: !!me?.eu && !!me?.ek, eoxNeeded: !!eoxBase }) : [];
-  const dialer = canDial && vocall.on && vocall.host && !setupMissing.length && me?.a && me?.r ? { cfg: { host: vocall.host, port: vocall.port, secure: vocall.secure, dac: vocall.dac, senha: vocall.senha, prefix: vocall.prefix }, agentId: me.a, ramal: me.r } : null;
+  const setupMissing = !inApp && canDial && vocall.on && vocall.host ? missingSetup({ agent: !!me?.a, ramal: !!me?.r, eox: !!me?.eu && !!me?.ek, eoxNeeded: !!eoxBase }) : [];
+  const dialer = !inApp && canDial && vocall.on && vocall.host && !setupMissing.length && me?.a && me?.r ? { cfg: { host: vocall.host, port: vocall.port, secure: vocall.secure, dac: vocall.dac, senha: vocall.senha, prefix: vocall.prefix }, agentId: me.a, ramal: me.r } : null;
   const shell = (children: React.ReactNode) => (dialer ? <VocallProvider cfg={dialer.cfg} agentId={dialer.agentId} ramal={dialer.ramal} eoxBase={eoxBase} roteiroOn={roteiroOn}>{children}</VocallProvider> : <>{children}</>);
   const perm = (k: string) => user.isAdmin || !!user.permissions[k];
   const quick: QuickKey[] = [
@@ -95,7 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <div className="contents embed-hide"><GoldMode reached={gold.reached} label={gold.label} userId={user.id} /></div>
       <div className="contents embed-hide"><BottomFade /></div>
-      {!setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
+      {!inApp && !setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
       {!!setupMissing.length && <DialerSetupGate missing={setupMissing} />}
       <SwRegister />
       <UpdateNotice />
