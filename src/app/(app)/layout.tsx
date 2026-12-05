@@ -86,13 +86,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className={`flex flex-1 ${inApp ? "vp-flip flex-row-reverse" : `flex-col ${user.navLayout === "side" ? "lg:flex-row" : ""}`}`}>
         <Presence />
         <Suspense fallback={null}><NavBusy /></Suspense>
-        {(user.navLayout === "side" || inApp) && <div className="contents embed-hide"><SideBarFor user={user} badges={badges} groupNav={groupNav} /></div>}
+        {(user.navLayout === "side" || inApp) && <div className="contents embed-hide"><SideBarFor user={user} badges={badges} groupNav={groupNav} flip={inApp} /></div>}
         <div className="app-col flex min-w-0 flex-1 flex-col">
           <div className="contents embed-hide"><AppHeader user={user} badges={badges} groupNav={groupNav} navAlign={settings.nav_align} /></div>
           <div className="embed-hide contents"><AnnouncementHost /></div>
           {user.isAdmin && user.navLayout === "side" && <div className="embed-hide hidden justify-end px-6 pt-3 lg:flex"><AdminViewSwitch mode={user.adminView} /></div>}
           <ScrollAssist />
-          <main className="mx-auto flex w-full max-w-[92rem] flex-1 flex-col px-3 py-7 pb-10 sm:px-5 lg:px-6">{children}</main>
+          <main className={`mx-auto flex w-full max-w-[92rem] flex-1 flex-col px-3 py-7 pb-10 sm:px-5 lg:px-6 ${inApp && user.isAdmin ? "vp-dockpad" : ""}`}>{children}</main>
           <footer className="embed-hide relative z-40 px-4 pb-6 text-center text-xs text-ink/70"><span className="relative inline-block px-4 py-1.5"><span aria-hidden className="glow-pulse absolute inset-0 rounded-full bg-accent/50 blur-lg" /><span className="relative font-medium">Made by Ruan Carlos</span>{avatars.eggs.includes(user.id) && <GoldFooterEgg />}</span>{!avatars.eggs.includes(user.id) && <EggHunt />}</footer>
         </div>
       </div>
@@ -103,9 +103,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SwRegister />
       <UpdateNotice />
       <LiveSnap />
-      {user.isAdmin && <div className="contents embed-hide"><EnrichDock side={user.navLayout === "side"} /><EoxDockPanel side={user.navLayout === "side"} /></div>}
+      {user.isAdmin && <div className="contents embed-hide"><EnrichDock side={!inApp && user.navLayout === "side"} /><EoxDockPanel side={!inApp && user.navLayout === "side"} /></div>}
       {settings.copy_guard === 1 && !user.isAdmin && <CopyGuard />}
-      <div className="embed-hide fixed bottom-5 right-5 z-[45] flex flex-col items-end gap-2.5"><QuickDock items={quick} hasChat={!!hasChat} /><Suspense fallback={hasChat ? <div className="size-14" aria-hidden /> : null}><ChatMount user={user} /></Suspense></div>
+      <div className="embed-hide vp-dock fixed bottom-5 right-5 z-[45] flex flex-col items-end gap-2.5"><QuickDock items={quick} hasChat={!!hasChat} /><Suspense fallback={hasChat ? <div className="size-14" aria-hidden /> : null}><ChatMount user={user} /></Suspense></div>
       
       </AvatarProvider>
       </TagIconProvider>

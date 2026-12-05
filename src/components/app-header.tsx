@@ -36,7 +36,7 @@ export function AppHeader({ user, badges = {}, groupNav = true, navAlign = 0 }: 
 }
 
 /** Barra vertical à esquerda (só em telas largas). */
-export function SideBarFor({ user, badges = {}, groupNav = true }: { user: CurrentUser; badges?: Record<string, number>; groupNav?: boolean }) {
+export function SideBarFor({ user, badges = {}, groupNav = true, flip = false }: { flip?: boolean; user: CurrentUser; badges?: Record<string, number>; groupNav?: boolean }) {
   const accent = resolveAccent(user.accent, user.shownRoles);
-  return <SideBar hrefs={navFor(user)} name={user.name} username={user.username} hex={accent.hex} onHex={accent.onAccent} accentKey={accent.key} roles={user.shownRoles} isAdmin={user.isAdmin} avatar={user.avatar} banner={user.banner} initialCollapsed={user.navCollapsed} badges={badges} grouped={groupNav} custom={user.navCustom} tree={user.navTree} />;
+  return <SideBar flip={flip} hrefs={navFor(user)} name={user.name} username={user.username} hex={accent.hex} onHex={accent.onAccent} accentKey={accent.key} roles={user.shownRoles} isAdmin={user.isAdmin} avatar={user.avatar} banner={user.banner} initialCollapsed={user.navCollapsed} badges={badges} grouped={groupNav} custom={user.navCustom} tree={user.navTree} />;
 }

@@ -633,7 +633,13 @@ html[data-fit] .app-col > :not(main):not(footer) { flex-shrink: 0; }
 html[data-fit] .app-col > main > * { min-height: 0; }
 html[data-ambient] .card-surface { -webkit-backdrop-filter: blur(3px) saturate(1.4); backdrop-filter: blur(3px) saturate(1.4); }
 
-/* App VocallPhone SDR: o site vira "webapp" com a barra de tarefas (a mesma do site) à DIREITA; o telefone fica à esquerda, no app. */
+/* App VocallPhone SDR: o site vira "webapp" com a barra de tarefas (a mesma do site) à DIREITA; o telefone fica à esquerda, no app.
+   --vp-side = largura da barra (a própria barra atualiza); tudo o que flutua se afasta dela e dos cantos. */
+html.vpapp { --vp-side: 16rem; }
 html.vpapp aside[data-nav] { display: flex !important; border-right: 0; border-left: 1px solid var(--line, currentColor); }
 html.vpapp header[data-nav] { display: none !important; }
 html.vpapp footer.embed-hide { display: none; }
+html.vpapp .vp-dock { right: calc(var(--vp-side) + 1.25rem) !important; }
+html.vpapp [data-bell-panel] { left: auto !important; right: calc(var(--vp-side) + 0.5rem) !important; bottom: 1rem !important; }
+html.vpapp main.vp-dockpad { padding-left: 4.5rem; }
+html.vpapp main { padding-right: 4.75rem; }

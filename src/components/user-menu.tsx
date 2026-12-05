@@ -26,7 +26,7 @@ import { GoldFxToggle } from "./gold-fx-toggle";
 import { GoldSim } from "./gold-sim";
 
 /** Foto (iniciais) da pessoa e as tags de cargo. Ao clicar abre o menu da conta. */
-export function UserMenu({ banner, avatar, name, username, hex, onHex, accentKey, roles, isAdmin = false, side = false, collapsed = false }: { isAdmin?: boolean; banner?: string | null; avatar?: string | null; accentKey?: string; name: string; username: string; hex: string; onHex: string; roles: Role[]; side?: boolean; collapsed?: boolean }) {
+export function UserMenu({ banner, avatar, name, username, hex, onHex, accentKey, roles, isAdmin = false, side = false, flip = false, collapsed = false }: { flip?: boolean; isAdmin?: boolean; banner?: string | null; avatar?: string | null; accentKey?: string; name: string; username: string; hex: string; onHex: string; roles: Role[]; side?: boolean; collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const [live, setLive] = useState<string | null>(null);
@@ -51,7 +51,10 @@ export function UserMenu({ banner, avatar, name, username, hex, onHex, accentKey
     const place = () => {
       const r = box.current?.getBoundingClientRect(); if (!r) return;
       const W = 320, m = 8;
-      if (side) {
+      if (side && flip) {
+        // barra à direita: a janela abre para a ESQUERDA da barra e nunca passa da borda
+        setPos(collapsed ? { right: Math.max(m, window.innerWidth - r.left + m), bottom: Math.max(m, window.innerHeight - r.bottom), maxHeight: Math.max(240, r.bottom - m) } : { right: Math.max(m, window.innerWidth - r.right), bottom: window.innerHeight - r.top + m, maxHeight: Math.max(240, r.top - 2 * m) });
+      } else if (side) {
         const left = collapsed ? r.right + m : Math.min(Math.max(m, r.left), window.innerWidth - W - m);
         setPos(collapsed ? { left, bottom: Math.max(m, window.innerHeight - r.bottom), maxHeight: Math.max(240, r.bottom - m) } : { left, bottom: window.innerHeight - r.top + m, maxHeight: Math.max(240, r.top - 2 * m) });
       } else setPos({ right: Math.max(m, window.innerWidth - r.right), top: r.bottom + m, maxHeight: Math.max(240, window.innerHeight - r.bottom - 2 * m) });
@@ -59,7 +62,7 @@ export function UserMenu({ banner, avatar, name, username, hex, onHex, accentKey
     place();
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [open, side, collapsed]);
+  }, [open, side, flip, collapsed]);
   useEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !menu.current?.contains(t)) setOpen(false); };
