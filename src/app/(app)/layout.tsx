@@ -83,10 +83,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TermsProvider value={termOverrides}>
       <TagIconProvider value={tagIcons}>
       <AvatarProvider value={avatars}>
-      <div className={`flex flex-1 flex-col ${user.navLayout === "side" ? "lg:flex-row" : ""}`}>
+      <div className={`flex flex-1 ${inApp ? "vp-flip flex-row-reverse" : `flex-col ${user.navLayout === "side" ? "lg:flex-row" : ""}`}`}>
         <Presence />
         <Suspense fallback={null}><NavBusy /></Suspense>
-        {user.navLayout === "side" && <div className="contents embed-hide"><SideBarFor user={user} badges={badges} groupNav={groupNav} /></div>}
+        {(user.navLayout === "side" || inApp) && <div className="contents embed-hide"><SideBarFor user={user} badges={badges} groupNav={groupNav} /></div>}
         <div className="app-col flex min-w-0 flex-1 flex-col">
           <div className="contents embed-hide"><AppHeader user={user} badges={badges} groupNav={groupNav} navAlign={settings.nav_align} /></div>
           <div className="embed-hide contents"><AnnouncementHost /></div>

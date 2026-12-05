@@ -632,3 +632,8 @@ html[data-fit] .app-col > footer { padding-bottom: .5rem; flex-shrink: 0; }
 html[data-fit] .app-col > :not(main):not(footer) { flex-shrink: 0; }
 html[data-fit] .app-col > main > * { min-height: 0; }
 html[data-ambient] .card-surface { -webkit-backdrop-filter: blur(3px) saturate(1.4); backdrop-filter: blur(3px) saturate(1.4); }
+
+/* App VocallPhone SDR: o site vira "webapp" com a barra de tarefas (a mesma do site) à DIREITA; o telefone fica à esquerda, no app. */
+html.vpapp aside[data-nav] { display: flex !important; border-right: 0; border-left: 1px solid var(--line, currentColor); }
+html.vpapp header[data-nav] { display: none !important; }
+html.vpapp footer.embed-hide { display: none; }
