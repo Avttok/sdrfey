@@ -34,14 +34,21 @@ export const SETTING_DEFAULTS = {
   roteiro_on: 1,
   /** 1 = chat interno ligado para todos (botão flutuante). */
   chat_on: 1,
-  /** Onde o discador e o Dial Burner do SITE funcionam: 0 = só no navegador, 1 = só dentro do app VocallPhone, 2 = nos dois. */
+  /** Onde o DISCADOR do site funciona: 0 = só no navegador, 1 = só dentro do app VocallPhone, 2 = nos dois, 3 = desativado. */
   dialer_where: 0,
+  /** Idem para o DIAL BURNER do site. */
+  burner_where: 0,
   /** Áudio do app VocallPhone (1 = ligado para todos): cancelamento de eco, redução de ruído e ganho automático do microfone; o Adm desliga cada um. */
   audio_echo: 1,
   audio_noise: 1,
   audio_agc: 1,
   /** 1 = os usuários podem ajustar volume do fone, do microfone e do toque no app. */
   audio_user_volume: 1,
+  /** 1 = o usuário liga/desliga eco, ruído e ganho no app. */
+  audio_user_filters: 1,
+  /** 1 = o usuário escolhe toque/volume do toque e o atender automático no app. */
+  phone_user_ring: 1,
+  phone_user_auto: 1,
   /** 1 = consulta automática de CNPJ em segundo plano ligada (os shufflers não consultam sozinhos). */
   auto_enrich: 0,
   /** 1 = a equipe ganha moedas / pode gastar na loja. O Adm desliga para todos de uma vez. */

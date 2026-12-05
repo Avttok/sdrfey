@@ -99,7 +99,7 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, en
   const lock = useRef(false); // trava síncrona contra clique duplo
   const { record, sourceuuid } = fromLink(qualUrl);
   const save = async () => {
-    if (busy || lock.current || !resultado || !summary.trim()) return;
+    if (busy || lock.current || !resultado) return;
     lock.current = true; setBusy(true); onBusy?.(true); setErr("");
     try {
       await settleBeforeSend(endedAt);
@@ -127,10 +127,10 @@ export function QuickQualifyForm({ qualUrl, telefone, empresa, opts, onSaved, en
         </label>
       )}
       <label className="block text-xs font-semibold text-muted">Descrição do atendimento
-        <input className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <input placeholder="Atendimento ao Cliente" className={`${inputCls} mt-1`} maxLength={200} value={summary} onChange={(e) => setSummary(e.target.value)} />
       </label>
       {err && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">{err}</p>}
-      <button type="button" disabled={busy || !resultado || !summary.trim()} onClick={() => void save()} className={`${btnPrimary} w-full`}>
+      <button type="button" disabled={busy || !resultado} onClick={() => void save()} className={`${btnPrimary} w-full`}>
         {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Save size={16} aria-hidden />} Qualificar
       </button>
     </div>

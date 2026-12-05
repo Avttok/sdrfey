@@ -59,13 +59,17 @@ const GROUPS: { title: string; sub: string; icon: typeof Clock; fields: Field[] 
     { key: "nav_group", label: "Abas em menus agrupados", hint: "Pessoas, Info, SDR, Gestão. Desligado, aparecem todas soltas.", kind: "toggle" },
   ] },
   { title: "Discador e Dial Burner", sub: "Onde o telefone do SDR Fey funciona", icon: Phone, fields: [
-    { key: "dialer_where", label: "Discador e Dial Burner do site", hint: "No app VocallPhone o telefone do próprio app sempre existe. Aqui você escolhe onde o discador/Dial Burner do SITE ficam ativos. Cuidado com “nos dois”: o mesmo ramal em dois lugares pode derrubar um deles.", kind: "choice", options: [[0, "Só no navegador"], [1, "Só dentro do app"], [2, "Nos dois"]] },
+    { key: "dialer_where", label: "Discador do site", hint: "O telefone do próprio app VocallPhone sempre existe. Aqui você escolhe onde o discador do SITE fica ativo. Cuidado com “nos dois”: o mesmo ramal em dois lugares pode derrubar um deles.", kind: "choice", options: [[0, "Só no navegador"], [1, "Só dentro do app"], [2, "Nos dois"], [3, "Desativado"]] },
+    { key: "burner_where", label: "Dial Burner do site", hint: "Mesma escolha, separada do discador. “Desativado” some com o Dial Burner do menu e da tela.", kind: "choice", options: [[0, "Só no navegador"], [1, "Só dentro do app"], [2, "Nos dois"], [3, "Desativado"]] },
   ] },
   { title: "Áudio do app VocallPhone", sub: "Qualidade da voz de ida e de volta", icon: Headphones, fields: [
     { key: "audio_echo", label: "Cancelamento de eco", hint: "Evita que a voz do cliente volte pelo seu microfone.", kind: "toggle" },
     { key: "audio_noise", label: "Redução de ruído", hint: "Filtra barulho de fundo do seu microfone (ida).", kind: "toggle" },
     { key: "audio_agc", label: "Ganho automático do microfone", hint: "Mantém sua voz num volume parelho.", kind: "toggle" },
-    { key: "audio_user_volume", label: "Usuário ajusta volumes", hint: "Libera os controles de volume do fone, do microfone e do toque no app.", kind: "toggle" },
+    { key: "audio_user_volume", label: "Usuário ajusta volumes", hint: "Libera os controles de volume do fone e do microfone (Mais → Áudio e teste de som, e durante a chamada).", kind: "toggle" },
+    { key: "audio_user_filters", label: "Usuário liga/desliga os filtros", hint: "Cada pessoa decide se usa eco, ruído e ganho automático. Um filtro que você desligou acima continua desligado para todos.", kind: "toggle" },
+    { key: "phone_user_ring", label: "Usuário escolhe o toque", hint: "Libera a escolha do toque e do volume do toque no app.", kind: "toggle" },
+    { key: "phone_user_auto", label: "Usuário usa “atender automaticamente”", hint: "Libera a opção de atender sozinho as chamadas recebidas.", kind: "toggle" },
   ] },
   { title: "Comunicação", sub: "Chat interno", icon: MessageCircle, fields: [
     { key: "chat_on", label: "Chat interno", hint: "Botão flutuante. Desligado, some para todos (as conversas ficam guardadas).", kind: "toggle" },

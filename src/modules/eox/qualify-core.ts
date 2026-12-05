@@ -77,8 +77,8 @@ export async function saveAtendimentoFor(input: SaveAtendimentoInput, session: (
   const record = String(input.record ?? "").replace(/\D/g, "");
   if (record.length < 5) return fail("Este número não tem cadastro na EOX.");
   if (input.via !== "app" && input.via !== "site" && !/^[\w-]{1,80}$/.test(String(input.sourceuuid ?? "").trim())) return fail("Falta o código da ligação (sourceuuid): qualifique pela EOX.");
-  const resultado = String(input.resultado ?? "").trim(), summary = String(input.summary ?? "").trim().slice(0, 200);
-  if (!resultado || !summary) return fail("Escolha o resultado e escreva a descrição.");
+  const resultado = String(input.resultado ?? "").trim(), summary = (String(input.summary ?? "").trim() || "Atendimento ao Cliente").slice(0, 200);
+  if (!resultado) return fail("Escolha o resultado.");
   const r = await session(me);
   if ("off" in r) return fail("O módulo de qualificar pelo discador está desligado.");
   if ("noKey" in r) return fail("Guarde o seu acesso à EOX em Minha conta.");

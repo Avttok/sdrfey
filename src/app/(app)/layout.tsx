@@ -17,6 +17,7 @@ import { AnnouncementHost } from "@/components/announcement-host";
 import { BottomFade } from "@/components/bottom-fade";
 import { TermsProvider } from "@/components/terms";
 import { getTermOverrides } from "@/modules/terms/get";
+import { dialerBurnerHere } from "@/modules/vocall/where";
 import { BurnerEngine } from "@/components/dial-burner";
 import { DialerSetupGate } from "@/components/dialer-setup";
 import { missingSetup } from "@/config/dialer-setup";
@@ -63,13 +64,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tagIcons = Object.fromEntries(tagRows.map((t) => [t.label.toUpperCase(), tagIconKey(t.icon, t.key, t.group)]));
   const [me] = vocallMe;
   // onde o discador/Dial Burner do SITE funcionam (Admin → Parâmetros): 0 navegador, 1 app, 2 nos dois
-  const dialerHere = inApp ? settings.dialer_where !== 0 : settings.dialer_where !== 1;
+  const { dialer: dialerOk, burner: burnerOk } = dialerBurnerHere(settings, inApp);
+  const dialerHere = dialerOk || burnerOk; // o motor (VocallProvider) sobe se um dos dois estiver ligado
   const canDial = user.isAdmin || !!user.permissions["fn.dialer"];
   const roteiroOn = await roteiroEnabled(user);
   // falta agente, ramal ou acesso à EOX: o discador e o Dial Burner ficam travados e a pessoa vê o que preencher
   const setupMissing = dialerHere && canDial && vocall.on && vocall.host ? missingSetup({ agent: !!me?.a, ramal: !!me?.r, eox: !!me?.eu && !!me?.ek, eoxNeeded: !!eoxBase }) : [];
   const dialer = dialerHere && canDial && vocall.on && vocall.host && !setupMissing.length && me?.a && me?.r ? { cfg: { host: vocall.host, port: vocall.port, secure: vocall.secure, dac: vocall.dac, senha: vocall.senha, prefix: vocall.prefix }, agentId: me.a, ramal: me.r } : null;
-  const shell = (children: React.ReactNode) => (dialer ? <VocallProvider cfg={dialer.cfg} agentId={dialer.agentId} ramal={dialer.ramal} eoxBase={eoxBase} roteiroOn={roteiroOn}>{children}</VocallProvider> : <>{children}</>);
+  const shell = (children: React.ReactNode) => (dialer ? <VocallProvider showDock={dialerOk} cfg={dialer.cfg} agentId={dialer.agentId} ramal={dialer.ramal} eoxBase={eoxBase} roteiroOn={roteiroOn}>{children}</VocallProvider> : <>{children}</>);
   const perm = (k: string) => user.isAdmin || !!user.permissions[k];
   const quick: QuickKey[] = [
     ...(perm("tab.negociacoes") && (user.roles.includes("seller") || user.permissions["deals.team"]) ? ["new-deal" as const] : []),
@@ -88,9 +90,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className={`flex flex-1 ${inApp ? "vp-flip flex-row-reverse" : `flex-col ${user.navLayout === "side" ? "lg:flex-row" : ""}`}`}>
         <Presence />
         <Suspense fallback={null}><NavBusy /></Suspense>
-        {(user.navLayout === "side" || inApp) && <div className="contents embed-hide"><SideBarFor hideDial={!dialerHere} user={user} badges={badges} groupNav={groupNav} flip={inApp} /></div>}
+        {(user.navLayout === "side" || inApp) && <div className="contents embed-hide"><SideBarFor hideDial={!burnerOk} user={user} badges={badges} groupNav={groupNav} flip={inApp} /></div>}
         <div className="app-col flex min-w-0 flex-1 flex-col">
-          <div className="contents embed-hide"><AppHeader hideDial={!dialerHere} user={user} badges={badges} groupNav={groupNav} navAlign={settings.nav_align} /></div>
+          <div className="contents embed-hide"><AppHeader hideDial={!burnerOk} user={user} badges={badges} groupNav={groupNav} navAlign={settings.nav_align} /></div>
           <div className="embed-hide contents"><AnnouncementHost /></div>
           {user.isAdmin && user.navLayout === "side" && <div className="embed-hide hidden justify-end px-6 pt-3 lg:flex"><AdminViewSwitch mode={user.adminView} /></div>}
           <ScrollAssist />
@@ -100,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <div className="contents embed-hide"><GoldMode reached={gold.reached} label={gold.label} userId={user.id} /></div>
       <div className="contents embed-hide"><BottomFade /></div>
-      {dialerHere && !setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
+      {burnerOk && !setupMissing.length && (perm("tab.dial_burner") || perm("tab.dial_burner_vendas")) && <BurnerEngine areas={{ sdr: perm("tab.dial_burner"), vendas: perm("tab.dial_burner_vendas") }} />}
       {!!setupMissing.length && <DialerSetupGate missing={setupMissing} />}
       <SwRegister />
       <UpdateNotice />

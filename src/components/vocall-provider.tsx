@@ -36,7 +36,7 @@ const GONE_MS = 8_000;        // sem nada a qualificar, o aviso de "encerrada" s
  * A conexão NÃO fica aberta: abre quando a pessoa clica em ligar, entra com o agente e o ramal, manda "discar",
  * acompanha o andamento e fecha assim que a chamada termina (ou se algo não andar).
  */
-export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true, children }: { roteiroOn?: boolean; /** Endereço da EOX: de onde sai o link da qualificação. */ eoxBase?: string; cfg: Pick<VocallConfig, "host" | "port" | "secure" | "dac" | "senha" | "prefix">; agentId: string; ramal: string; children: React.ReactNode }) {
+export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true, showDock = true, children }: { showDock?: boolean; roteiroOn?: boolean; /** Endereço da EOX: de onde sai o link da qualificação. */ eoxBase?: string; cfg: Pick<VocallConfig, "host" | "port" | "secure" | "dac" | "senha" | "prefix">; agentId: string; ramal: string; children: React.ReactNode }) {
   const [state, setState] = useState<VocallState>("idle");
   const [call, setCall] = useState<VocallCall | null>(null);
   const eoxRef = useRef<EoxRef | null>(null);
@@ -400,5 +400,5 @@ export function VocallProvider({ cfg, agentId, ramal, eoxBase, roteiroOn = true,
   const checking = !!call?.endedAt && call.qualLooking !== false;
   checkingRef.current = checking;
   const value = useMemo(() => ({ configured: true, eoxBase: eoxBase ?? "", release, adoptAppCall, hangupCall, checking, fails, roteiroOn, ready: checking ? false : ready, panel, setPanel, prefix, state, call, dial, claim, dismiss: () => { clearTimeout(timers.current.clear); setCall(null); } }), [roteiroOn, eoxBase, release, adoptAppCall, hangupCall, ready, checking, fails, panel, prefix, state, call, dial, claim]);
-  return <VocallCtx.Provider value={value}>{children}<PhoneDock /></VocallCtx.Provider>;
+  return <VocallCtx.Provider value={value}>{children}{showDock && <PhoneDock />}</VocallCtx.Provider>;
 }
