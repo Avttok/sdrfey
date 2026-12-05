@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/select";
 import { Portal } from "@/components/portal";
-import { Clock, Database, Sparkles, LayoutDashboard, ShieldCheck, MessageCircle, PanelTop, Shuffle } from "lucide-react";
+import { Headphones, Phone, Clock, Database, Sparkles, LayoutDashboard, ShieldCheck, MessageCircle, PanelTop, Shuffle } from "lucide-react";
 import { useState } from "react";
 import { MorphMark } from "@/components/logo-morph";
 import { useRun } from "@/components/use-run";
@@ -57,6 +57,15 @@ const GROUPS: { title: string; sub: string; icon: typeof Clock; fields: Field[] 
   ] },
   { title: "Menu", sub: "Como as abas aparecem", icon: PanelTop, fields: [
     { key: "nav_group", label: "Abas em menus agrupados", hint: "Pessoas, Info, SDR, Gestão. Desligado, aparecem todas soltas.", kind: "toggle" },
+  ] },
+  { title: "Discador e Dial Burner", sub: "Onde o telefone do SDR Fey funciona", icon: Phone, fields: [
+    { key: "dialer_where", label: "Discador e Dial Burner do site", hint: "No app VocallPhone o telefone do próprio app sempre existe. Aqui você escolhe onde o discador/Dial Burner do SITE ficam ativos. Cuidado com “nos dois”: o mesmo ramal em dois lugares pode derrubar um deles.", kind: "choice", options: [[0, "Só no navegador"], [1, "Só dentro do app"], [2, "Nos dois"]] },
+  ] },
+  { title: "Áudio do app VocallPhone", sub: "Qualidade da voz de ida e de volta", icon: Headphones, fields: [
+    { key: "audio_echo", label: "Cancelamento de eco", hint: "Evita que a voz do cliente volte pelo seu microfone.", kind: "toggle" },
+    { key: "audio_noise", label: "Redução de ruído", hint: "Filtra barulho de fundo do seu microfone (ida).", kind: "toggle" },
+    { key: "audio_agc", label: "Ganho automático do microfone", hint: "Mantém sua voz num volume parelho.", kind: "toggle" },
+    { key: "audio_user_volume", label: "Usuário ajusta volumes", hint: "Libera os controles de volume do fone, do microfone e do toque no app.", kind: "toggle" },
   ] },
   { title: "Comunicação", sub: "Chat interno", icon: MessageCircle, fields: [
     { key: "chat_on", label: "Chat interno", hint: "Botão flutuante. Desligado, some para todos (as conversas ficam guardadas).", kind: "toggle" },

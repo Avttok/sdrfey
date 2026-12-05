@@ -5,7 +5,6 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Role } from "@/config/roles";
-import { setNavCollapsedAction } from "@/modules/users/actions";
 import type { NavCustom } from "@/config/nav-icons";
 import { Logo } from "./logo";
 import { MorphMark } from "./logo-morph";
@@ -15,9 +14,10 @@ import { NotificationBell } from "./notification-bell";
 import { GlobalSearch } from "./global-search";
 
 /** Barra vertical à esquerda (só em telas largas). Pode ser recolhida para mostrar só os ícones e a foto. */
-export function SideBar({ flip = false, hrefs, name, username, hex, onHex, accentKey, roles, isAdmin, avatar, banner, initialCollapsed, badges = {}, grouped = true, custom, tree }: { flip?: boolean; isAdmin?: boolean; tree?: NavTree | null; banner?: string | null; avatar?: string | null; custom?: NavCustom; accentKey?: string;  grouped?: boolean; badges?: Record<string, number>; hrefs: string[]; name: string; username: string; hex: string; onHex: string; roles: Role[]; initialCollapsed: boolean }) {
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const toggle = () => { const next = !collapsed; setCollapsed(next); void setNavCollapsedAction(next); };
+export function SideBar({ flip = false, hrefs, name, username, hex, onHex, accentKey, roles, isAdmin, avatar, banner, badges = {}, grouped = true, custom, tree }: { flip?: boolean; isAdmin?: boolean; tree?: NavTree | null; banner?: string | null; avatar?: string | null; custom?: NavCustom; accentKey?: string;  grouped?: boolean; badges?: Record<string, number>; hrefs: string[]; name: string; username: string; hex: string; onHex: string; roles: Role[]; initialCollapsed: boolean }) {
+  // sempre abre recolhida (pedido do Ruan); abrir/fechar vale só até recarregar a página
+  const [collapsed, setCollapsed] = useState(true);
+  const toggle = () => setCollapsed(!collapsed);
   // barra à DIREITA (app VocallPhone): o ícone aponta para o lado em que a barra recolhe/abre
   const Icon = flip ? (collapsed ? PanelRightOpen : PanelRightClose) : collapsed ? PanelLeftOpen : PanelLeftClose;
   // largura da barra para o resto da tela se afastar dela (botões rápidos, chat, janelas)

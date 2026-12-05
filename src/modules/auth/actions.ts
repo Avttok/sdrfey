@@ -1,7 +1,8 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isPhoneApp } from "@/modules/phone/enter";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -82,7 +83,8 @@ export async function logoutAction() {
   }
   if (session) await logAudit(db, { userId: session.uid, entity: "user", action: "saiu do sistema" });
   await clearSessionCookie();
-  redirect("/login");
+  // no app VocallPhone o app percebe "saiu=1", apaga a chave deste computador e volta à tela de login do app
+  redirect(isPhoneApp((await headers()).get("user-agent")) ? "/login?saiu=1" : "/login");
 }
 
 /** Entrar com 1 clique em uma das contas lembradas neste aparelho. */
